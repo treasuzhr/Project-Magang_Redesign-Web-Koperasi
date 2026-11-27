@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Closure;
+use App\AuthenticatedSessions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -44,14 +45,20 @@ class PasswordController extends Controller
         if ($validator->fails()) {
             return back()->withErrors($validator);
         }
-        $request->user()->forceFill(['password' => Hash::make($request->input('password')), 'must_change_password' => false])->save();
+        $user = $request->user();
+        $sessions = app(AuthenticatedSessions::class);
+        $sessions->invalidateOtherSessions($user, $request->session()->getId());
+        $user->forceFill(['password' => Hash::make($request->input('password')), 'must_change_password' => false])->save();
+        $sessions->rotateRememberToken($user);
+        $sessions->updateCurrentPasswordMarker($user);
         $request->session()->regenerate();
         RateLimiter::clear($key);
 
-        if ($request->user()->role === 'anggota' && $request->session()->pull('checkout.return_to_cart', false)) {
+        if ($user->role === 'anggota' && $request->session()->pull('checkout.return_to_cart', false)) {
             return redirect()->route('cart.index')->with('status', 'Password berhasil diubah.');
         }
 
-        return redirect()->route(AuthController::dashboardRoute($request->user()))->with('status', 'Password berhasil diubah.');
+        return redirect()->to(AuthController::pullIntendedPath($request) ?? route(AuthController::dashboardRoute($user)))
+            ->with('status', 'Password berhasil diubah.');
     }
 }

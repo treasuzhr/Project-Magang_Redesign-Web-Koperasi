@@ -23,6 +23,7 @@ use App\Filament\Resources\Dokumens\Pages\ListDokumens;
 use App\Filament\Widgets\AdminStats;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireRole;
+use App\Http\Middleware\EnforceSessionLifetime;
 use App\Http\Middleware\SetAdminLocale;
 use App\Http\Responses\AdminLogoutResponse;
 use Filament\Actions\Action;
@@ -118,6 +119,7 @@ class AdminPanelProvider extends PanelProvider
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
                 AuthenticateSession::class,
+                EnforceSessionLifetime::class,
                 ShareErrorsFromSession::class,
                 PreventRequestForgery::class,
                 SubstituteBindings::class,

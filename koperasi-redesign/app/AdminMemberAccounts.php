@@ -60,7 +60,10 @@ class AdminMemberAccounts
     {
         abort_unless($member->user->role === 'anggota', 403);
         $password = Str::password(16);
-        $member->user->forceFill(['password' => $password, 'must_change_password' => true, 'remember_token' => Str::random(60)])->save();
+        $user = $member->user;
+        $user->forceFill(['password' => $password, 'must_change_password' => true])->save();
+        app(AuthenticatedSessions::class)->rotateRememberToken($user);
+        app(AuthenticatedSessions::class)->invalidateOtherSessions($user);
 
         return $password;
     }

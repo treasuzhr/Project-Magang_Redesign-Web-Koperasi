@@ -918,6 +918,10 @@
                     <p>Masuk dengan NIP/NRP yang terdaftar.</p>
                 </div>
 
+                @if (session('status'))
+                    <p class="login-summary" role="status">{{ session('status') }}</p>
+                @endif
+
                 <form class="login-form" method="POST" action="{{ route('login.submit') }}" id="loginForm">
                     @csrf
 

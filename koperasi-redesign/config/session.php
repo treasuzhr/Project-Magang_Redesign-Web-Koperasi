@@ -32,9 +32,15 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => (int) env('SESSION_LIFETIME', 480),
 
-    'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
+    'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', true),
+
+    'idle_timeout_member' => (int) env('SESSION_IDLE_TIMEOUT_MEMBER', 60),
+
+    'idle_timeout_admin' => (int) env('SESSION_IDLE_TIMEOUT_ADMIN', 30),
+
+    'absolute_timeout' => (int) env('SESSION_ABSOLUTE_TIMEOUT', 480),
 
     /*
     |--------------------------------------------------------------------------
@@ -169,7 +175,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------

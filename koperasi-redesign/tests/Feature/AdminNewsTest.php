@@ -57,6 +57,8 @@ class AdminNewsTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee($draft->judul)->assertDontSee($future->judul);
         $this->get('/berita')->assertOk()->assertDontSee($draft->judul)->assertDontSee($future->judul);
         $this->get('/berita/'.$future->slug)->assertNotFound();
+        auth()->logout();
+        session()->flush();
         $this->travel(2)->days();
         $this->get('/berita/'.$future->slug)->assertOk();
     }

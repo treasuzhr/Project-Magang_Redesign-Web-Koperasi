@@ -38,6 +38,8 @@ class AuthenticationTest extends TestCase
         $sessionId = session()->getId();
         $this->post('/login', ['member_id' => $user->nip, 'password' => 'password', 'captcha' => 'AB2CDE'])
             ->assertRedirect('/anggota')->assertSessionMissing('captcha_answer')->assertSessionMissing('captcha_answer_created_at')->assertSessionMissing('member');
+        $this->assertIsInt(session('auth_session_started_at'));
+        $this->assertIsInt(session('auth_last_activity_at'));
         $this->assertAuthenticatedAs($user);
         $this->assertNotSame($sessionId, session()->getId());
         $this->get('/anggota')->assertOk();
@@ -129,6 +131,8 @@ class AuthenticationTest extends TestCase
     public function test_changing_password_updates_hash_and_flag_then_redirects_by_role(): void
     {
         foreach (['admin', 'anggota'] as $role) {
+            auth()->logout();
+            session()->flush();
             $user = $role === 'admin' ? User::factory()->create(['role' => 'admin']) : $this->member(['must_change_password' => true]);
             $this->actingAs($user)->post('/ganti-password', [
                 'password' => 'NewPassword123!', 'password_confirmation' => 'NewPassword123!',
@@ -139,13 +143,84 @@ class AuthenticationTest extends TestCase
         }
     }
 
+    public function test_session_idle_limits_are_role_specific_and_absolute_limit_is_eight_hours(): void
+    {
+        foreach ([
+            ['role' => 'admin', 'path' => '/admin', 'minutes' => 30],
+            ['role' => 'anggota', 'path' => '/anggota', 'minutes' => 60],
+        ] as $case) {
+            $this->travelTo(now()->startOfMinute());
+            $user = $case['role'] === 'admin'
+                ? User::factory()->create(['role' => 'admin', 'must_change_password' => false])
+                : $this->member(['must_change_password' => false]);
+            $now = now()->timestamp;
+            $this->actingAs($user)->withSession([
+                'auth_session_started_at' => $now,
+                'auth_last_activity_at' => $now,
+                'password_hash_web' => auth()->guard()->hashPasswordForCookie($user->getAuthPassword()),
+            ])->get($case['path'])->assertOk();
+
+            $this->travel($case['minutes'])->minutes();
+            $this->get($case['path'])->assertRedirect('/login')->assertSessionHas('status', 'Sesi Anda berakhir. Silakan masuk kembali.');
+            $this->assertGuest();
+        }
+
+        auth()->logout();
+        session()->flush();
+        $this->travelTo(now()->startOfMinute());
+        $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
+        config(['session.idle_timeout_admin' => 480]);
+        $startedAt = now()->timestamp;
+        $this->actingAs($admin)->withSession([
+            'auth_session_started_at' => $startedAt,
+            'auth_last_activity_at' => $startedAt,
+            'password_hash_web' => auth()->guard()->hashPasswordForCookie($admin->getAuthPassword()),
+        ])->get('/admin')->assertOk();
+
+        $this->travel(7)->hours();
+        $this->get('/admin')->assertOk();
+        $this->travel(61)->minutes();
+        $this->get('/admin')->assertRedirect('/login')->assertSessionHas('status', 'Sesi Anda berakhir. Silakan masuk kembali.');
+        $this->assertGuest();
+    }
+
+    public function test_expired_session_redirects_to_login_and_shows_indonesian_message(): void
+    {
+        $user = $this->member(['must_change_password' => false]);
+        $now = now()->timestamp;
+        $this->actingAs($user)->withSession([
+            'auth_session_started_at' => $now,
+            'auth_last_activity_at' => $now - 3600,
+            'password_hash_web' => auth()->guard()->hashPasswordForCookie($user->getAuthPassword()),
+        ])->get('/anggota')->assertRedirect('/login');
+
+        $this->get('/login')->assertOk()->assertSee('Sesi Anda berakhir. Silakan masuk kembali.');
+    }
+
+    public function test_old_member_session_is_rejected_after_password_change_while_current_session_survives(): void
+    {
+        $user = $this->member(['must_change_password' => false]);
+        $this->actingAs($user)->get('/anggota')->assertOk();
+        $previousSession = session()->all();
+
+        $this->post('/ganti-password', [
+            'password' => 'PasswordBaru123!',
+            'password_confirmation' => 'PasswordBaru123!',
+        ])->assertRedirect('/anggota');
+        $this->get('/anggota')->assertOk();
+        $this->assertAuthenticatedAs($user);
+
+        $this->withSession($previousSession)->get('/anggota')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
     public function test_login_is_throttled_after_five_failed_attempts(): void
     {
         $user = $this->member();
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $this->login($user, 'wrong-password')->assertSessionHasErrors('member_id');
         }
-        $this->login($user)->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.']);
+        $this->login($user)->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Coba lagi beberapa saat lagi.']);
         $this->assertGuest();
     }
 
@@ -168,7 +243,7 @@ class AuthenticationTest extends TestCase
             ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
             ->from('/login')->post('/login', [
                 'member_id' => $user->nip, 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
-            ])->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.']);
+            ])->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Coba lagi beberapa saat lagi.']);
 
         $this->assertSame(10, RateLimiter::attempts($nipKey));
     }
@@ -187,7 +262,7 @@ class AuthenticationTest extends TestCase
             ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
             ->from('/login')->post('/login', [
                 'member_id' => 'ANOTHER-UNKNOWN-NIP', 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
-            ])->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.']);
+            ])->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Coba lagi beberapa saat lagi.']);
     }
 
     public function test_successful_login_clears_the_cross_ip_nip_bucket(): void

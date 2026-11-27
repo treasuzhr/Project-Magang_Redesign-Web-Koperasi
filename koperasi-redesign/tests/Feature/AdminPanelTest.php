@@ -8,6 +8,7 @@ use App\Filament\Resources\Anggotas\AnggotaResource;
 use App\Filament\Resources\Anggotas\Pages\CreateAnggota;
 use App\Filament\Resources\Anggotas\Pages\EditAnggota;
 use App\Filament\Resources\Anggotas\Pages\ListAnggotas;
+use App\Filament\Pages\AkunSaya;
 use App\Filament\Widgets\AdminStats;
 use App\Models\Anggota;
 use App\Models\User;
@@ -16,8 +17,10 @@ use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Log\Events\MessageLogged;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -251,6 +254,59 @@ class AdminPanelTest extends TestCase
 
         $password = app(AdminMemberAccounts::class)->resetPassword($member);
         $this->assertTrue(Hash::check($password, $member->fresh()->user->password));
+    }
+
+    public function test_temporary_password_is_not_written_to_logs_or_user_storage_as_plaintext(): void
+    {
+        $this->admin();
+        $member = app(AdminMemberAccounts::class)->create($this->data());
+        $messages = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$messages): void {
+            $messages[] = serialize([$event->message, $event->context]);
+        });
+
+        $temporaryPassword = app(AdminMemberAccounts::class)->resetPassword($member);
+
+        $this->assertTrue(Hash::check($temporaryPassword, $member->fresh()->user->password));
+        $this->assertNotSame($temporaryPassword, DB::table('users')->where('id', $member->user_id)->value('password'));
+        $this->assertFalse(collect($messages)->contains(fn (string $message): bool => str_contains($message, $temporaryPassword)));
+    }
+
+    public function test_member_sessions_are_revoked_when_admin_resets_the_password(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
+        $member = app(AdminMemberAccounts::class)->create($this->data());
+        $member->user->update(['must_change_password' => false]);
+
+        $this->actingAs($member->user)->get('/anggota')->assertOk();
+        $previousSession = session()->all();
+
+        $this->actingAs($admin);
+        app(AdminMemberAccounts::class)->resetPassword($member);
+        $this->withSession($previousSession)->get('/anggota')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_admin_password_change_preserves_current_session_and_revokes_old_session(): void
+    {
+        $admin = $this->admin();
+        $this->get('/admin')->assertOk();
+        $previousSession = session()->all();
+
+        Livewire::test(AkunSaya::class)
+            ->fillForm([
+                'current_password' => 'password',
+                'password' => 'AdminBaru123!',
+                'password_confirmation' => 'AdminBaru123!',
+            ])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->get('/admin')->assertOk();
+        $this->assertAuthenticatedAs($admin);
+
+        $this->withSession($previousSession)->get('/admin')->assertRedirect('/login');
+        $this->assertGuest();
     }
 
     public function test_table_searches_names_and_nips_and_filters_status(): void

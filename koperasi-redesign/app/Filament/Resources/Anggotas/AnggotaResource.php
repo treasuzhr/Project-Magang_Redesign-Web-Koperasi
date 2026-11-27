@@ -102,7 +102,7 @@ class AnggotaResource extends Resource
             ->modalDescription('Buat kata sandi sementara baru. Anggota wajib menggantinya saat mengakses akun.')
             ->action(function (Anggota $record): void {
                 $password = app(AdminMemberAccounts::class)->resetPassword($record);
-                Notification::make()->title('Kata sandi sementara: '.$password)->body('Sampaikan kepada anggota secara pribadi. Anggota wajib mengganti kata sandi.')->success()->persistent()->send();
+                Notification::make()->title('Kata sandi sementara')->body($password.' — sampaikan kepada anggota secara pribadi. Anggota wajib menggantinya.')->success()->duration(15000)->send();
             });
     }
 

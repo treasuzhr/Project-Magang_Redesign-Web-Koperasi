@@ -34,7 +34,7 @@ class AuthController extends Controller
         $ipKey = 'login-ip:'.hash('sha256', (string) $request->ip());
         $nipKey = 'login-nip:'.hash('sha256', $normalizedNip);
         if (RateLimiter::tooManyAttempts($key, 5) || RateLimiter::tooManyAttempts($ipKey, 30) || RateLimiter::tooManyAttempts($nipKey, 10)) {
-            return back()->withErrors(['member_id' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.'])->withInput($request->only('member_id'));
+            return back()->withErrors(['member_id' => 'Terlalu banyak percobaan masuk. Coba lagi beberapa saat lagi.'])->withInput($request->only('member_id'));
         }
         RateLimiter::hit($key, 60);
         RateLimiter::hit($ipKey, 60);
@@ -69,16 +69,27 @@ class AuthController extends Controller
         RateLimiter::clear($key);
         RateLimiter::clear($nipKey);
         $request->session()->regenerate();
+        $now = now()->timestamp;
+        $request->session()->put([
+            'auth_session_started_at' => $now,
+            'auth_last_activity_at' => $now,
+            'password_hash_'.Auth::getDefaultDriver() => Auth::guard()->hashPasswordForCookie($request->user()->getAuthPassword()),
+        ]);
         $intended = $request->session()->get('url.intended');
         if ($request->user()->role === 'anggota' && (is_string($intended) && in_array(parse_url($intended, PHP_URL_PATH), ['/checkout', '/keranjang'], true))) {
             $request->session()->put('checkout.return_to_cart', true);
         }
-        $request->session()->forget(['member', 'captcha_question', 'url.intended']);
+        $intendedPath = $request->user()->must_change_password ? null : static::pullIntendedPath($request);
+        $request->session()->forget(['member', 'captcha_question']);
         if (! $request->user()->must_change_password && $request->user()->role === 'anggota' && $request->session()->pull('checkout.return_to_cart', false)) {
             return redirect()->route('cart.index');
         }
 
-        return redirect()->route($request->user()->must_change_password ? 'password.edit' : self::dashboardRoute($request->user()));
+        if ($request->user()->must_change_password) {
+            return redirect()->route('password.edit');
+        }
+
+        return redirect()->to($intendedPath ?? route(self::dashboardRoute($request->user())));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -93,5 +104,24 @@ class AuthController extends Controller
     public static function dashboardRoute(User $user): string
     {
         return $user->role === 'admin' ? 'filament.admin.pages.dashboard' : 'anggota.dashboard';
+    }
+
+    public static function pullIntendedPath(Request $request): ?string
+    {
+        $intended = $request->session()->pull('url.intended');
+        if (! is_string($intended) || $intended === '') {
+            return null;
+        }
+
+        $parts = parse_url($intended);
+        $path = $parts['path'] ?? null;
+        if (! is_string($path) || ! str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            return null;
+        }
+        if (isset($parts['host']) && ! hash_equals(strtolower($request->getHost()), strtolower($parts['host']))) {
+            return null;
+        }
+
+        return $path.(isset($parts['query']) ? '?'.$parts['query'] : '');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\AuthenticatedSessions;
 use App\Models\User;
 use BackedEnum;
 use Filament\Forms\Components\TextInput;
@@ -65,9 +66,11 @@ class AkunSaya extends Page
 
             return $user;
         });
-        auth()->setUser($user);
+        $sessions = app(AuthenticatedSessions::class);
+        $sessions->invalidateOtherSessions($user, session()->getId());
+        $sessions->rotateRememberToken($user);
+        $sessions->updateCurrentPasswordMarker($user);
         session()->regenerate();
-        session()->put('password_hash_'.auth()->getDefaultDriver(), auth()->guard()->hashPasswordForCookie($user->password));
         RateLimiter::clear($key);
         $this->form->fill();
         $this->resetValidation();
