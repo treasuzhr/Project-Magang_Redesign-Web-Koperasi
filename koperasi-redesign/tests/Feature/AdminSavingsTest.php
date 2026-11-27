@@ -95,6 +95,48 @@ class AdminSavingsTest extends TestCase
         $this->get(route('admin.simpanan.template'))->assertForbidden();
     }
 
+    public function test_savings_template_contains_header_and_one_current_example_row(): void
+    {
+        $stream = fopen('php://temp', 'w+b');
+        fwrite($stream, "\xEF\xBB\xBF");
+        fputcsv($stream, ['nip', 'jenis', 'jumlah', 'tanggal', 'keterangan'], ',', '"', '');
+        fputcsv($stream, ['000000000000000001', 'wajib', '100000', today()->format('Y-m-d'), 'CONTOH - hapus baris ini'], ',', '"', '');
+        rewind($stream);
+        $expected = stream_get_contents($stream);
+        fclose($stream);
+
+        $this->get(route('admin.simpanan.template'))
+            ->assertDownload('templat-setoran.csv')
+            ->assertStreamedContent($expected);
+    }
+
+    public function test_importer_ignores_example_rows_without_counting_them_as_skipped(): void
+    {
+        $nip = $this->member->user->nip;
+        $file = UploadedFile::fake()->createWithContent('setoran.csv', "nip,jenis,jumlah,tanggal,keterangan\n000000000000000001,wajib,100000,2026-11-25,CONTOH - hapus baris ini\n{$nip},wajib,5000,2025-02-01,Gaji\n");
+
+        $result = app(SavingsCsvImporter::class)->import($file->getRealPath());
+
+        $this->assertSame(['created' => 1, 'skipped' => 0, 'errors' => []], $result);
+        $this->assertDatabaseCount('simpanan_transaksis', 1);
+        $this->assertDatabaseHas('simpanan_transaksis', ['anggota_id' => $this->member->id, 'nominal' => 5000]);
+    }
+
+    public function test_savings_import_dialog_explains_csv_template_format(): void
+    {
+        Livewire::test(ListSimpananTransaksis::class)
+            ->mountAction('importSavings')
+            ->assertMountedActionModalSee([
+                'Unduh templat',
+                'hapus baris CONTOH',
+                'NIP/NRP sebagai Teks',
+                'jenis huruf kecil (pokok / wajib / sukarela)',
+                'jumlah angka polos tanpa titik atau Rp',
+                'tanggal YYYY-MM-DD',
+                'Simpan sebagai CSV',
+            ]);
+    }
+
     public function test_record_action_filters_and_readonly_relation(): void
     {
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $this->input())->assertHasNoActionErrors();
@@ -108,5 +150,61 @@ class AdminSavingsTest extends TestCase
         $file = UploadedFile::fake()->createWithContent('setoran.csv', 'nip,jenis,jumlah,tanggal,keterangan'."\n".$this->member->user->nip.',wajib,10,2025-02-02,Gaji');
         $component = Livewire::test(ListSimpananTransaksis::class)->callAction('importSavings', ['csv' => $file])->assertHasNoActionErrors();
         $this->assertSame(1, $component->get('importResult')['created']);
+    }
+
+    public function test_transaction_table_year_type_and_member_filters_combine_with_tabs(): void
+    {
+        $this->member->update(['nama' => 'Anggota Filter Satu']);
+        $this->member->user->update(['nip' => 'FILTER-NIP-001']);
+        $second = Anggota::factory()->create(['nama' => 'Anggota Filter Kedua']);
+        $second->user->update(['nip' => 'FILTER-NIP-002']);
+
+        $rows = [];
+        foreach ([
+            [$this->member, 'wajib', 'setor', 1000, '2025-12-10'],
+            [$this->member, 'sukarela', 'tarik', 200, '2026-01-15'],
+            [$second, 'wajib', 'setor', 1500, '2026-02-15'],
+            [$second, 'wajib', 'setor', 900, '2024-12-10'],
+        ] as [$member, $kind, $direction, $amount, $date]) {
+            $rows[] = $member->simpananTransaksis()->create([
+                'jenis' => $kind, 'tipe' => $direction, 'nominal' => $amount,
+                'tanggal' => $date, 'sumber' => 'manual',
+            ]);
+        }
+
+        $table = Livewire::test(ListSimpananTransaksis::class)->set('activeTab', 'semua');
+        $table->assertTableFilterExists('tahun')->assertTableFilterExists('jenis')->assertTableFilterExists('anggota');
+
+        $table->filterTable('tahun', '2025')
+            ->assertCanSeeTableRecords([$rows[0]])
+            ->assertCanNotSeeTableRecords([$rows[1], $rows[2], $rows[3]]);
+
+        $table->resetTableFilters()->filterTable('jenis', 'wajib')
+            ->assertCanSeeTableRecords([$rows[0], $rows[2], $rows[3]])
+            ->assertCanNotSeeTableRecords([$rows[1]]);
+
+        $table->resetTableFilters()->filterTable('anggota', ['anggota_id' => $this->member->id])
+            ->assertCanSeeTableRecords([$rows[0], $rows[1]])
+            ->assertCanNotSeeTableRecords([$rows[2], $rows[3]]);
+
+        $table->resetTableFilters()->set('activeTab', 'setor')
+            ->filterTable('tahun', '2026')
+            ->filterTable('jenis', 'wajib')
+            ->filterTable('anggota', ['anggota_id' => $second->id])
+            ->assertCanSeeTableRecords([$rows[2]])
+            ->assertCanNotSeeTableRecords([$rows[0], $rows[1], $rows[3]]);
+
+        $table->resetTableFilters()->set('activeTab', 'tarik')
+            ->filterTable('tahun', '2026')
+            ->filterTable('anggota', ['anggota_id' => $this->member->id])
+            ->assertCanSeeTableRecords([$rows[1]])
+            ->assertCanNotSeeTableRecords([$rows[0], $rows[2], $rows[3]]);
+
+        Livewire::test(ListSimpananTransaksis::class)
+            ->set('activeTab', 'setor')
+            ->searchTable('Anggota Filter Kedua')
+            ->filterTable('tahun', '2026')
+            ->assertCanSeeTableRecords([$rows[2]])
+            ->assertCanNotSeeTableRecords([$rows[0], $rows[1], $rows[3]]);
     }
 }

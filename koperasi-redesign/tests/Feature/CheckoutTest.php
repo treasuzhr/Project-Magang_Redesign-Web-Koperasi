@@ -118,7 +118,7 @@ class CheckoutTest extends TestCase
         $this->post('/checkout', $this->payload())->assertRedirect('/login');
         $user = $this->member->user;
         $user->forceFill(['password' => Hash::make('PasswordTesting123')])->save();
-        $this->withSession(['captcha_answer' => 'ABC123'])->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])->assertRedirect('/keranjang');
+        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])->assertRedirect('/keranjang');
         $this->actingAs(User::factory()->create(['role' => 'admin', 'must_change_password' => false]))->get('/checkout')->assertForbidden();
         $this->post('/checkout', $this->payload())->assertForbidden();
         $this->member->update(['status' => 'pensiun']);

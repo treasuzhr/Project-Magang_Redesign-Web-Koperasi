@@ -7,6 +7,7 @@ use App\Models\User;
 use Database\Seeders\CooperativeDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -25,7 +26,7 @@ class AuthenticationTest extends TestCase
 
     private function login(User $user, string $password = 'password'): TestResponse
     {
-        return $this->withSession(['captcha_answer' => 'AB2CDE'])->post('/login', [
+        return $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', [
             'member_id' => $user->nip, 'password' => $password, 'captcha' => 'ab2cde',
         ]);
     }
@@ -33,10 +34,10 @@ class AuthenticationTest extends TestCase
     public function test_active_member_logs_in_using_nip_and_regenerates_the_session(): void
     {
         $user = $this->member(['nip' => 'NRP/AB-123']);
-        $this->withSession(['captcha_answer' => 'AB2CDE', 'member.authenticated' => true]);
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp, 'member.authenticated' => true]);
         $sessionId = session()->getId();
         $this->post('/login', ['member_id' => $user->nip, 'password' => 'password', 'captcha' => 'AB2CDE'])
-            ->assertRedirect('/anggota')->assertSessionMissing('captcha_answer')->assertSessionMissing('member');
+            ->assertRedirect('/anggota')->assertSessionMissing('captcha_answer')->assertSessionMissing('captcha_answer_created_at')->assertSessionMissing('member');
         $this->assertAuthenticatedAs($user);
         $this->assertNotSame($sessionId, session()->getId());
         $this->get('/anggota')->assertOk();
@@ -46,7 +47,7 @@ class AuthenticationTest extends TestCase
     {
         $user = $this->member();
         foreach ([[$user->nip, 'incorrect'], ['DOES-NOT-EXIST', 'password']] as [$nip, $password]) {
-            $this->withSession(['captcha_answer' => 'AB2CDE'])->from('/login')->post('/login', [
+            $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->from('/login')->post('/login', [
                 'member_id' => $nip, 'password' => $password, 'captcha' => 'AB2CDE',
             ])->assertRedirect('/login')->assertSessionHasErrors(['member_id' => 'NIP atau password tidak sesuai'])
                 ->assertSessionMissing('_old_input.password')->assertSessionMissing('_old_input.captcha');
@@ -146,6 +147,63 @@ class AuthenticationTest extends TestCase
         }
         $this->login($user)->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.']);
         $this->assertGuest();
+    }
+
+    public function test_login_is_throttled_per_nip_across_different_ips(): void
+    {
+        $user = $this->member(['nip' => 'CROSS-IP-NIP']);
+        $nipKey = 'login-nip:'.hash('sha256', mb_strtolower($user->nip));
+
+        foreach (['192.0.2.10', '192.0.2.20'] as $ip) {
+            for ($attempt = 0; $attempt < 5; $attempt++) {
+                $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                    ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
+                    ->from('/login')->post('/login', [
+                        'member_id' => $user->nip, 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
+                    ])->assertSessionHasErrors(['member_id' => 'NIP atau password tidak sesuai']);
+            }
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.30'])
+            ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
+            ->from('/login')->post('/login', [
+                'member_id' => $user->nip, 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
+            ])->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.']);
+
+        $this->assertSame(10, RateLimiter::attempts($nipKey));
+    }
+
+    public function test_login_is_throttled_after_thirty_attempts_from_one_ip(): void
+    {
+        for ($attempt = 0; $attempt < 30; $attempt++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.40'])
+                ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
+                ->from('/login')->post('/login', [
+                    'member_id' => 'UNKNOWN-NIP-'.$attempt, 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
+                ])->assertSessionHasErrors(['member_id' => 'NIP atau password tidak sesuai']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.40'])
+            ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
+            ->from('/login')->post('/login', [
+                'member_id' => 'ANOTHER-UNKNOWN-NIP', 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
+            ])->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.']);
+    }
+
+    public function test_successful_login_clears_the_cross_ip_nip_bucket(): void
+    {
+        $user = $this->member(['nip' => 'CLEAR-NIP-BUCKET']);
+        $nipKey = 'login-nip:'.hash('sha256', mb_strtolower($user->nip));
+        foreach (range(1, 3) as $attempt) {
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.50'])
+                ->login($user, 'wrong-password')->assertSessionHasErrors('member_id');
+        }
+        $this->assertSame(3, RateLimiter::attempts($nipKey));
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.51'])
+            ->login($user)->assertRedirect('/anggota');
+
+        $this->assertSame(0, RateLimiter::attempts($nipKey));
     }
 
     public function test_invalid_input_has_indonesian_errors_and_does_not_flash_passwords(): void

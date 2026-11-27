@@ -36,27 +36,27 @@ class MemberSavingsTest extends TestCase
         $this->seed(CooperativeDemoSeeder::class);
         $user = User::where('nip', CooperativeDemoSeeder::ANGGOTA_NIP)->firstOrFail();
         $user->update(['must_change_password' => false]);
-        $this->withSession(['captcha_answer' => 'AB2CDE'])->post('/login', [
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', [
             'member_id' => $user->nip, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE',
         ])->assertRedirect('/anggota');
         $this->get('/anggota/simpanan')->assertRedirect('/anggota/simpanan/pokok');
         foreach (['pokok', 'wajib', 'sukarela', 'khusus', 'setor', 'tarik'] as $type) {
             $response = $this->get('/anggota/simpanan/'.$type)->assertOk();
-            $response->assertViewHas('summary', ['pokok' => 100000, 'wajib' => 4200000, 'sukarela' => 2875000, 'khusus' => 0])
-                ->assertViewHas('totalSimpanan', 7175000)->assertDontSee('data-member-table=', false);
+            $response->assertViewHas('summary', ['pokok' => 100000, 'wajib' => 1200000, 'sukarela' => 50000, 'khusus' => 0])
+                ->assertViewHas('totalSimpanan', 1350000)->assertDontSee('data-member-table=', false);
             $this->assertSame($user->nip, $response->viewData('member')['nip']);
             $this->assertCount(6, $response->viewData('tabs'));
             if ($type === 'pokok') {
-                $this->assertSame(2021, $response->viewData('rows')[0]['year']);
-                $response->assertSee('Januari')->assertSee('Rp 100.000');
+                $this->assertSame(2025, $response->viewData('rows')[0]['year']);
+                $response->assertSee('Desember')->assertSee('Rp 100.000');
             } elseif ($type === 'khusus') {
                 $response->assertSee('Belum ada data.');
             } else {
                 $expected = match ($type) {
-                    'wajib' => 1200000, 'sukarela' => 575000, 'setor' => 600000, default => -25000
+                    'wajib' => 1100000, 'sukarela' => -25000, 'setor' => 75000, default => -25000
                 };
                 $this->assertSame($expected, $response->viewData('rows')[0]['amount']);
-                $this->assertSame(2025, $response->viewData('rows')[0]['year']);
+                $this->assertSame($type === 'setor' ? 2025 : 2026, $response->viewData('rows')[0]['year']);
             }
         }
     }

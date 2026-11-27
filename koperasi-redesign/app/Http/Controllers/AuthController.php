@@ -29,13 +29,17 @@ class AuthController extends Controller
         }
         $rawNip = $request->input('member_id', '');
         $nip = is_string($rawNip) ? trim($rawNip) : '';
-        $key = 'login:'.hash('sha256', mb_strtolower($nip).'|'.$request->ip());
+        $normalizedNip = mb_strtolower($nip);
+        $key = 'login:'.hash('sha256', $normalizedNip.'|'.$request->ip());
         $ipKey = 'login-ip:'.hash('sha256', (string) $request->ip());
-        if (RateLimiter::tooManyAttempts($key, 5) || RateLimiter::tooManyAttempts($ipKey, 30)) {
+        $nipKey = 'login-nip:'.hash('sha256', $normalizedNip);
+        if (RateLimiter::tooManyAttempts($key, 5) || RateLimiter::tooManyAttempts($ipKey, 30) || RateLimiter::tooManyAttempts($nipKey, 10)) {
             return back()->withErrors(['member_id' => 'Terlalu banyak percobaan masuk. Tunggu satu menit lalu coba lagi.'])->withInput($request->only('member_id'));
         }
         RateLimiter::hit($key, 60);
         RateLimiter::hit($ipKey, 60);
+        $expected = (string) $request->session()->pull('captcha_answer', '');
+        $createdAt = $request->session()->pull('captcha_answer_created_at');
         $validator = Validator::make($request->all(), [
             'member_id' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:1024'],
@@ -49,16 +53,21 @@ class AuthController extends Controller
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput($request->only('member_id'));
         }
-        $expected = (string) $request->session()->pull('captcha_answer', '');
         if ($expected === '' || ! hash_equals($expected, strtoupper($request->string('captcha')->toString()))) {
             return back()->withErrors(['captcha' => 'Kode verifikasi tidak sesuai.'])->withInput($request->only('member_id'));
+        }
+        if (! is_numeric($createdAt) || now()->timestamp - (int) $createdAt > 180) {
+            return back()->withErrors(['captcha' => 'Kode sudah kedaluwarsa, muat ulang gambar.'])->withInput($request->only('member_id'));
         }
         $authenticated = Auth::attemptWhen(['nip' => $nip, 'password' => $request->input('password')],
             fn (User $user): bool => $user->role === 'admin' || ($user->role === 'anggota' && $user->anggota()->where('status', 'aktif')->exists()));
         if (! $authenticated) {
+            RateLimiter::hit($nipKey, 900);
+
             return back()->withErrors(['member_id' => 'NIP atau password tidak sesuai'])->withInput($request->only('member_id'));
         }
         RateLimiter::clear($key);
+        RateLimiter::clear($nipKey);
         $request->session()->regenerate();
         $intended = $request->session()->get('url.intended');
         if ($request->user()->role === 'anggota' && (is_string($intended) && in_array(parse_url($intended, PHP_URL_PATH), ['/checkout', '/keranjang'], true))) {

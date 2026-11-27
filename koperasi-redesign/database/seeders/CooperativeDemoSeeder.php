@@ -22,6 +22,8 @@ use LogicException;
 
 class CooperativeDemoSeeder extends Seeder
 {
+    private const SAVINGS_WINDOW_START = '2025-12-01';
+
     public const ADMIN_NIP = '900000000000000001';
 
     public const ANGGOTA_NIP = '900000000000000002';
@@ -108,20 +110,37 @@ class CooperativeDemoSeeder extends Seeder
     private function seedSavings(Collection $members): void
     {
         foreach ($members as $index => $member) {
-            $this->saving($member, 'pokok', 'setor', 100000, $member->tanggal_masuk->toDateString(), 'manual');
-            for ($year = 2021; $year <= 2025; $year++) {
-                for ($month = 1; $month <= 12; $month++) {
-                    $date = CarbonImmutable::create($year, $month, 1)->endOfMonth()->startOfDay();
-                    if (! $this->isMemberOn($member, $date)) {
-                        continue;
-                    }
-                    $this->saving($member, 'wajib', 'setor', $year <= 2023 ? 50000 : 100000, $date->toDateString(), 'potong_gaji');
-                    $this->saving($member, 'sukarela', 'setor', 50000 + ($index % 4) * 25000, $date->toDateString(), 'manual');
-                    if ($month === 10) {
-                        $this->saving($member, 'sukarela', 'tarik', 25000, $date->toDateString(), 'manual');
-                    }
+            $windowStart = CarbonImmutable::parse(self::SAVINGS_WINDOW_START);
+
+            if ($this->isMemberOn($member, $windowStart)) {
+                $this->saving($member, 'pokok', 'setor', 100000, $windowStart->toDateString(), 'manual');
+            }
+
+            for ($month = 0; $month < 12; $month++) {
+                $date = $windowStart->addMonthsNoOverflow($month)->setDay(15);
+                if ($this->isMemberOn($member, $date)) {
+                    $this->saving($member, 'wajib', 'setor', 100000, $date->toDateString(), 'potong_gaji');
                 }
             }
+        }
+
+        foreach ([
+            [0, '2025-12-20', 75000],
+            [1, '2026-02-15', 100000],
+            [2, '2026-04-15', 125000],
+            [3, '2026-06-15', 75000],
+            [4, '2026-08-15', 100000],
+            [5, '2026-10-15', 125000],
+        ] as [$index, $date, $amount]) {
+            $this->saving($members[$index], 'sukarela', 'setor', $amount, $date, 'manual');
+        }
+
+        foreach ([
+            [0, '2026-01-15', 25000],
+            [2, '2026-05-15', 50000],
+            [4, '2026-09-15', 25000],
+        ] as [$index, $date, $amount]) {
+            $this->saving($members[$index], 'sukarela', 'tarik', $amount, $date, 'manual');
         }
     }
 
@@ -283,7 +302,7 @@ class CooperativeDemoSeeder extends Seeder
                     ]);
                     if ($code === 'jasa_usipa_khusus' && $period->status === 'ditetapkan' && $share > 0) {
                         $posted = CarbonImmutable::create($year + 1, 3, 1);
-                        if ($this->isMemberOn($member, $posted)) {
+                        if ($posted->gte(CarbonImmutable::parse(self::SAVINGS_WINDOW_START)) && $this->isMemberOn($member, $posted)) {
                             $this->saving($member, 'khusus', 'setor', $share, $posted->toDateString(), 'shu');
                         }
                     }

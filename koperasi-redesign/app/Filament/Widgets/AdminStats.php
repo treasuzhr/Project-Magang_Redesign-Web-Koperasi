@@ -29,11 +29,11 @@ class AdminStats extends StatsOverviewWidget
         $totals = app(AdminOverview::class)->totals();
 
         return [
-            Stat::make('Anggota aktif', number_format($totals['active_members'], 0, ',', '.'))->icon(Heroicon::OutlinedUsers)->url(AnggotaResource::getUrl('index', ['filters' => ['status' => ['value' => 'aktif']]])),
+            Stat::make('Anggota aktif', number_format($totals['active_members'], 0, ',', '.'))->description('Status aktif')->icon(Heroicon::OutlinedUsers)->url(AnggotaResource::getUrl('index', ['filters' => ['status' => ['value' => 'aktif']]])),
             Stat::make('Total simpanan', 'Rp '.number_format($totals['savings'], 0, ',', '.'))->description('Setor dikurangi tarik, seluruh anggota')->icon(Heroicon::OutlinedWallet)->url(SimpananTransaksiResource::getUrl('index')),
-            Stat::make('Pinjaman berjalan', number_format($totals['running_loans'], 0, ',', '.'))->icon(Heroicon::OutlinedBanknotes)->url(PinjamanResource::getUrl('index', ['tab' => 'berjalan'])),
+            Stat::make('Pinjaman berjalan', number_format($totals['running_loans'], 0, ',', '.'))->description('Belum lunas')->icon(Heroicon::OutlinedBanknotes)->url(PinjamanResource::getUrl('index', ['tab' => 'berjalan'])),
             Stat::make('Pengajuan pinjaman', number_format($totals['pending_loans'], 0, ',', '.'))->description('Status diajukan')->icon(Heroicon::OutlinedDocumentText)->url(PinjamanResource::getUrl('index', ['tab' => 'diajukan'])),
-            Stat::make('Pesanan baru', number_format($totals['new_orders'], 0, ',', '.'))->icon(Heroicon::OutlinedShoppingBag)->url(PesananResource::getUrl('index', ['tab' => 'baru'])),
+            Stat::make('Pesanan baru', number_format($totals['new_orders'], 0, ',', '.'))->description('Menunggu diproses')->icon(Heroicon::OutlinedShoppingBag)->url(PesananResource::getUrl('index', ['tab' => 'baru'])),
         ];
     }
 }

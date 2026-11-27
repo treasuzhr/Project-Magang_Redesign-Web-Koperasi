@@ -15,23 +15,44 @@ class LoginCaptchaTest extends TestCase
         $response = $this->get('/login');
         $captchaCode = session('captcha_answer');
 
-        $response->assertOk()->assertSee('NIP/NRP')->assertSee('id="captchaCode"', false)->assertSee(route('login.captcha', ['image' => 1]), false);
+        $response->assertOk()->assertSee('NIP/NRP')->assertSee('id="captchaCode"', false)->assertSee(route('login.captcha'), false);
         $this->assertMatchesRegularExpression('/\A[A-HJ-NP-Z2-9]{6}\z/', $captchaCode);
+        $this->assertIsInt(session('captcha_answer_created_at'));
     }
 
     public function test_refresh_returns_and_stores_a_new_alphanumeric_captcha(): void
     {
-        $response = $this->getJson('/login/captcha');
-        $captchaCode = $response->json('code');
+        $response = $this->get('/login/captcha?refresh=1');
+        $captchaCode = session('captcha_answer');
 
-        $response->assertOk()->assertJsonStructure(['code']);
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertDontSee($captchaCode);
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertMatchesRegularExpression('/\A[A-HJ-NP-Z2-9]{6}\z/', $captchaCode);
+        $this->assertStringNotContainsString($captchaCode, $response->getContent());
         $this->assertSame($captchaCode, session('captcha_answer'));
+        $this->assertIsInt(session('captcha_answer_created_at'));
+    }
+
+    public function test_expired_captcha_is_rejected_and_consumed(): void
+    {
+        $this->withSession([
+            'captcha_answer' => 'AB2CDE',
+            'captcha_answer_created_at' => now()->subSeconds(181)->timestamp,
+        ])->from('/login')->post('/login', [
+            'member_id' => 'TEST-NRP',
+            'password' => 'secret',
+            'captcha' => 'AB2CDE',
+        ])->assertRedirect('/login')
+            ->assertSessionHasErrors(['captcha' => 'Kode sudah kedaluwarsa, muat ulang gambar.'])
+            ->assertSessionMissing('captcha_answer')
+            ->assertSessionMissing('captcha_answer_created_at');
     }
 
     public function test_login_rejects_an_incorrect_captcha(): void
     {
-        $this->withSession(['captcha_answer' => 'AB2CDE'])
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
             ->from('/login')
             ->post('/login', [
                 'member_id' => 'TEST-NRP',
@@ -47,13 +68,14 @@ class LoginCaptchaTest extends TestCase
     {
         $member = Anggota::factory()->create();
         $member->user->update(['must_change_password' => false]);
-        $this->withSession(['captcha_answer' => 'AB2CDE'])
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
             ->post('/login', [
                 'member_id' => $member->user->nip,
                 'password' => 'password',
                 'captcha' => 'ab2cde',
             ])
             ->assertRedirect('/anggota')
-            ->assertSessionMissing('captcha_answer');
+            ->assertSessionMissing('captcha_answer')
+            ->assertSessionMissing('captcha_answer_created_at');
     }
 }

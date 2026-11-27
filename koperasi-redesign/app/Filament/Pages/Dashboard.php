@@ -7,6 +7,7 @@ use App\Filament\Widgets\AdminStats;
 use App\Filament\Widgets\LoanStatusChart;
 use App\Filament\Widgets\OrdersChart;
 use App\Filament\Widgets\SavingsChart;
+use App\Filament\Widgets\SavingsTypeChart;
 
 class Dashboard extends \Filament\Pages\Dashboard
 {
@@ -21,6 +22,6 @@ class Dashboard extends \Filament\Pages\Dashboard
 
     public function getWidgets(): array
     {
-        return [AdminStats::class, AdminActions::class, SavingsChart::class, OrdersChart::class, LoanStatusChart::class];
+        return [AdminStats::class, AdminActions::class, SavingsChart::class, OrdersChart::class, LoanStatusChart::class, SavingsTypeChart::class];
     }
 }

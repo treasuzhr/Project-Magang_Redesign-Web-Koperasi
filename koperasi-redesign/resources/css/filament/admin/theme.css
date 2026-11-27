@@ -67,14 +67,15 @@
 .primkop-action-section .fi-section-header-content { container-type: inline-size; align-items: center; flex-wrap: wrap; gap: 12px; }
 .primkop-action-section .fi-section-header-text-ctn { flex: 0 0 auto; }
 .primkop-action-section .fi-section-header-after-ctn { min-width: 0; flex: 1 1 auto; }
-.primkop-action-tabs { display: flex; width: max-content; max-width: 100%; align-items: center; gap: 8px; margin-left: auto; padding: 3px 2px; overflow-x: auto; scrollbar-width: none; }
-.primkop-action-tabs::-webkit-scrollbar { display: none; }
-.primkop-action-tab { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 11px; border: 1px solid #D9E3D2; border-radius: 9999px; background: #F3F6EE; color: #56675C; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.primkop-action-tab:not(.is-active):hover { border-color: #B8CDA7; color: #0E3B2B; background: #E9F0E0; }
-.primkop-action-tab:focus-visible { outline: 2px solid #86B239; outline-offset: 1px; }
-.primkop-action-tab.is-active { border-color: #0E3B2B; background: #0E3B2B; color: #fff; }
-.primkop-action-tab-count { display: inline-grid; min-width: 20px; height: 20px; place-items: center; padding-inline: 5px; border-radius: 9999px; background: #D8E6CB; color: #0E3B2B; font-size: 11px; font-variant-numeric: tabular-nums; }
-.primkop-action-tab.is-active .primkop-action-tab-count { background: rgb(255 255 255 / 20%); color: #fff; }
+.primkop-tabs { display: flex; width: max-content; max-width: 100%; height: 36px; align-items: center; gap: 2px; margin: 0; padding: 3px; overflow-x: auto; border: 0; border-radius: 9999px; background: #EAF2E2; box-shadow: none; scrollbar-width: none; }
+.primkop-tabs::-webkit-scrollbar { height: 0; }
+.primkop-tab { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 5px 11px; border: 0; border-radius: 9999px; background: transparent; color: #56675C; font-size: 13px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.primkop-tab:not(.is-active):hover { color: #0E3B2B; background: #DDEACD; }
+.primkop-tab:focus-visible { outline: 2px solid #86B239; outline-offset: 1px; }
+.primkop-tab.is-active { background: #0E3B2B; color: #fff; }
+.primkop-tab-count { display: inline-grid; min-width: 20px; height: 20px; place-items: center; padding-inline: 5px; border-radius: 9999px; background: #D8E6CB; color: #0E3B2B; font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; }
+.primkop-tab.is-active .primkop-tab-count { background: rgb(255 255 255 / 20%); color: #fff; }
+.primkop-action-tabs { margin-left: auto; }
 .primkop-action-section > .fi-section-content-ctn > .fi-section-content { padding-top: 8px; padding-bottom: 16px; }
 .primkop-action-panel { display: flex; flex-direction: column; padding-top: 4px; }
 .primkop-action-panel.is-empty { min-height: 5rem; }
@@ -128,3 +129,33 @@
     padding-inline: 8px;
 }
 .fi-resource-list-records-page.fi-resource-anggota .fi-ta-header-cell.fi-align-end:last-child { width: 10rem; }
+
+/* Resource list tabs live in the table toolbar, aligned with the table's first column. */
+.fi-resource-list-records-page .fi-ta-header-toolbar {
+    flex-wrap: nowrap;
+    gap: 12px;
+    align-items: center;
+    padding-block: 12px;
+}
+
+.fi-resource-list-records-page .primkop-resource-tabs {
+    min-width: 0;
+    flex: 0 1 auto;
+    display: flex;
+    align-items: center;
+}
+
+.fi-resource-list-records-page .primkop-resource-tabs .primkop-tabs {
+    margin: 0;
+}
+
+@media (max-width: 64rem) {
+    .fi-resource-list-records-page .fi-ta-header-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .fi-resource-list-records-page .primkop-resource-tabs {
+        flex-basis: 100%;
+        width: 100%;
+    }
+}

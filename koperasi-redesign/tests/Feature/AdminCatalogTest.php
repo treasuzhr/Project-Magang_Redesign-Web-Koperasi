@@ -237,7 +237,7 @@ class AdminCatalogTest extends TestCase
         foreach ([$admin, $first, $second] as $user) {
             $user->update(['must_change_password' => false]);
         }
-        $this->withSession(['captcha_answer' => 'ABC123'])->post('/login', ['member_id' => $admin->nip, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'ABC123'])->assertRedirect('/admin');
+        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => $admin->nip, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'ABC123'])->assertRedirect('/admin');
         $kind = PinjamanJenis::where('kode', 'usipa')->firstOrFail();
         $loan = $first->anggota->pinjamans()->create(['pinjaman_jenis_id' => $kind->id, 'kode' => 'VERIFIKASI-DEMO', 'jumlah' => 12000000, 'tenor_bulan' => 12, 'bunga_persen_per_bulan' => 1, 'metode_bayar' => 'potong_gaji', 'status' => 'diajukan', 'tanggal_pengajuan' => today()]);
         $loans = app(AdminLoans::class);

@@ -19,7 +19,7 @@
     >
         <x-filament::section heading="Perlu tindakan" class="primkop-action-section">
             <x-slot name="afterHeader">
-                <div class="primkop-action-tabs" role="tablist" aria-label="Daftar yang perlu tindakan">
+                <div class="primkop-tabs primkop-action-tabs" role="tablist" aria-label="Daftar yang perlu tindakan">
                     @foreach ($tabs as $key => $tab)
                         <button
                             id="admin-action-tab-{{ $key }}"
@@ -28,7 +28,7 @@
                             aria-controls="admin-action-panel"
                             aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}"
                             tabindex="{{ $activeTab === $key ? '0' : '-1' }}"
-                            @class(['primkop-action-tab', 'is-active' => $activeTab === $key])
+                            @class(['primkop-tab', 'primkop-action-tab', 'is-active' => $activeTab === $key])
                             wire:click="selectTab('{{ $key }}')"
                             @keydown.arrow-right.prevent="focusTab(1)"
                             @keydown.arrow-left.prevent="focusTab(-1)"
@@ -36,7 +36,7 @@
                             @keydown.end.prevent="focusBoundary(true)"
                         >
                             <span>{{ $tab['label'] }}</span>
-                            <span class="primkop-action-tab-count">{{ number_format($counts[$key], 0, ',', '.') }}</span>
+                            <span class="primkop-tab-count primkop-action-tab-count">{{ number_format($counts[$key], 0, ',', '.') }}</span>
                         </button>
                     @endforeach
                 </div>

@@ -5,12 +5,26 @@ namespace App\Filament\Resources\Pinjamans\Pages;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
 use App\Models\Pinjaman;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
+use Filament\Schemas\Schema;
+use Filament\View\PanelsRenderHook;
 
 class ListPinjamans extends ListRecords
 {
     protected static string $resource = PinjamanResource::class;
+
+    #[\Filament\Support\Components\Attributes\Unexposed]
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+            EmbeddedTable::make(),
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+        ]);
+    }
 
     public function getTabs(): array
     {

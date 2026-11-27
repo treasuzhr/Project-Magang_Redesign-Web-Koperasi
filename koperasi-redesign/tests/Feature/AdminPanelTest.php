@@ -71,7 +71,7 @@ class AdminPanelTest extends TestCase
         $this->seed(CooperativeDemoSeeder::class);
         $user = User::where('nip', CooperativeDemoSeeder::ADMIN_NIP)->firstOrFail();
         $user->update(['must_change_password' => false]);
-        $this->withSession(['captcha_answer' => 'ABC123'])->post('/login', ['member_id' => $user->nip, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'ABC123'])->assertRedirect('/admin');
+        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => $user->nip, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'ABC123'])->assertRedirect('/admin');
         $this->get('/admin')->assertOk();
         $this->post(route('filament.admin.auth.logout'))->assertRedirect('/login');
         $this->assertGuest();

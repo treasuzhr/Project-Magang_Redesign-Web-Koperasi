@@ -127,6 +127,25 @@ class AdminOverview
         return ['labels' => array_map('ucfirst', Pinjaman::STATUSES), 'counts' => array_map(fn (string $status): int => (int) ($counts[$status] ?? 0), Pinjaman::STATUSES)];
     }
 
+    /** @return array{labels: array<int, string>, balances: array<int, int>, hasData: bool} */
+    public function savingsByType(): array
+    {
+        $types = ['pokok' => 'Pokok', 'wajib' => 'Wajib', 'sukarela' => 'Sukarela'];
+        $totals = DB::table('simpanan_transaksis')
+            ->whereIn('jenis', array_keys($types))
+            ->select('jenis')
+            ->selectRaw("SUM(CASE WHEN tipe = 'setor' THEN CAST(nominal AS SIGNED) ELSE -CAST(nominal AS SIGNED) END) AS saldo")
+            ->groupBy('jenis')
+            ->pluck('saldo', 'jenis');
+        $balances = array_map(fn (string $type): int => (int) ($totals[$type] ?? 0), array_keys($types));
+
+        return [
+            'labels' => array_values($types),
+            'balances' => $balances,
+            'hasData' => collect($balances)->contains(fn (int $balance): bool => $balance > 0),
+        ];
+    }
+
     /** @return array<int, int> */
     private function yearsFor(string $table, string $column): array
     {
