@@ -229,7 +229,7 @@ class AdminPanelTest extends TestCase
         $this->assertSame('anggota', $member->fresh()->user->role);
     }
 
-    public function test_reset_password_action_generates_new_hashed_password_and_requires_change(): void
+    public function test_reset_password_action_accepts_admin_password_and_requires_member_change(): void
     {
         $this->admin();
         $member = app(AdminMemberAccounts::class)->create($this->data());
@@ -242,18 +242,48 @@ class AdminPanelTest extends TestCase
         $this->assertSame('Aksi lainnya', $resetGroup->getTooltip());
         $this->assertSame('Atur ulang kata sandi', $resetGroup->getActions()[0]->getLabel());
         $this->assertArrayHasKey('resetPassword', $table->instance()->getTable()->getFlatRecordActions());
-        $table->callTableAction('resetPassword', $member)->assertNotified();
+        $table->callTableAction('resetPassword', $member, data: [
+            'password' => 'AdminPilih123',
+            'password_confirmation' => 'AdminPilih123',
+        ])->assertHasNoTableActionErrors()->assertNotified('Kata sandi berhasil diatur ulang')->assertDontSee('AdminPilih123');
         $member->refresh();
         $this->assertNotSame($old, $member->user->password);
+        $this->assertTrue(Hash::check('AdminPilih123', $member->user->password));
         $this->assertTrue($member->user->must_change_password);
 
         $edit = Livewire::test(EditAnggota::class, ['record' => $member->id]);
-        $edit->assertSee('Atur ulang kata sandi')->callAction('resetPassword')->assertNotified();
+        $edit->assertSee('Atur ulang kata sandi')->callAction('resetPassword', data: [
+            'password' => 'EditPilih123',
+            'password_confirmation' => 'EditPilih123',
+        ])->assertNotified('Kata sandi berhasil diatur ulang')->assertDontSee('EditPilih123');
 
         $this->actingAs($member->user)->get('/admin/anggota/'.$member->id.'/edit')->assertForbidden();
 
-        $password = app(AdminMemberAccounts::class)->resetPassword($member);
-        $this->assertTrue(Hash::check($password, $member->fresh()->user->password));
+        $this->assertTrue(Hash::check('EditPilih123', $member->fresh()->user->password));
+    }
+
+    public function test_admin_password_reset_validates_length_letters_numbers_and_confirmation(): void
+    {
+        $this->admin();
+        $member = app(AdminMemberAccounts::class)->create($this->data());
+        $originalHash = $member->user->password;
+        $table = Livewire::test(ListAnggotas::class);
+
+        foreach ([
+            [['password' => 'short1', 'password_confirmation' => 'short1'], 'password', 'min', 'Kata sandi baru minimal 8 karakter.'],
+            [['password' => 'passwordonly', 'password_confirmation' => 'passwordonly'], 'password', 'regex', 'Kata sandi harus mengandung huruf dan angka.'],
+            [['password' => '12345678', 'password_confirmation' => '12345678'], 'password', 'regex', 'Kata sandi harus mengandung huruf dan angka.'],
+            [['password' => 'Password123', 'password_confirmation' => 'Different123'], 'password_confirmation', null, 'Konfirmasi kata sandi tidak cocok.'],
+        ] as [$data, $field, $rule, $message]) {
+            $component = Livewire::test(ListAnggotas::class)
+                ->callTableAction('resetPassword', $member, data: $data)
+                ->assertHasTableActionErrors([$field]);
+            if ($rule !== null) {
+                $component->assertHasTableActionErrors([$field => $rule]);
+            }
+            $this->assertContains($message, $component->errors()->all());
+            $this->assertSame($originalHash, $member->fresh()->user->password);
+        }
     }
 
     public function test_temporary_password_is_not_written_to_logs_or_user_storage_as_plaintext(): void
@@ -265,11 +295,11 @@ class AdminPanelTest extends TestCase
             $messages[] = serialize([$event->message, $event->context]);
         });
 
-        $temporaryPassword = app(AdminMemberAccounts::class)->resetPassword($member);
+        app(AdminMemberAccounts::class)->resetPassword($member, ['password' => 'SecretChoice123', 'password_confirmation' => 'SecretChoice123']);
 
-        $this->assertTrue(Hash::check($temporaryPassword, $member->fresh()->user->password));
-        $this->assertNotSame($temporaryPassword, DB::table('users')->where('id', $member->user_id)->value('password'));
-        $this->assertFalse(collect($messages)->contains(fn (string $message): bool => str_contains($message, $temporaryPassword)));
+        $this->assertTrue(Hash::check('SecretChoice123', $member->fresh()->user->password));
+        $this->assertNotSame('SecretChoice123', DB::table('users')->where('id', $member->user_id)->value('password'));
+        $this->assertFalse(collect($messages)->contains(fn (string $message): bool => str_contains($message, 'SecretChoice123')));
     }
 
     public function test_member_sessions_are_revoked_when_admin_resets_the_password(): void
@@ -282,7 +312,10 @@ class AdminPanelTest extends TestCase
         $previousSession = session()->all();
 
         $this->actingAs($admin);
-        app(AdminMemberAccounts::class)->resetPassword($member);
+        app(AdminMemberAccounts::class)->resetPassword($member, [
+            'password' => 'ResetAdmin123',
+            'password_confirmation' => 'ResetAdmin123',
+        ]);
         $this->withSession($previousSession)->get('/anggota')->assertRedirect('/login');
         $this->assertGuest();
     }

@@ -114,7 +114,10 @@ class CheckoutTest extends TestCase
     public function test_guest_login_returns_to_cart_and_admin_and_inactive_members_are_denied(): void
     {
         auth()->logout();
-        $this->get('/checkout')->assertRedirect('/login')->assertSessionHas('checkout.return_to_cart', true);
+        $this->get('/checkout')->assertRedirect('/login')
+            ->assertSessionHas('checkout.return_to_cart', true)
+            ->assertSessionHas('url.intended', route('cart.index'))
+            ->assertSessionHas('status', 'Silakan masuk untuk menambahkan pesanan ke keranjang.');
         $this->post('/checkout', $this->payload())->assertRedirect('/login');
         $user = $this->member->user;
         $user->forceFill(['password' => Hash::make('PasswordTesting123')])->save();

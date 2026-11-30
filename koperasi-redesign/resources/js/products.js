@@ -233,6 +233,24 @@ function initProductCatalog() {
         url.search = parameters.toString();
         load(url.href);
     };
+    const submitGuestAdd = (productId, quantity) => {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = page.dataset.guestCartAddUrl;
+        for (const [name, value] of Object.entries({
+            _token: page.dataset.csrfToken,
+            product_id: productId,
+            quantity,
+        })) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.append(input);
+        }
+        document.body.append(form);
+        form.submit();
+    };
     const setup = () => {
         page.querySelectorAll('[data-price-input]').forEach(formatPrice);
         positionFilters();
@@ -295,6 +313,10 @@ function initProductCatalog() {
         const origin = control.getBoundingClientRect();
         const product = cart.get(id) || { qty: 0 };
         const change = control.hasAttribute('data-add-product') ? 1 : Number(control.dataset.changeQuantity);
+        if (page.dataset.authenticated !== 'true' && change > 0) {
+            submitGuestAdd(id, change);
+            return;
+        }
         product.qty = Math.max(0, Math.min(MAX_QUANTITY, product.qty + change));
         if (product.qty <= 0) cart.delete(id);
         else cart.set(id, product);

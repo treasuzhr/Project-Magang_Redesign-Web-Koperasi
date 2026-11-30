@@ -123,6 +123,7 @@ Route::middleware(['auth', 'role:anggota'])->group(function () {
 });
 
 Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
+Route::post('/keranjang/tambah', [CartController::class, 'addForGuest'])->middleware('throttle:30,1')->name('cart.add-for-guest');
 Route::get('/keranjang/produk', [CartController::class, 'products'])->middleware('throttle:120,1')->name('cart.products');
 Route::get('/checkout', [CartController::class, 'showCheckout'])->name('checkout.show');
 Route::post('/checkout', [CartController::class, 'store'])

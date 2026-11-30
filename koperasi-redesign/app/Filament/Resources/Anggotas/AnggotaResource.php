@@ -10,6 +10,7 @@ use App\Filament\Resources\Anggotas\Pages\ViewAnggota;
 use App\Filament\Resources\Anggotas\RelationManagers\SimpananTransaksisRelationManager;
 use App\MemberOverview;
 use App\Models\Anggota;
+use App\Rules\PasswordConfirmationMatches;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -98,11 +99,25 @@ class AnggotaResource extends Resource
 
     public static function resetPasswordAction(): Action
     {
-        return Action::make('resetPassword')->label('Atur ulang kata sandi')->requiresConfirmation()
-            ->modalDescription('Buat kata sandi sementara baru. Anggota wajib menggantinya saat mengakses akun.')
-            ->action(function (Anggota $record): void {
-                $password = app(AdminMemberAccounts::class)->resetPassword($record);
-                Notification::make()->title('Kata sandi sementara')->body($password.' — sampaikan kepada anggota secara pribadi. Anggota wajib menggantinya.')->success()->duration(15000)->send();
+        return Action::make('resetPassword')->label('Atur ulang kata sandi')
+            ->modalDescription('Masukkan kata sandi baru. Anggota wajib menggantinya saat masuk.')
+            ->schema([
+                TextInput::make('password')->label('Kata sandi baru')->password()->revealable()->required()
+                    ->rules(AdminMemberAccounts::resetPasswordRules()['password'])->autocomplete('new-password')
+                    ->validationMessages([
+                        'required' => 'Kata sandi baru wajib diisi.',
+                        'min' => 'Kata sandi baru minimal 8 karakter.',
+                        'max' => 'Kata sandi baru terlalu panjang.',
+                        'regex' => 'Kata sandi harus mengandung huruf dan angka.',
+                    ]),
+                TextInput::make('password_confirmation')->label('Konfirmasi kata sandi')->password()->revealable()->required()
+                    ->rules(['required', 'string', new PasswordConfirmationMatches])->autocomplete('new-password')
+                    ->validationMessages(['required' => 'Konfirmasi kata sandi wajib diisi.']),
+            ])
+            ->action(function (Anggota $record, array $data): void {
+                app(AdminMemberAccounts::class)->resetPassword($record, $data);
+                Notification::make()->title('Kata sandi berhasil diatur ulang')
+                    ->body('Anggota wajib menggantinya saat masuk.')->success()->send();
             });
     }
 
