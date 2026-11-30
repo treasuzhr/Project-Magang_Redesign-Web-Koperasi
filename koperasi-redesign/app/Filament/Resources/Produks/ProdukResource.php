@@ -7,20 +7,22 @@ use App\Filament\Resources\AdminResource;
 use App\Filament\Resources\Produks\Pages\CreateProduk;
 use App\Filament\Resources\Produks\Pages\EditProduk;
 use App\Filament\Resources\Produks\Pages\ListProduks;
+use App\Filament\Support\PublicImageUpload;
 use App\Models\Kategori;
 use App\Models\Produk;
+use App\PublicImageUrl;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
@@ -62,13 +64,14 @@ class ProdukResource extends AdminResource
             Select::make('kategori_id')->label('Kategori')->relationship('kategori', 'nama')->searchable()->preload()->nullable(),
             TextInput::make('harga')->label('Harga (Rp)')->numeric()->step(1)->minValue(0)->maxValue(PHP_INT_MAX)->rules(['integer'])->required(),
             Toggle::make('aktif')->label('Aktif')->default(true)->required(),
-            FileUpload::make('foto')->label('Foto')->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(2048)->disk('public')->directory('produk')->visibility('public')->preventFilePathTampering(),
+            PublicImageUpload::make('foto', 'Foto', 'produk'),
         ])->columns(2);
     }
 
     public static function table(Table $table): Table
     {
         return $table->columns([
+            ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Produk $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44),
             TextColumn::make('nama')->label('Nama')->searchable()->sortable(), SelectColumn::make('kategori_id')->label('Kategori')->options(fn (): array => Kategori::query()->orderBy('nama')->pluck('nama', 'id')->all())->selectablePlaceholder(false)->rules(['required', 'integer', 'exists:kategoris,id'])->disabled(fn (): bool => ! static::canViewAny())->updateStateUsing(function (Produk $record, mixed $state): mixed {
                 app(AdminCatalog::class)->moveProducts([$record->id], $state);
                 Notification::make()->title('Kategori diperbarui')->success()->send();

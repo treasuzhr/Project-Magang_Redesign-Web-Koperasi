@@ -7,7 +7,9 @@ use App\Filament\Resources\AdminResource;
 use App\Filament\Resources\Kategoris\Pages\CreateKategori;
 use App\Filament\Resources\Kategoris\Pages\EditKategori;
 use App\Filament\Resources\Kategoris\Pages\ListKategoris;
+use App\Filament\Support\PublicImageUpload;
 use App\Models\Kategori;
+use App\PublicImageUrl;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
@@ -19,6 +21,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,6 +74,7 @@ class KategoriResource extends AdminResource
                     }
                 }])->live(onBlur: true)->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', Str::slug($state ?? ''))),
             TextInput::make('slug')->label('Slug')->disabled()->dehydrated(false),
+            PublicImageUpload::make('foto', 'Gambar kategori', 'kategori'),
         ]);
     }
 
@@ -85,7 +89,7 @@ class KategoriResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([TextColumn::make('nama')->label('Nama')->searchable(), TextColumn::make('slug')->label('Slug')->toggleable(isToggledHiddenByDefault: true), TextColumn::make('produks_count')->label('Jumlah produk')])->recordActions([
+        return $table->columns([ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Kategori $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44), TextColumn::make('nama')->label('Nama')->searchable(), TextColumn::make('slug')->label('Slug')->toggleable(isToggledHiddenByDefault: true), TextColumn::make('produks_count')->label('Jumlah produk')])->recordActions([
             EditAction::make()->label('Ubah'),
             ActionGroup::make([
                 static::deletionAction(),

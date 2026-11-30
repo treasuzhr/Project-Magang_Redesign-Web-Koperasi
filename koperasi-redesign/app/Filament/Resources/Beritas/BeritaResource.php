@@ -6,13 +6,14 @@ use App\Filament\Resources\AdminResource;
 use App\Filament\Resources\Beritas\Pages\CreateBerita;
 use App\Filament\Resources\Beritas\Pages\EditBerita;
 use App\Filament\Resources\Beritas\Pages\ListBeritas;
+use App\Filament\Support\PublicImageUpload;
 use App\Models\Berita;
+use App\PublicImageUrl;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -21,6 +22,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -59,7 +61,7 @@ class BeritaResource extends AdminResource
             TextInput::make('judul')->label('Judul')->required()->maxLength(255)->live(onBlur: true)->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', Str::slug($state ?? ''))),
             TextInput::make('slug')->required()->maxLength(255)->unique(ignoreRecord: true), Textarea::make('ringkasan')->required()->maxLength(5000),
             RichEditor::make('isi')->label('Isi')->toolbarButtons([['bold', 'italic', 'h2', 'h3'], ['bulletList', 'orderedList', 'link'], ['undo', 'redo']])->required()->columnSpanFull(),
-            FileUpload::make('foto')->label('Gambar sampul')->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(2048)->disk('public')->directory('news')->visibility('public')->preventFilePathTampering(),
+            PublicImageUpload::make('foto', 'Gambar sampul', 'news'),
             Toggle::make('is_published')->label('Terbit')->default(false)->live(),
             DateTimePicker::make('published_at')->label('Tanggal tayang')->default(now())->required(fn (Get $get): bool => (bool) $get('is_published'))->visible(fn (Get $get): bool => (bool) $get('is_published')),
         ])->columns(2);
@@ -67,7 +69,7 @@ class BeritaResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([TextColumn::make('judul')->searchable()->wrap(),
+        return $table->columns([ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Berita $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44), TextColumn::make('judul')->searchable()->wrap(),
             TextColumn::make('status')->state(fn (Berita $record): string => $record->published_at === null ? 'Draf' : ($record->published_at->isFuture() ? 'Terjadwal' : 'Terbit'))->badge()->color(fn (string $state): string => match ($state) {
                 'Terbit' => 'success','Terjadwal' => 'info',default => 'gray'
             }),

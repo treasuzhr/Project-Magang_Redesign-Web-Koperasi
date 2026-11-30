@@ -6,7 +6,7 @@
 
 <article class="landing-news-card" style="--news-card-delay: {{ $index * 120 }}ms">
     <a class="landing-news-card__image" href="{{ $articleUrl }}" aria-label="Baca {{ $article['title'] }}">
-        <img src="{{ asset($article['image']) }}" alt="" loading="lazy">
+        <img src="{{ $article['image'] }}" alt="" loading="lazy">
     </a>
     <div class="landing-news-card__body">
         <div class="landing-news-card__meta">

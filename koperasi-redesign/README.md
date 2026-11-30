@@ -14,12 +14,12 @@ Proyek masih dalam pengembangan. Tabel ini menggambarkan kode pada branch halama
 | Tentang | Profil dan struktur pengurus tersedia. |
 | Berita | Daftar, berita utama, paginasi, dan detail berita tersedia. |
 | Kontak | Informasi kontak dan peta tersedia. |
-| Produk | Antarmuka pencarian dan filter tersedia; data produk belum terhubung dan halaman masih dikembangkan. |
+| Produk | Katalog dari database aplikasi tersedia; produk, kategori, dan gambar dikelola melalui panel admin. |
 | Keranjang dan pemesanan | Belum selesai; belum tersedia alur transaksi yang terintegrasi pada branch ini. |
 | Halaman anggota dan autentikasi | Dikerjakan terpisah pada branch anggota; belum terintegrasi pada branch publik ini. |
 | Integrasi data koperasi | Belum terhubung ke database operasional website lama. |
 
-Konten profil, berita, kategori, dan struktur pengurus saat ini berasal dari konfigurasi aplikasi. Data produk, akun anggota, simpanan, pinjaman, SHU, dan transaksi belum boleh dianggap sebagai data operasional yang sudah terintegrasi.
+Berita, kategori, produk, dan gambar sampulnya dibaca dari database aplikasi dan dikelola melalui panel admin. Deskripsi kategori, profil koperasi, struktur pengurus, serta ilustrasi hero/landing masih berasal dari konfigurasi atau aset statis. Database aplikasi tidak terhubung ke database operasional koperasi lama.
 
 ## Tech stack
 
@@ -75,9 +75,11 @@ if (-not (Test-Path database/database.sqlite)) {
     New-Item -ItemType File -Path database/database.sqlite
 }
 php artisan migrate
+php artisan storage:link
 ```
 
 Migrasi tersebut menyiapkan tabel bawaan seperti pengguna, sesi, cache, dan antrean. Migrasi tidak mengimpor data koperasi lama.
+`storage:link` membuat gambar unggahan pada disk `public` dapat disajikan melalui web.
 
 Pastikan `APP_URL` di `.env` sesuai alamat server, misalnya `http://127.0.0.1:8000`. Jika memakai PostgreSQL nanti, sesuaikan koneksi dan kredensial database pada `.env` masing-masing; jangan commit kredensial tersebut.
 
@@ -149,6 +151,7 @@ koperasi-redesign/
 │   └── product_categories.php   # Data kategori produk
 ├── database/migrations/         # Skema database
 ├── public/assets/               # Foto, logo, dan aset statis
+├── public/images/demo/          # Ilustrasi demo generik
 ├── resources/
 │   ├── css/                     # Styling aplikasi
 │   ├── js/                      # Modul interaksi halaman

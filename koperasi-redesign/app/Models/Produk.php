@@ -10,7 +10,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['kategori_id', 'nama', 'harga', 'aktif', 'foto'])]
 class Produk extends Model
 {
+    use Concerns\DeletesUploadedPhoto;
+
     protected $table = 'produks';
+
+    protected function uploadedPhotoDirectory(): string
+    {
+        return 'produk';
+    }
 
     protected function casts(): array
     {

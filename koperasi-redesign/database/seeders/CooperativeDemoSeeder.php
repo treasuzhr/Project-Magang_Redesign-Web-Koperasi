@@ -87,21 +87,24 @@ class CooperativeDemoSeeder extends Seeder
 
     private function seedCatalogAndNews(): void
     {
-        foreach (config('product_categories', []) as $category) {
-            Kategori::firstOrCreate(['slug' => $category['slug']], ['nama' => $category['name']]);
+        $categoryImages = ['images/demo/category-office.png', 'images/demo/category-daily.png'];
+        foreach (config('product_categories', []) as $index => $category) {
+            Kategori::firstOrCreate(['slug' => $category['slug']], [
+                'nama' => $category['name'], 'foto' => $categoryImages[$index % count($categoryImages)],
+            ]);
         }
         foreach (config('product_catalog.samples', []) as $product) {
             Produk::firstOrCreate(['nama' => $product['name']], [
                 'kategori_id' => Kategori::where('slug', $product['category'])->value('id'),
-                'harga' => $product['price'], 'aktif' => true, 'foto' => $product['image'] ?? null,
+                'harga' => $product['price'], 'aktif' => true, 'foto' => 'images/demo/product-generic.png',
             ]);
         }
-        foreach (config('news.articles', []) as $article) {
+        foreach (config('news.articles', []) as $index => $article) {
             Berita::firstOrCreate(['slug' => $article['slug'] ?? Str::slug($article['title'])], [
                 'judul' => $article['title'], 'ringkasan' => $article['excerpt'],
                 // Store the existing structured content losslessly, including inline images and author metadata.
                 'isi' => ['sections' => $article['sections'] ?? [], 'author_role' => $article['author_role'] ?? null],
-                'foto' => $article['detail_image'] ?? $article['image'] ?? null,
+                'foto' => $index % 2 === 0 ? 'images/demo/news-green.png' : 'images/demo/news-light.png',
                 'penulis' => $article['author'] ?? null, 'published_at' => $article['datetime'],
             ]);
         }

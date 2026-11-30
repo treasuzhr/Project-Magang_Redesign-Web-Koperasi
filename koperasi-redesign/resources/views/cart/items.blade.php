@@ -3,7 +3,7 @@
                             <div class="sc-product">
                                 <div class="sc-tile">
                                     @if ($product['image'])
-                                        <img src="{{ asset($product['image']) }}" alt="" width="96" height="80" loading="lazy">
+                                        <img src="{{ $product['image'] }}" alt="" width="96" height="80" loading="lazy">
                                     @else
                                         <x-catalog-icon :name="$product['category'] ?? 'bag'" />
                                     @endif

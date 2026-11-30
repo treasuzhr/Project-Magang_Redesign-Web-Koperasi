@@ -73,13 +73,26 @@ class AdminCatalogTest extends TestCase
         Livewire::test(CreateProduk::class)->fillForm($this->input($category) + ['foto' => UploadedFile::fake()->image('produk.jpg')])->call('create')->assertHasNoFormErrors();
         $product = Produk::where('nama', 'Produk Fiktif')->firstOrFail();
         Storage::disk('public')->assertExists($product->foto);
-        Livewire::test(EditProduk::class, ['record' => (string) $product->id])->fillForm(['harga' => 0, 'aktif' => false])->call('save')->assertHasNoFormErrors();
+        $this->assertMatchesRegularExpression('#^produk/[0-9a-f-]+\.jpg$#', $product->foto);
+        $oldPhoto = $product->foto;
+        $edit = Livewire::test(EditProduk::class, ['record' => (string) $product->id])
+            ->fillForm(['harga' => 0, 'aktif' => false])
+            ->set('data.foto', [])
+            ->set('data.foto', UploadedFile::fake()->image('pengganti.webp'));
+        $edit->call('save')->assertHasNoFormErrors();
+        $product = $product->fresh();
+        $this->assertNotSame($oldPhoto, $product->foto);
+        Storage::disk('public')->assertMissing($oldPhoto);
+        Storage::disk('public')->assertExists($product->foto);
         $this->assertSame(0, $product->fresh()->harga);
         $this->assertFalse($product->fresh()->aktif);
         $this->assertFalse(ProdukResource::canDelete($product));
         $this->assertFalse(ProdukResource::canDeleteAny());
         Livewire::test(ListProduks::class)->assertTableActionDisabled('delete');
         $this->assertDatabaseHas('produks', ['id' => $product->id]);
+        $replacementPhoto = $product->foto;
+        $product->delete();
+        Storage::disk('public')->assertMissing($replacementPhoto);
     }
 
     public function test_negative_fractional_and_nonnumeric_prices_are_rejected(): void
@@ -99,10 +112,55 @@ class AdminCatalogTest extends TestCase
         $category = $this->category();
         $oversize = UploadedFile::fake()->image('besar.jpg');
         file_put_contents($oversize->getRealPath(), str_repeat(' ', 2049 * 1024), FILE_APPEND);
-        foreach ([UploadedFile::fake()->create('dokumen.pdf', 20, 'application/pdf'), $oversize] as $photo) {
+        foreach ([
+            UploadedFile::fake()->create('dokumen.pdf', 20, 'application/pdf'),
+            UploadedFile::fake()->createWithContent('gambar.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+            $oversize,
+        ] as $photo) {
             Livewire::test(CreateProduk::class)->fillForm($this->input($category) + ['foto' => $photo])->call('create')->assertHasFormErrors(['foto']);
         }
         $this->assertSame(0, Produk::count());
+    }
+
+    public function test_category_images_are_uploaded_with_random_names_and_cleaned_up(): void
+    {
+        Storage::fake('public');
+        $this->admin();
+        Livewire::test(CreateKategori::class)
+            ->fillForm(['nama' => 'Kategori Bergambar', 'foto' => UploadedFile::fake()->image('kategori.jpg')])
+            ->call('create')->assertHasNoFormErrors();
+        $category = Kategori::where('slug', 'kategori-bergambar')->firstOrFail();
+        Storage::disk('public')->assertExists($category->foto);
+        $this->assertMatchesRegularExpression('#^kategori/[0-9a-f-]+\.jpg$#', $category->foto);
+
+        $oldPhoto = $category->foto;
+        Livewire::test(EditKategori::class, ['record' => (string) $category->id])
+            ->set('data.foto', [])
+            ->set('data.foto', UploadedFile::fake()->image('baru.png'))
+            ->call('save')->assertHasNoFormErrors();
+        $category = $category->fresh();
+        $this->assertNotSame($oldPhoto, $category->foto);
+        Storage::disk('public')->assertMissing($oldPhoto);
+
+        $newPhoto = $category->foto;
+        $category->delete();
+        Storage::disk('public')->assertMissing($newPhoto);
+    }
+
+    public function test_category_image_rejects_svg_and_files_over_two_megabytes(): void
+    {
+        Storage::fake('public');
+        $this->admin();
+        $oversize = UploadedFile::fake()->image('besar.jpg')->size(2049);
+        foreach ([
+            UploadedFile::fake()->createWithContent('gambar.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+            $oversize,
+        ] as $photo) {
+            Livewire::test(CreateKategori::class)
+                ->fillForm(['nama' => 'Kategori Invalid', 'foto' => $photo])
+                ->call('create')->assertHasFormErrors(['foto']);
+        }
+        $this->assertSame(0, Kategori::count());
     }
 
     public function test_category_slug_crud_uniqueness_and_guard_against_deleting_used_categories(): void

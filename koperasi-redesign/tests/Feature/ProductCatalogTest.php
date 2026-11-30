@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Kategori;
 use App\Models\Produk;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProductCatalogTest extends TestCase
@@ -92,9 +94,7 @@ class ProductCatalogTest extends TestCase
             ->assertSee('Sudah jadi anggota?')
             ->assertSee('anggota aktif per 31 Desember 2024')
             ->assertDontSee('200+')
-            ->assertSee('assets/images/categories/ATK & Perlengkapan Kantor.jpg')
-            ->assertSee('assets/images/categories/Kesehatan & Obat-obatan.jpg')
-            ->assertSee('assets/images/categories/Pakaian & Perlengkapan Rumah.jpg')
+            ->assertSee(asset('images/demo/placeholder.png'))
             ->assertDontSee('category-card__image--placeholder')
             ->assertDontSee('Gambar kategori belum tersedia');
 
@@ -123,6 +123,29 @@ class ProductCatalogTest extends TestCase
         $this->assertSame('DETTOL REFIL BODY WASH FRESH 410 ML', config('product_catalog.samples.0.name'));
         $this->assertSame(36000, config('product_catalog.samples.0.price'));
         $this->assertNull(config('product_catalog.samples.2.category'));
+    }
+
+    public function test_public_categories_and_products_use_database_images_and_missing_files_use_placeholder(): void
+    {
+        Storage::fake('public');
+        $category = Kategori::firstOrFail();
+        $categoryPath = UploadedFile::fake()->image('kategori.png')->storeAs('kategori', 'kategori.png', 'public');
+        $productPath = UploadedFile::fake()->image('produk.png')->storeAs('produk', 'produk.png', 'public');
+        $category->update(['foto' => $categoryPath]);
+        $product = Produk::firstOrFail();
+        $product->update(['foto' => $productPath]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url($categoryPath), false);
+        $this->get('/produk')
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url($productPath), false);
+
+        $category->update(['foto' => 'kategori/file-hilang.png']);
+        $product->update(['foto' => 'produk/file-hilang.png']);
+        $this->get('/')->assertOk()->assertSee(asset('images/demo/placeholder.png'), false);
+        $this->get('/produk')->assertOk()->assertSee(asset('images/demo/placeholder.png'), false);
     }
 
     public function test_legacy_category_links_and_filter_names_still_work(): void

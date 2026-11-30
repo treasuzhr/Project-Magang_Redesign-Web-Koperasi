@@ -8,11 +8,13 @@ use Illuminate\Support\Str;
 
 class DatabaseNewsSource
 {
+    public function __construct(private PublicImageUrl $images) {}
+
     public function articles(): Collection
     {
         return Berita::query()->whereNotNull('published_at')->where('published_at', '<=', now())->orderByDesc('published_at')->orderBy('id')->get()->map(function (Berita $record): array {
             $original = collect(config('news.articles', []))->map(fn (array $article): array => $article + ['slug' => Str::slug($article['title'])])->firstWhere('slug', $record->slug) ?? [];
-            $image = $record->foto === null ? 'favicon.svg' : (str_starts_with($record->foto, 'assets/') ? $record->foto : 'storage/'.$record->foto);
+            $image = $this->images->resolve($record->foto);
             $sections = array_is_list($record->isi) ? $record->isi : [];
             $html = isset($record->isi['html']) ? app(AdminNews::class)->sanitize($record->isi['html']) : null;
             $text = $html !== null ? strip_tags($html) : collect($sections)->flatMap(fn (array $section): array => $section['paragraphs'] ?? [])->implode(' ');
@@ -25,7 +27,7 @@ class DatabaseNewsSource
             } else {
                 $summary = $excerpt;
             }
-            $article = ['slug' => $record->slug, 'title' => $record->judul, 'excerpt' => $record->ringkasan, 'summary' => $summary, 'datetime' => $record->published_at->toDateString(), 'date' => $record->published_at->locale('id')->translatedFormat('d F Y'), 'image' => $image, 'detail_image' => ($record->foto === ($original['image'] ?? null) ? ($original['detail_image'] ?? $image) : $image), 'sections' => $sections, 'reading_minutes' => max(1, (int) ceil(preg_match_all('/[\p{L}\p{N}]+/u', strip_tags($text)) / 200))];
+            $article = ['slug' => $record->slug, 'title' => $record->judul, 'excerpt' => $record->ringkasan, 'summary' => $summary, 'datetime' => $record->published_at->toDateString(), 'date' => $record->published_at->locale('id')->translatedFormat('d F Y'), 'image' => $image, 'detail_image' => $image, 'sections' => $sections, 'reading_minutes' => max(1, (int) ceil(preg_match_all('/[\p{L}\p{N}]+/u', strip_tags($text)) / 200))];
             if ($record->penulis !== null) {
                 $article['author'] = $record->penulis;
                 if (isset($original['author_role'])) {
