@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MemberAvatarTest extends TestCase
@@ -50,14 +51,86 @@ class MemberAvatarTest extends TestCase
             ->assertSessionHasErrors(['avatar' => 'Ukuran foto terlalu besar. Pilih foto di bawah 2 MB.']);
     }
 
-    public function test_valid_avatar_upload_returns_dummy_success_without_persisting_a_file(): void
+    public function test_valid_avatar_upload_persists_file_and_updates_member_profile(): void
     {
+        Storage::fake('public');
+
         $this->memberSession(['member.authenticated' => true])
             ->post('/anggota/ubah-avatar', [
                 'avatar' => UploadedFile::fake()->image('foto.png'),
             ])
             ->assertRedirect('/anggota/ubah-avatar')
             ->assertSessionHas('status', 'Foto profil berhasil diperbarui.');
+
+        $anggota = auth()->user()->anggota;
+        $this->assertStringStartsWith('avatars/', $anggota->avatar_path);
+        Storage::disk('public')->assertExists($anggota->avatar_path);
+
+        $this->get('/anggota/ubah-avatar')
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url($anggota->avatar_path), false)
+            ->assertSee('Foto profil saat ini');
+    }
+
+    public function test_sidebar_uses_the_persisted_profile_on_every_portal_page(): void
+    {
+        Storage::fake('public');
+        $this->memberSession(['member.authenticated' => true])->get('/anggota/ubah-avatar');
+        $user = auth()->user();
+        $path = 'avatars/profile.png';
+        Storage::disk('public')->put($path, 'avatar');
+        $user->anggota->update(['avatar_path' => $path, 'jabatan' => null]);
+        $avatarUrl = Storage::disk('public')->url($path);
+
+        foreach ([
+            '/anggota',
+            '/anggota/simpanan/pokok',
+            '/anggota/pinjaman',
+            '/anggota/shu',
+            '/anggota/pesanan',
+            '/anggota/dokumen',
+            '/anggota/ubah-password',
+            '/anggota/ubah-avatar',
+        ] as $page) {
+            $this->get($page)
+                ->assertOk()
+                ->assertSee($avatarUrl, false)
+                ->assertSee('v=', false)
+                ->assertSee('Belum diisi')
+                ->assertSee('onerror=', false);
+        }
+    }
+
+    public function test_missing_avatar_file_uses_initials_instead_of_a_broken_image(): void
+    {
+        Storage::fake('public');
+        $this->memberSession(['member.authenticated' => true])->get('/anggota/ubah-avatar');
+        $user = auth()->user();
+        $user->anggota->update(['avatar_path' => 'avatars/missing.png']);
+
+        $this->get('/anggota/ubah-password')
+            ->assertOk()
+            ->assertDontSee('<img class="member-avatar__image"', false)
+            ->assertSee('AF');
+    }
+
+    public function test_replacing_avatar_removes_the_previous_file(): void
+    {
+        Storage::fake('public');
+        $this->memberSession(['member.authenticated' => true])->get('/anggota/ubah-avatar');
+        $user = auth()->user();
+        $oldPath = 'avatars/old.png';
+        Storage::disk('public')->put($oldPath, 'old-avatar');
+        $user->anggota->update(['avatar_path' => $oldPath]);
+
+        $this->post('/anggota/ubah-avatar', [
+            'avatar' => UploadedFile::fake()->image('new.png'),
+        ])->assertRedirect('/anggota/ubah-avatar');
+
+        $newPath = $user->fresh()->anggota->avatar_path;
+        $this->assertNotSame($oldPath, $newPath);
+        Storage::disk('public')->assertMissing($oldPath);
+        Storage::disk('public')->assertExists($newPath);
     }
 
     public function test_avatar_delete_requires_member_session_and_reports_when_no_photo_exists(): void
@@ -68,5 +141,27 @@ class MemberAvatarTest extends TestCase
             ->delete('/anggota/ubah-avatar')
             ->assertRedirect('/anggota/ubah-avatar')
             ->assertSessionHas('status', 'Belum ada foto profil untuk dihapus.');
+    }
+
+    public function test_avatar_delete_removes_file_and_clears_member_profile(): void
+    {
+        Storage::fake('public');
+        $this->memberSession(['member.authenticated' => true]);
+        $user = auth()->user();
+        $path = 'avatars/profile.png';
+        Storage::disk('public')->put($path, 'avatar');
+        $user->anggota->update(['avatar_path' => $path]);
+
+        $this->delete('/anggota/ubah-avatar')
+            ->assertRedirect('/anggota/ubah-avatar')
+            ->assertSessionHas('status', 'Foto profil berhasil dihapus.');
+
+        $this->assertNull($user->fresh()->anggota->avatar_path);
+        Storage::disk('public')->assertMissing($path);
+
+        $this->get('/anggota/ubah-password')
+            ->assertOk()
+            ->assertDontSee(Storage::disk('public')->url($path), false)
+            ->assertSee('AF');
     }
 }

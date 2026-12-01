@@ -145,5 +145,18 @@ class MemberLoansTest extends TestCase
             ])
             ->assertRedirect('/anggota/pinjaman/riwayat')
             ->assertSessionHas('status', 'Pengajuan pinjaman Anda berhasil dikirim.');
+
+        $this->get('/anggota/pinjaman/riwayat')
+            ->assertOk()
+            ->assertSee('loan-history-table', false)
+            ->assertSee('data-table-min-width="1000"', false)
+            ->assertSee('data-stack-layout="loan-history"', false)
+            ->assertSee('@container member-table (max-width: 999px)', false)
+            ->assertSee('grid-template-areas:', false)
+            ->assertSee('data-column="term"', false)
+            ->assertSee('12 bulan')
+            ->assertSee('class="member-table__center"', false)
+            ->assertSee('member-table__amount">Rp 10.000.000</span>', false)
+            ->assertSee('class="member-table__right"', false);
     }
 }

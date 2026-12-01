@@ -50,6 +50,9 @@ class AdminNews
             'foto' => ['nullable', 'string', 'max:2048'], 'is_published' => ['required', 'boolean'], 'published_at' => ['nullable', 'date', 'required_if:is_published,1'],
         ])->validate();
         $data['isi'] = ['html' => $this->sanitize($data['isi'])];
+        if ($record !== null && ($data['foto'] ?? null) === null) {
+            unset($data['foto']);
+        }
         if ($record !== null) {
             $images = $record->isi['inline_images'] ?? collect($record->isi)->filter(fn (mixed $section): bool => is_array($section) && isset($section['image']))->pluck('image')->values()->all();
             if ($images !== []) {

@@ -84,6 +84,34 @@ class AdminNewsTest extends TestCase
         $this->get('/berita/artikel-lama')->assertOk()->assertSee('data-news-inline-image', false);
     }
 
+    public function test_editing_article_content_without_a_cover_keeps_the_existing_cover(): void
+    {
+        $cover = 'assets/images/news/berita-2.png';
+        $record = Berita::create([
+            'judul' => 'Keanggotaan, Manfaat, dan Kewajiban',
+            'slug' => 'keanggotaan-manfaat-dan-kewajiban',
+            'ringkasan' => 'Ringkasan berita.',
+            'isi' => ['html' => '<p>Isi sebelumnya.</p>'],
+            'foto' => $cover,
+            'published_at' => now()->subDay(),
+        ]);
+
+        Livewire::test(EditBerita::class, ['record' => $record->id])
+            ->fillForm($this->input([
+                'judul' => $record->judul,
+                'slug' => $record->slug,
+                'is_published' => true,
+                'foto' => null,
+            ]))
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($cover, $record->fresh()->foto);
+        $this->get('/berita/'.$record->slug)
+            ->assertOk()
+            ->assertSee(asset($cover), false);
+    }
+
     public function test_cover_validation_and_member_access(): void
     {
         Storage::fake('public');

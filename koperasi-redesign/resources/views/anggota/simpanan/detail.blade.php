@@ -4,7 +4,7 @@
     @include('anggota.partials.simpanan-styles')
 
     <div class="member-shell page-width">
-        <x-anggota.sidebar :member="$member" active="simpanan" />
+        <x-anggota.sidebar active="simpanan" />
 
         <div class="member-main">
             <x-anggota.page-header
@@ -25,6 +25,7 @@
                 :rows="$rows"
                 :paginator="$paginator"
                 :empty-text="$emptyText"
+                :container-min-width="780"
             />
         </div>
     </div>

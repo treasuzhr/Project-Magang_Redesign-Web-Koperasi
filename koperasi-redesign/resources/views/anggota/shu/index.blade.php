@@ -6,7 +6,7 @@
     @include('anggota.partials.shu-styles')
 
     <div class="member-shell page-width shu-page">
-        <x-anggota.sidebar :member="$member" active="shu" />
+        <x-anggota.sidebar active="shu" />
 
         <div class="member-main">
             <x-anggota.page-header
@@ -40,6 +40,7 @@
                     title="Data SHU"
                     :columns="$columns"
                     :rows="$rows"
+                    :container-min-width="960"
                     stack-mobile
                 />
             </div>

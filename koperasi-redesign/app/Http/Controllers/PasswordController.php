@@ -12,12 +12,9 @@ use Illuminate\View\View;
 
 class PasswordController extends Controller
 {
-    public function edit(Request $request): View
+    public function edit(): View
     {
-        return view('anggota.ubah-password', ['member' => [
-            'name' => $request->user()->name, 'nip' => $request->user()->nip,
-            'jabatan' => '', 'avatar_url' => null,
-        ]]);
+        return view('anggota.ubah-password');
     }
 
     public function update(Request $request): RedirectResponse

@@ -517,5 +517,81 @@
                 transition: none;
             }
         }
+
+        .member-table-card[data-stack-layout="loan-history"] {
+            padding-inline: 16px;
+        }
+
+        .loan-history-table {
+            table-layout: fixed;
+            font-size: .88rem;
+        }
+
+        .loan-history-table th,
+        .loan-history-table td {
+            padding: 16px;
+        }
+
+        .loan-history-table th:nth-child(1) { width: 7%; }
+        .loan-history-table th:nth-child(2) { width: 6%; }
+        .loan-history-table th:nth-child(3) { width: 16%; }
+        .loan-history-table th:nth-child(4) { width: 9%; }
+        .loan-history-table th:nth-child(5) { width: 12%; }
+        .loan-history-table th:nth-child(6) { width: 10%; }
+        .loan-history-table th:nth-child(7) { width: 12%; }
+        .loan-history-table th:nth-child(8) { width: 12%; }
+        .loan-history-table th:nth-child(9) { width: 16%; }
+
+        .loan-history-table th:nth-child(3),
+        .loan-history-table th:nth-child(4) {
+            word-break: normal;
+            overflow-wrap: normal;
+        }
+
+        .loan-history-table th:nth-child(4) {
+            font-size: .66rem;
+            letter-spacing: .08em;
+        }
+
+        .loan-history-table td[data-column="term"] {
+            font-weight: 400;
+            text-align: center !important;
+            white-space: nowrap;
+        }
+
+        .loan-history-table .member-table-action {
+            padding-inline: 8px;
+        }
+
+        .loan-history-table .member-table-action svg {
+            width: 18px;
+            height: 18px;
+            flex-basis: 18px;
+        }
+
+        .member-table-card[data-stack-layout="loan-history"] .member-table-controls--top {
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        @container member-table (max-width: 999px) {
+            .member-table-card[data-stack-layout="loan-history"] .loan-history-table tbody tr[data-table-row] td[data-column="total"],
+            .member-table-card[data-stack-layout="loan-history"] .loan-history-table tbody tr[data-table-row] td[data-column="remaining"] {
+                font-weight: 700;
+            }
+
+            .member-table-card[data-stack-layout="loan-history"] .loan-history-table tbody tr[data-table-row] td[data-column="total"] .member-table__amount,
+            .member-table-card[data-stack-layout="loan-history"] .loan-history-table tbody tr[data-table-row] td[data-column="remaining"] .member-table__amount {
+                font-weight: 800;
+            }
+
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .loan-history-table .member-table-action {
+                transition: none;
+            }
+        }
     </style>
 @endonce

@@ -28,17 +28,14 @@ class AnggotaController extends Controller
 {
     private const SAVINGS_TYPES = ['pokok', 'wajib', 'sukarela', 'khusus', 'setor', 'tarik'];
 
-    public function avatarEdit(): View|RedirectResponse
+    public function avatarEdit(Request $request): View
     {
-        $member = [
-            'name' => auth()->user()->name,
-            'nip' => '199008022018021001',
-            'jabatan' => 'Pranata Komputer Pelaksana Lanjutan / Mahir',
-            'avatar_url' => null,
-        ];
+        $anggota = $request->user()->anggota;
+        abort_unless($anggota !== null, 403);
+
         $avatarConfig = config('member-avatar');
 
-        return view('anggota.ubah-avatar', compact('member', 'avatarConfig'));
+        return view('anggota.ubah-avatar', compact('avatarConfig'));
     }
 
     public function uploadAvatar(Request $request): RedirectResponse
@@ -65,16 +62,46 @@ class AnggotaController extends Controller
             return back()->withErrors($validator);
         }
 
+        $anggota = $request->user()->anggota;
+        abort_unless($anggota !== null, 403);
+
+        $avatar = $validator->validated()['avatar'];
+        $oldPath = $anggota->avatar_path;
+        $path = $avatar->store('avatars', 'public');
+        if ($path === false) {
+            return back()->withErrors(['avatar' => 'Foto gagal disimpan. Coba lagi.']);
+        }
+
+        $anggota->avatar_path = $path;
+        $anggota->save();
+
+        if (is_string($oldPath) && str_starts_with($oldPath, 'avatars/')) {
+            Storage::disk('public')->delete($oldPath);
+        }
+
         RateLimiter::clear($limiterKey);
 
-        // TODO: simpan avatar ke data asli
         return redirect()->route('anggota.avatar.edit')->with('status', 'Foto profil berhasil diperbarui.');
     }
 
     public function deleteAvatar(Request $request): RedirectResponse
     {
-        // TODO: hapus avatar dari data asli
-        return redirect()->route('anggota.avatar.edit')->with('status', 'Belum ada foto profil untuk dihapus.');
+        $anggota = $request->user()->anggota;
+        abort_unless($anggota !== null, 403);
+
+        $path = $anggota->avatar_path;
+        if (! $path) {
+            return redirect()->route('anggota.avatar.edit')->with('status', 'Belum ada foto profil untuk dihapus.');
+        }
+
+        $anggota->avatar_path = null;
+        $anggota->save();
+
+        if (str_starts_with($path, 'avatars/')) {
+            Storage::disk('public')->delete($path);
+        }
+
+        return redirect()->route('anggota.avatar.edit')->with('status', 'Foto profil berhasil dihapus.');
     }
 
     public function dashboard(Request $request, MemberOverview $overview): View
@@ -187,7 +214,7 @@ class AnggotaController extends Controller
         $balances = $overview->savings($anggota);
 
         return view('anggota.simpanan.index', [
-            'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => $typeLabels[$jenis],
+            'jenis' => $jenis, 'jenisLabel' => $typeLabels[$jenis],
             'headingPrefix' => in_array($jenis, ['setor', 'tarik'], true) ? ucfirst($jenis) : 'Simpanan',
             'headingAccent' => in_array($jenis, ['setor', 'tarik'], true) ? 'sukarela' : $typeLabels[$jenis],
             'subtitle' => $subtitles[$jenis], 'columns' => $columns[$jenis],
@@ -207,7 +234,7 @@ class AnggotaController extends Controller
         $balances = $overview->savings($anggota);
 
         return view('anggota.simpanan.detail', [
-            'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => ucfirst($jenis),
+            'jenis' => $jenis, 'jenisLabel' => ucfirst($jenis),
             'tahun' => $tahun, 'rows' => $paginator->items(), 'paginator' => $paginator,
             'emptyText' => 'Belum ada data.', 'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
             'backUrl' => route('anggota.simpanan.tab', array_merge(array_intersect_key($filters, array_flip(['tipe', 'per_page'])), ['jenis' => $jenis, 'tahun' => $tahun])),
@@ -252,7 +279,7 @@ class AnggotaController extends Controller
         ])->all();
 
         return view('anggota.shu.index', [
-            'member' => $member, 'rows' => $rows, 'chartData' => $history->reverse()->values()->all(),
+            'rows' => $rows, 'chartData' => $history->reverse()->values()->all(),
             'latestShu' => $history->first(),
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
@@ -271,7 +298,7 @@ class AnggotaController extends Controller
         $detail = $overview->shuDetail($anggota, $tahun);
 
         return view('anggota.shu.detail', [
-            'member' => $overview->memberProfile($anggota), 'tahun' => $tahun, 'rows' => $detail['rows'],
+            'tahun' => $tahun, 'rows' => $detail['rows'],
             'totalRows' => [['label' => 'SHU Seluruhnya', 'label_span' => 2, 'class' => 'shu-table-total', 'amount' => '', 'shu' => $detail['total']]],
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
@@ -293,7 +320,6 @@ class AnggotaController extends Controller
         $paginator = $overview->loanList($anggota, 'berjalan', null, (int) ($filters['per_page'] ?? 10));
 
         return view('anggota.pinjaman.index', [
-            'member' => $overview->memberProfile($anggota),
             'activeLoans' => $paginator->items(), 'paginator' => $paginator,
             'columns' => $this->loanColumns(),
         ]);
@@ -312,7 +338,6 @@ class AnggotaController extends Controller
         $currency = fn (int $value): string => 'Rp '.number_format($value, 0, ',', '.');
 
         return view('anggota.pinjaman.ajukan', [
-            'member' => $overview->memberProfile($member),
             'loanTypes' => $kinds->map(fn (PinjamanJenis $kind): array => ['value' => $kind->kode, 'label' => $kind->nama])->all(),
             'loanKindData' => $kinds->keyBy('kode')->map(fn (PinjamanJenis $kind): array => [
                 'bunga_persen_per_bulan' => $kind->bunga_persen_per_bulan, 'plafon_maks' => $kind->plafon_maks,
@@ -354,7 +379,7 @@ class AnggotaController extends Controller
         $paginator = $overview->loanList($anggota, $filters['status'] ?? null, $filters['jenis'] ?? null, (int) ($filters['per_page'] ?? 10));
 
         return view('anggota.pinjaman.riwayat', [
-            'member' => $overview->memberProfile($anggota), 'rows' => $paginator->items(),
+            'rows' => $paginator->items(),
             'paginator' => $paginator, 'columns' => $this->loanColumns(),
         ]);
     }
@@ -363,15 +388,15 @@ class AnggotaController extends Controller
     private function loanColumns(): array
     {
         return [
-            ['key' => 'action', 'label' => 'Detail', 'align' => 'center', 'action_label' => 'Detail'],
+            ['key' => 'action', 'label' => 'Detail', 'align' => 'center', 'action_label' => 'Detail', 'compact_action' => true],
             ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
-            ['key' => 'application_number', 'label' => 'No. pengajuan'],
+            ['key' => 'application_number', 'label' => 'No. pengajuan', 'nowrap' => true],
             ['key' => 'loan_type', 'label' => 'Jenis pinjaman'],
-            ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'currency'],
-            ['key' => 'term', 'label' => 'Tenor'],
-            ['key' => 'remaining', 'label' => 'Sisa', 'align' => 'right', 'format' => 'currency'],
+            ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'currency', 'nowrap' => true],
+            ['key' => 'term', 'label' => 'Tenor', 'align' => 'center', 'suffix' => ' bulan', 'nowrap' => true],
+            ['key' => 'remaining', 'label' => 'Sisa', 'align' => 'right', 'format' => 'currency', 'nowrap' => true],
             ['key' => 'status', 'label' => 'Status pinjaman', 'format' => 'badge'],
-            ['key' => 'date', 'label' => 'Tanggal', 'format' => 'date'],
+            ['key' => 'date', 'label' => 'Tanggal', 'format' => 'date', 'nowrap' => true],
         ];
     }
 
@@ -381,7 +406,7 @@ class AnggotaController extends Controller
         $anggota->setRelation('user', $request->user());
 
         return view('anggota.pinjaman.detail', [
-            'member' => $overview->memberProfile($anggota), 'loan' => $overview->loanDetail($anggota, $id),
+            'loan' => $overview->loanDetail($anggota, $id),
         ]);
     }
 
@@ -407,7 +432,7 @@ class AnggotaController extends Controller
         $paginator = $overview->orderList($anggota, $filters['status'] ?? null, (int) ($filters['per_page'] ?? 10));
 
         return view('anggota.pesanan.index', [
-            'member' => $overview->memberProfile($anggota), 'rows' => $paginator->items(), 'paginator' => $paginator,
+            'rows' => $paginator->items(), 'paginator' => $paginator,
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
                 ['key' => 'date', 'label' => 'Tanggal order'],
@@ -425,7 +450,7 @@ class AnggotaController extends Controller
         $anggota->setRelation('user', $request->user());
 
         return view('anggota.pesanan.detail', [
-            'member' => $overview->memberProfile($anggota), 'order' => $overview->orderDetail($anggota, $id),
+            'order' => $overview->orderDetail($anggota, $id),
         ]);
     }
 
@@ -440,7 +465,7 @@ class AnggotaController extends Controller
         $paginator = $overview->publishedDocuments((int) ($filters['per_page'] ?? 10));
 
         return view('anggota.dokumen.index', [
-            'member' => $overview->memberProfile($anggota), 'rows' => $paginator->items(), 'paginator' => $paginator,
+            'rows' => $paginator->items(), 'paginator' => $paginator,
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
                 ['key' => 'title', 'label' => 'Judul'],
@@ -561,16 +586,5 @@ class AnggotaController extends Controller
             && is_string($document['file_path'])
             && $document['file_path'] !== ''
             && Storage::disk('public')->exists($document['file_path']);
-    }
-
-    private function memberProfile(): array
-    {
-        // TODO: sambungkan ke data asli.
-        return [
-            'name' => auth()->user()->name,
-            'nip' => '199008022018021001',
-            'jabatan' => 'Pranata Komputer Pelaksana Lanjutan / Mahir',
-            'avatar_url' => null,
-        ];
     }
 }

@@ -5,7 +5,7 @@
     @include('anggota.partials.pesanan-styles')
 
     <div class="member-shell page-width">
-        <x-anggota.sidebar :member="$member" active="pesanan" />
+        <x-anggota.sidebar active="pesanan" />
 
         <div class="member-main member-order-detail">
             <x-anggota.back-button :href="route('anggota.pesanan.index')" />

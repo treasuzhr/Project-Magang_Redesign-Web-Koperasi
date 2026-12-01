@@ -700,13 +700,13 @@
     </style>
 
     <div class="member-shell page-width">
-        <x-anggota.sidebar :member="$member" active="dashboard" />
+        <x-anggota.sidebar active="dashboard" />
 
         <div class="member-main">
             <header class="member-header">
                 <div>
                     <p class="member-header__eyebrow">Dashboard anggota</p>
-                    <h1>Halo, <span>{{ $member['name'] }}</span></h1>
+                    <h1>Halo, <span>{{ $memberProfile['name'] }}</span></h1>
                     <p class="member-header__subtitle">Ringkasan simpanan dan pinjaman Anda.</p>
                 </div>
                 <div class="member-header__actions">
