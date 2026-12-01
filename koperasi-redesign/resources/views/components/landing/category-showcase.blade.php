@@ -44,7 +44,7 @@
                     <div class="category-showcase__panel {{ $loop->first ? 'is-active' : '' }}" id="category-preview-{{ $index }}" role="tabpanel" aria-labelledby="category-tab-{{ $index }}" data-category-panel="{{ $index }}" @if (!$loop->first) hidden inert @endif>
                         <div class="category-showcase__photo">
                             @if ($category['image'] ?? null)
-                                <img src="{{ asset($category['image']) }}" alt="" @if ($loop->first) fetchpriority="high" @else loading="lazy" @endif>
+                                <img src="{{ $category['image'] }}" alt="" @if ($loop->first) fetchpriority="high" @else loading="lazy" @endif>
                             @else
                                 <div class="category-showcase__placeholder" aria-hidden="true"><svg viewBox="0 0 96 96" fill="none"><path d="m18 70 20-24 14 16 10-12 16 20M28 26h40M28 38h24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg></div>
                             @endif

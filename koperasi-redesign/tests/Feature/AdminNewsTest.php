@@ -41,13 +41,23 @@ class AdminNewsTest extends TestCase
         $record = Berita::firstOrFail();
         $this->assertNull($record->published_at);
         $this->assertTrue(Storage::disk('public')->exists($record->foto));
+        $oldPhoto = $record->foto;
         $this->get('/berita/'.$record->slug)->assertNotFound();
         Livewire::test(CreateBerita::class)->fillForm($this->input())->call('create')->assertHasFormErrors(['slug' => 'unique']);
-        Livewire::test(EditBerita::class, ['record' => $record->id])->fillForm($this->input(['is_published' => true, 'judul' => 'Berita diubah']))->call('save')->assertHasNoFormErrors();
+        Livewire::test(EditBerita::class, ['record' => $record->id])
+            ->fillForm($this->input(['is_published' => true, 'judul' => 'Berita diubah']))
+            ->set('data.foto', [])
+            ->set('data.foto', UploadedFile::fake()->image('sampul-baru.webp'))
+            ->call('save')->assertHasNoFormErrors();
+        $record = $record->fresh();
+        $this->assertNotSame($oldPhoto, $record->foto);
+        Storage::disk('public')->assertMissing($oldPhoto);
+        Storage::disk('public')->assertExists($record->foto);
         $this->get('/berita/'.$record->slug)->assertOk()->assertSee('Berita diubah');
         $this->get('/')->assertOk()->assertViewHas('news', fn (array $news): bool => $news[0]['title'] === 'Berita diubah');
         Livewire::test(ListBeritas::class)->assertCanSeeTableRecords([$record->fresh()])->callTableAction('delete', $record)->assertHasNoTableActionErrors();
         $this->assertModelMissing($record);
+        Storage::disk('public')->assertMissing($record->foto);
     }
 
     public function test_draft_and_scheduled_articles_stay_private_on_all_public_pages(): void
@@ -57,6 +67,8 @@ class AdminNewsTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee($draft->judul)->assertDontSee($future->judul);
         $this->get('/berita')->assertOk()->assertDontSee($draft->judul)->assertDontSee($future->judul);
         $this->get('/berita/'.$future->slug)->assertNotFound();
+        auth()->logout();
+        session()->flush();
         $this->travel(2)->days();
         $this->get('/berita/'.$future->slug)->assertOk();
     }
@@ -116,9 +128,30 @@ class AdminNewsTest extends TestCase
     {
         Storage::fake('public');
         Livewire::test(CreateBerita::class)->fillForm($this->input(['foto' => UploadedFile::fake()->create('cover.pdf', 10, 'application/pdf')]))->call('create')->assertHasFormErrors(['foto']);
+        Livewire::test(CreateBerita::class)->fillForm($this->input(['foto' => UploadedFile::fake()->createWithContent('cover.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>')]))->call('create')->assertHasFormErrors(['foto']);
         Livewire::test(CreateBerita::class)->fillForm($this->input(['foto' => UploadedFile::fake()->image('large.jpg')->size(2049)]))->call('create')->assertHasFormErrors(['foto']);
         $member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
         $this->actingAs($member->user)->get('/admin/berita')->assertForbidden();
         $this->get('/admin/berita/create')->assertForbidden();
+    }
+
+    public function test_public_news_uses_database_cover_and_placeholder_for_a_missing_file(): void
+    {
+        Storage::fake('public');
+        $photo = UploadedFile::fake()->image('db-cover.png')->storeAs('news', 'db-cover.png', 'public');
+        $record = app(AdminNews::class)->save($this->input([
+            'slug' => 'gambar-dari-database',
+            'foto' => $photo,
+            'is_published' => true,
+        ]));
+        $imageUrl = Storage::disk('public')->url($photo);
+
+        $this->get('/berita')->assertOk()->assertSee($imageUrl, false);
+        $this->get('/berita/'.$record->slug)->assertOk()->assertSee($imageUrl, false);
+
+        $record->update(['foto' => 'news/file-hilang.png']);
+        $this->get('/berita/'.$record->slug)
+            ->assertOk()
+            ->assertSee(asset('images/demo/placeholder.png'), false);
     }
 }

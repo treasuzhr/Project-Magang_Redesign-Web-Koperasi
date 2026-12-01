@@ -5,12 +5,26 @@ namespace App\Filament\Resources\Pesanans\Pages;
 use App\Filament\Resources\Pesanans\PesananResource;
 use App\Models\Pesanan;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
+use Filament\Schemas\Schema;
+use Filament\View\PanelsRenderHook;
 
 class ListPesanans extends ListRecords
 {
     protected static string $resource = PesananResource::class;
+
+    #[\Filament\Support\Components\Attributes\Unexposed]
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+            EmbeddedTable::make(),
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+        ]);
+    }
 
     public function getTabs(): array
     {

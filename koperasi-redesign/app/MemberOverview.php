@@ -18,6 +18,8 @@ use Symfony\Component\HttpFoundation\File\File;
 
 class MemberOverview
 {
+    public function __construct(private PublicImageUrl $images) {}
+
     public function annualSpending(Anggota $anggota, int $year): int
     {
         return (int) $anggota->pesanans()->where('status', 'selesai')->whereYear('selesai_pada', $year)->sum('total');
@@ -286,9 +288,10 @@ class MemberOverview
     /** @return array<string, mixed> */
     public function orderDetail(Anggota $anggota, int $id): array
     {
-        $order = $anggota->pesanans()->with(['items' => fn (HasMany $query) => $query->orderBy('id')])->findOrFail($id);
+        $order = $anggota->pesanans()->with(['items' => fn (HasMany $query) => $query->with('produk')->orderBy('id')])->findOrFail($id);
         $items = $order->items->map(fn ($item): array => [
             'name' => $item->nama, 'price' => $item->harga, 'quantity' => $item->qty, 'total' => $item->subtotal,
+            'image' => $this->images->resolve($item->produk?->foto),
         ])->all();
 
         return [

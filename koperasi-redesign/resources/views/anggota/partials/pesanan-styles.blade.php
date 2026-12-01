@@ -108,10 +108,12 @@
             color: #214b34;
         }
 
-        .member-order-items__thumbnail svg {
+        .member-order-items__thumbnail img {
             display: block;
-            width: 22px;
-            height: 22px;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+            object-fit: cover;
         }
 
         .member-order-items__total {

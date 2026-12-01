@@ -14,9 +14,17 @@ use App\Filament\Resources\Pinjamans\PinjamanResource;
 use App\Filament\Resources\Produks\ProdukResource;
 use App\Filament\Resources\ShuPeriodes\ShuPeriodeResource;
 use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
+use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
+use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
+use App\Filament\Resources\Pesanans\Pages\ListPesanans;
+use App\Filament\Resources\Produks\Pages\ListProduks;
+use App\Filament\Resources\Beritas\Pages\ListBeritas;
+use App\Filament\Resources\Dokumens\Pages\ListDokumens;
 use App\Filament\Widgets\AdminStats;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireRole;
+use App\Http\Middleware\EnforceSessionLifetime;
+use App\Http\Middleware\SetAdminLocale;
 use App\Http\Responses\AdminLogoutResponse;
 use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
@@ -31,6 +39,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -64,6 +73,12 @@ class AdminPanelProvider extends PanelProvider
             ->collapsedSidebarWidth('4.5rem')
             ->topbarLivewireComponent(AdminTopbar::class)
             ->renderHook(PanelsRenderHook::SIDEBAR_LOGO_AFTER, fn () => view('filament.admin.brand-compact'))
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListSimpananTransaksis::class)
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListPinjamans::class)
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListPesanans::class)
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListProduks::class)
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListBeritas::class)
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListDokumens::class)
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder->groups([
                 NavigationGroup::make('Utama')->collapsible(false)->items(Dashboard::getNavigationItems()),
                 NavigationGroup::make('Keuangan')->collapsible(false)->items([
@@ -97,10 +112,14 @@ class AdminPanelProvider extends PanelProvider
                 AdminStats::class,
             ])
             ->middleware([
+                SetAdminLocale::class,
+            ], isPersistent: true)
+            ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
                 AuthenticateSession::class,
+                EnforceSessionLifetime::class,
                 ShareErrorsFromSession::class,
                 PreventRequestForgery::class,
                 SubstituteBindings::class,

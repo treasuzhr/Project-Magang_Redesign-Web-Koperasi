@@ -7,7 +7,7 @@
     @vite('resources/css/news-detail.css')
     <meta property="og:title" content="{{ $article['title'] }}">
     <meta property="og:description" content="{{ $article['summary'] ?? $article['excerpt'] }}">
-    <meta property="og:image" content="{{ asset($article['detail_image'] ?? $article['image']) }}">
+    <meta property="og:image" content="{{ $article['detail_image'] ?? $article['image'] }}">
     <meta property="og:type" content="article">
     <meta property="og:url" content="{{ url()->current() }}">
 @endpush
@@ -39,7 +39,7 @@
 
             <figure class="news-article__figure detail-enter">
                 <img
-                    src="{{ asset($article['detail_image'] ?? $article['image']) }}"
+                    src="{{ $article['detail_image'] ?? $article['image'] }}"
                     alt="{{ $article['title'] }}"
                     fetchpriority="high" width="960" height="540"
                 >

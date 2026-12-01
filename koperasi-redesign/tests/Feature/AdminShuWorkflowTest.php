@@ -34,7 +34,7 @@ class AdminShuWorkflowTest extends TestCase
         $this->assertEquals($old, DB::table('shu_anggotas')->sum('shu'));
         $this->assertSame($count, DB::table('shu_anggotas')->count());
         User::whereIn('nip', [CooperativeDemoSeeder::ADMIN_NIP, CooperativeDemoSeeder::ANGGOTA_NIP])->update(['must_change_password' => false]);
-        $this->withSession(['captcha_answer' => 'AB2CDE'])->post('/login', ['member_id' => CooperativeDemoSeeder::ADMIN_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/admin');
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => CooperativeDemoSeeder::ADMIN_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/admin');
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::bootCurrentPanel();
         $member = User::where('nip', CooperativeDemoSeeder::ANGGOTA_NIP)->firstOrFail()->anggota;
@@ -66,7 +66,7 @@ class AdminShuWorkflowTest extends TestCase
         Livewire::test(PreviewShuPeriode::class, ['record' => $period->id])->callAction('establish')->assertHasNoActionErrors();
         $expected = (int) $period->shuAnggotas()->where('anggota_id', $member->id)->sum('shu');
         $this->post('/logout')->assertRedirect('/');
-        $this->withSession(['captcha_answer' => 'AB2CDE'])->post('/login', ['member_id' => CooperativeDemoSeeder::ANGGOTA_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/anggota');
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => CooperativeDemoSeeder::ANGGOTA_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/anggota');
         $this->get('/anggota/shu/2026')->assertOk()->assertViewHas('totalRows', fn (array $rows): bool => $rows[0]['shu'] === $expected);
         $this->assertSame($expected, app(MemberOverview::class)->latestShu($member)['amount']);
         $this->get('/anggota')->assertOk();

@@ -39,7 +39,11 @@ class SavingsCsvImporter
                 if ($values === [null]) {
                     continue;
                 }
-                $batch[] = ['row' => $line, 'data' => count($values) === 5 && mb_check_encoding(implode('', $values), 'UTF-8') ? array_combine($header, array_map('trim', $values)) : null];
+                $data = count($values) === 5 && mb_check_encoding(implode('', $values), 'UTF-8') ? array_combine($header, array_map('trim', $values)) : null;
+                if ($data !== null && str_starts_with($data['keterangan'], 'CONTOH')) {
+                    continue;
+                }
+                $batch[] = ['row' => $line, 'data' => $data];
                 if (count($batch) === self::CHUNK_SIZE) {
                     $this->chunk($batch, $result);
                     $batch = [];

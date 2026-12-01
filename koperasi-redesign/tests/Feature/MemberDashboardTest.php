@@ -65,14 +65,14 @@ class MemberDashboardTest extends TestCase
         $user = User::where('nip', CooperativeDemoSeeder::ANGGOTA_NIP)->firstOrFail();
         // Complete the password prerequisite only in this isolated test database.
         $user->update(['must_change_password' => false]);
-        $this->withSession(['captcha_answer' => 'AB2CDE'])->post('/login', [
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', [
             'member_id' => $user->nip, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE',
         ])->assertRedirect('/anggota');
         $response = $this->get('/anggota')->assertOk();
-        $response->assertViewHas('summary', ['pokok' => 100000, 'wajib' => 4200000, 'sukarela' => 2875000, 'khusus' => 0])
-            ->assertViewHas('totalSimpanan', 7175000)
-            ->assertSee('data-count-value="7175000"', false)->assertSee('Rp 7.175.000')
-            ->assertSee('Rp 4.200.000')->assertSee('Rp 2.875.000')->assertDontSee('8.164.614');
+        $response->assertViewHas('summary', ['pokok' => 100000, 'wajib' => 1200000, 'sukarela' => 50000, 'khusus' => 0])
+            ->assertViewHas('totalSimpanan', 1350000)
+            ->assertSee('data-count-value="1350000"', false)->assertSee('Rp 1.350.000')
+            ->assertSee('Rp 1.200.000')->assertSee('Rp 50.000')->assertDontSee('8.164.614');
         $this->assertSame([0, 5000000, 0], array_column($response->viewData('stats')['pinjaman'], 'amount'));
         $this->assertSame($user->nip, $response->viewData('memberProfile')['nip']);
         $this->assertSame('Belum diisi', $response->viewData('memberProfile')['jabatan']);

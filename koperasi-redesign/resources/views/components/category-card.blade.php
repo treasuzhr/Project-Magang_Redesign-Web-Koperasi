@@ -3,7 +3,7 @@
 <a class="category-card {{ $category['image'] ? '' : 'category-card--placeholder' }}" href="{{ route('products.index', ['category' => $category['slug']]) }}">
     @if ($category['image'])
         <div class="category-card__image">
-            <img src="{{ asset($category['image']) }}" alt="" loading="lazy">
+            <img src="{{ $category['image'] }}" alt="" loading="lazy">
         </div>
     @else
         <div class="category-card__image category-card__image--placeholder" aria-hidden="true">

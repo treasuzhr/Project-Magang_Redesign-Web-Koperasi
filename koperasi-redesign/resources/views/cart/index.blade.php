@@ -3,7 +3,8 @@
 @section('description', 'Lihat dan atur produk di keranjang Anda.')
 @section('content')
     @vite('resources/js/cart.js')
-    <main class="shopping-cart" data-shopping-cart data-products-url="{{ route('cart.products') }}">
+    <main class="shopping-cart" data-shopping-cart data-products-url="{{ route('cart.products') }}"
+        data-pending-product-id="{{ $pendingAddition['id'] ?? '' }}" data-pending-product-quantity="{{ $pendingAddition['qty'] ?? '' }}">
         <header class="sc-header">
             <div><p class="section-eyebrow">Pilihan Anda</p><h1>Keranjang <span class="sc-title-accent">belanja</span></h1><p>Periksa kembali produk dan jumlahnya.</p></div>
             <a class="sc-back" href="{{ route('products.index') }}">Lanjut belanja <span aria-hidden="true">&rarr;</span></a>

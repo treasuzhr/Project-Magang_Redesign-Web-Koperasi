@@ -10,8 +10,10 @@ use App\Filament\Resources\Anggotas\Pages\ViewAnggota;
 use App\Filament\Resources\Anggotas\RelationManagers\SimpananTransaksisRelationManager;
 use App\MemberOverview;
 use App\Models\Anggota;
+use App\Rules\PasswordConfirmationMatches;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -21,7 +23,9 @@ use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -45,26 +49,41 @@ class AnggotaResource extends Resource
         return $schema->components([
             TextInput::make('nomor_anggota')->label('Nomor anggota')->maxLength(255)->unique(ignoreRecord: true),
             TextInput::make('nama')->label('Nama')->required()->maxLength(255),
-            TextInput::make('nip')->label('NIP/NRP')->required()->maxLength(255)
+            TextInput::make('nip')->label('NIP/NRP')->default(null)->autocomplete('off')
+                ->extraInputAttributes(['name' => 'cooperative_member_reference', 'data-form-type' => 'other'])
+                ->required()->maxLength(255)
                 ->unique(table: 'users', column: 'nip', ignorable: fn (?Anggota $record) => $record?->user, ignoreRecord: false)
                 ->validationMessages(['unique' => 'NIP sudah digunakan.']),
-            TextInput::make('password')->label('Password awal')->password()->revealable()->minLength(8)->maxLength(1024)
+            TextInput::make('password')->label('Kata sandi awal')->default(null)->password()->autocomplete('new-password')
+                ->extraInputAttributes(['data-lpignore' => 'true', 'data-1p-ignore' => 'true', 'data-bwignore' => 'true'])
+                ->revealable()->minLength(8)->maxLength(1024)
                 ->required(fn (string $operation): bool => $operation === 'create')->visibleOn('create')->dehydrated(fn (string $operation): bool => $operation === 'create'),
             TextInput::make('pangkat_golongan')->label('Pangkat / golongan')->maxLength(255),
             DatePicker::make('tanggal_masuk')->label('Tanggal masuk')->required(),
-            DatePicker::make('tanggal_keluar')->label('Tanggal keluar')->afterOrEqual('tanggal_masuk'),
-            Select::make('status')->label('Status')->options(array_combine(Anggota::STATUSES, array_map('ucfirst', Anggota::STATUSES)))->default('aktif')->required(),
+            DatePicker::make('tanggal_keluar')->label('Tanggal keluar')
+                ->helperText('Isi jika anggota berhenti (pensiun, pindah, atau mengundurkan diri). Kosongkan jika masih aktif.')
+                ->required(fn (Get $get): bool => $get('status') !== 'aktif')
+                ->afterOrEqual('tanggal_masuk')
+                ->validationMessages([
+                    'after_or_equal' => 'Tanggal keluar tidak boleh lebih awal dari tanggal masuk.',
+                    'required' => 'Tanggal keluar wajib diisi jika status anggota tidak aktif.',
+                ]),
+            Select::make('status')->label('Status')->options(array_combine(Anggota::STATUSES, array_map('ucfirst', Anggota::STATUSES)))
+                ->default('aktif')->required()->live()
+                ->rules(fn (Get $get): array => filled($get('tanggal_keluar')) ? ['not_in:aktif'] : [])
+                ->validationMessages(['not_in' => 'Pilih status nonaktif jika tanggal keluar diisi.']),
         ])->columns(2);
     }
 
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('nomor_anggota')->label('Nomor anggota')->searchable()->placeholder('-'),
-            TextColumn::make('nama')->label('Nama')->searchable()->sortable(),
-            TextColumn::make('user.nip')->label('NIP/NRP')->searchable(),
+            TextColumn::make('nomor_anggota')->label('Nomor anggota')->searchable()->placeholder('-')->wrap(false),
+            TextColumn::make('nama')->label('Nama')->searchable()->sortable()->wrap(false),
+            TextColumn::make('user.nip')->label('NIP/NRP')->searchable()->wrap(false),
             TextColumn::make('pangkat_golongan')->label('Pangkat / golongan')->toggleable(isToggledHiddenByDefault: true)->placeholder('-'),
             TextColumn::make('tanggal_masuk')->label('Tanggal masuk')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable(),
+            TextColumn::make('tanggal_keluar')->label('Tanggal keluar')->date('d M Y')->placeholder('-')->sortable()->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (string $state): string => ucfirst($state))
                 ->color(fn (string $state): string => $state === 'aktif' ? 'success' : 'gray'),
         ])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada anggota yang sesuai')->defaultSort('nama')->filters([
@@ -72,13 +91,34 @@ class AnggotaResource extends Resource
         ])->recordActions([
             ViewAction::make()->label('Detail'),
             EditAction::make()->label('Ubah'),
-            Action::make('resetPassword')->label('Reset password')->requiresConfirmation()
-                ->modalDescription('Buat password sementara baru. Anggota wajib menggantinya saat mengakses akun.')
-                ->action(function (Anggota $record): void {
-                    $password = app(AdminMemberAccounts::class)->resetPassword($record);
-                    Notification::make()->title('Password sementara: '.$password)->body('Sampaikan kepada anggota secara pribadi. Anggota wajib mengganti password.')->success()->persistent()->send();
-                }),
-        ])->toolbarActions([]);
+            ActionGroup::make([static::resetPasswordAction()])
+                ->icon(Heroicon::OutlinedEllipsisVertical)
+                ->tooltip('Aksi lainnya'),
+        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->toolbarActions([]);
+    }
+
+    public static function resetPasswordAction(): Action
+    {
+        return Action::make('resetPassword')->label('Atur ulang kata sandi')
+            ->modalDescription('Masukkan kata sandi baru. Anggota wajib menggantinya saat masuk.')
+            ->schema([
+                TextInput::make('password')->label('Kata sandi baru')->password()->revealable()->required()
+                    ->rules(AdminMemberAccounts::resetPasswordRules()['password'])->autocomplete('new-password')
+                    ->validationMessages([
+                        'required' => 'Kata sandi baru wajib diisi.',
+                        'min' => 'Kata sandi baru minimal 8 karakter.',
+                        'max' => 'Kata sandi baru terlalu panjang.',
+                        'regex' => 'Kata sandi harus mengandung huruf dan angka.',
+                    ]),
+                TextInput::make('password_confirmation')->label('Konfirmasi kata sandi')->password()->revealable()->required()
+                    ->rules(['required', 'string', new PasswordConfirmationMatches])->autocomplete('new-password')
+                    ->validationMessages(['required' => 'Konfirmasi kata sandi wajib diisi.']),
+            ])
+            ->action(function (Anggota $record, array $data): void {
+                app(AdminMemberAccounts::class)->resetPassword($record, $data);
+                Notification::make()->title('Kata sandi berhasil diatur ulang')
+                    ->body('Anggota wajib menggantinya saat masuk.')->success()->send();
+            });
     }
 
     public static function getEloquentQuery(): Builder

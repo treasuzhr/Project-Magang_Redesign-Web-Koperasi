@@ -6,10 +6,11 @@ use App\Models\Kategori;
 use App\Models\Produk;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
 
 class DatabaseProductSource implements ProductSource
 {
+    public function __construct(private PublicImageUrl $images) {}
+
     public function categories(): array
     {
         $decoration = collect(config('product_categories', []))->keyBy('slug');
@@ -17,19 +18,15 @@ class DatabaseProductSource implements ProductSource
         return Kategori::withCount(['produks' => fn ($q) => $q->where('aktif', true)])->orderBy('id')->get()->map(fn ($category): array => [
             'slug' => $category->slug, 'name' => $category->nama, 'products_count' => $category->produks_count,
             'description' => $decoration->get($category->slug)['description'] ?? '',
-            'image' => $decoration->get($category->slug)['image'] ?? null,
+            'image' => $this->images->resolve($category->foto),
         ])->all();
     }
 
     public function product(Produk $product): array
     {
-        $photo = $product->foto;
-        if ($photo && ! str_starts_with($photo, 'assets/') && ! preg_match('#^https?://#', $photo)) {
-            $photo = Storage::disk('public')->url($photo);
-        }
-
         return ['id' => $product->id, 'name' => $product->nama, 'display_name' => ProductDisplayName::format($product->nama),
-            'price' => $product->harga, 'category' => $product->kategori?->slug, 'category_label' => $product->kategori?->nama, 'image' => $photo];
+            'price' => $product->harga, 'category' => $product->kategori?->slug, 'category_label' => $product->kategori?->nama,
+            'image' => $this->images->resolve($product->foto)];
     }
 
     public function paginate(array $filters, bool $invalid, int $page, int $perPage): LengthAwarePaginator

@@ -7,7 +7,7 @@
 <div class="news-card-reveal" data-reveal style="--d: {{ $index * 140 }}">
 <article class="news-card" data-news-slug="{{ $article['slug'] ?? \Illuminate\Support\Str::slug($article['title']) }}">
     <a class="news-card__image ph" href="{{ $articleUrl }}" aria-label="Baca {{ $article['title'] }}">
-        <img src="{{ asset($article['image']) }}" alt="{{ $article['title'] }}" loading="lazy">
+        <img src="{{ $article['image'] }}" alt="{{ $article['title'] }}" loading="lazy">
     </a>
     <div class="news-card__body">
         <div class="news-card__meta"><time datetime="{{ $article['datetime'] }}">{{ $article['date'] }}</time></div>

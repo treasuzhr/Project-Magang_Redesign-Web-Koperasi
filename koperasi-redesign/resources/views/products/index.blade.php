@@ -8,7 +8,9 @@
 @endpush
 
 @section('content')
-    <main class="product-catalog" data-product-catalog data-cart-products-url="{{ route('cart.products') }}">
+    <main class="product-catalog" data-product-catalog data-cart-products-url="{{ route('cart.products') }}"
+        data-guest-cart-add-url="{{ route('cart.add-for-guest') }}" data-csrf-token="{{ csrf_token() }}"
+        data-authenticated="{{ auth()->check() ? 'true' : 'false' }}">
         <header class="pc-header">
             <div>
                 <p class="section-eyebrow">Jelajahi</p>

@@ -14,6 +14,7 @@ use App\Filament\Widgets\AdminStats;
 use App\Filament\Widgets\LoanStatusChart;
 use App\Filament\Widgets\OrdersChart;
 use App\Filament\Widgets\SavingsChart;
+use App\Filament\Widgets\SavingsTypeChart;
 use App\Models\Anggota;
 use App\Models\Pesanan;
 use App\Models\Pinjaman;
@@ -68,7 +69,7 @@ class AdminDashboardWidgetsTest extends TestCase
         $this->assertTrue(Filament::getPanel('admin')->isSidebarCollapsibleOnDesktop());
         $topbar = Livewire::test(AdminTopbar::class)->assertSee('Buka atau tutup sidebar')->assertDontSee('Primkop Admin');
         $topbar->assertSee('Admin Pengujian')->assertSee('Akun saya')->assertSee('Keluar');
-        $this->assertSame([AdminStats::class, AdminActions::class, SavingsChart::class, OrdersChart::class, LoanStatusChart::class], (new Dashboard)->getWidgets());
+        $this->assertSame([AdminStats::class, AdminActions::class, SavingsChart::class, OrdersChart::class, LoanStatusChart::class, SavingsTypeChart::class], (new Dashboard)->getWidgets());
     }
 
     public function test_stat_values_and_links_open_the_actual_tab_and_member_filter(): void
@@ -83,7 +84,9 @@ class AdminDashboardWidgetsTest extends TestCase
             $member->simpananTransaksis()->create(['jenis' => 'wajib', 'tipe' => $direction, 'nominal' => $amount, 'tanggal' => '2026-11-01', 'sumber' => 'manual']);
         }
         $this->assertSame(['active_members' => 1, 'savings' => 70, 'running_loans' => 1, 'pending_loans' => 1, 'new_orders' => 1], app(AdminOverview::class)->totals());
-        $widget = Livewire::test(AdminStats::class)->assertSee('Rp 70');
+        $widget = Livewire::test(AdminStats::class)->assertSee('Rp 70')
+            ->assertSee('Status aktif')->assertSee('Setor dikurangi tarik, seluruh anggota')
+            ->assertSee('Belum lunas')->assertSee('Status diajukan')->assertSee('Menunggu diproses');
         $document = new \DOMDocument;
         $previous = libxml_use_internal_errors(true);
         $document->loadHTML($widget->html());
@@ -173,10 +176,16 @@ class AdminDashboardWidgetsTest extends TestCase
         $widget = Livewire::test(AdminActions::class);
         $this->assertSame('orders', $widget->instance()->activeTab);
         $this->assertSame(['loans' => 0, 'orders' => 1, 'installments' => 0], $widget->instance()->counts);
+        $widget->assertDontSee('Lihat semua (1)');
         $widget->call('selectTab', 'loans')->assertSee('Tidak ada pengajuan yang perlu diproses');
         $widget->call('selectTab', 'installments')->assertSee('Tidak ada angsuran yang lewat jatuh tempo');
 
-        $order->delete();
+        for ($number = 0; $number < 4; $number++) {
+            $this->order($member);
+        }
+        Livewire::test(AdminActions::class)->assertDontSee('Lihat semua');
+
+        $member->pesanans()->delete();
         $this->actingAs(User::factory()->create(['name' => 'Admin Kosong', 'role' => 'admin', 'must_change_password' => false]));
         $empty = Livewire::test(AdminActions::class);
         $this->assertSame('loans', $empty->instance()->activeTab);
@@ -219,7 +228,47 @@ class AdminDashboardWidgetsTest extends TestCase
         $this->assertSame([1, 0, 0, 2, 0], $statuses['counts']);
         $this->assertSame($savings['setor'], (new \ReflectionMethod(SavingsChart::class, 'getData'))->invoke(Livewire::test(SavingsChart::class)->instance())['datasets'][0]['data']);
         $this->assertSame($orders['counts'], (new \ReflectionMethod(OrdersChart::class, 'getData'))->invoke(Livewire::test(OrdersChart::class)->instance())['datasets'][0]['data']);
-        $this->assertSame($statuses['counts'], (new \ReflectionMethod(LoanStatusChart::class, 'getData'))->invoke(Livewire::test(LoanStatusChart::class)->instance())['datasets'][0]['data']);
+        $loanData = (new \ReflectionMethod(LoanStatusChart::class, 'getData'))->invoke(Livewire::test(LoanStatusChart::class)->instance());
+        $this->assertSame($statuses['counts'], $loanData['datasets'][0]['data']);
+        $this->assertSame(
+            array_map(fn (string $label, int $index): string => $label.' '.$statuses['counts'][$index], $statuses['labels'], array_keys($statuses['labels'])),
+            $loanData['labels'],
+        );
+        $this->assertSame(['#0E3B2B', '#315A25', '#4C7A10', '#86B239', '#A5B49E'], $loanData['datasets'][0]['backgroundColor']);
+    }
+
+    public function test_savings_by_type_chart_shows_database_aggregated_net_balances_in_rupiah_legend(): void
+    {
+        $member = Anggota::factory()->create();
+        foreach ([
+            ['pokok', 'setor', 1000], ['pokok', 'tarik', 250],
+            ['wajib', 'setor', 4000], ['wajib', 'tarik', 500],
+            ['sukarela', 'setor', 25000], ['sukarela', 'tarik', 12500],
+            ['khusus', 'setor', 90000],
+        ] as [$type, $direction, $amount]) {
+            $member->simpananTransaksis()->create([
+                'jenis' => $type, 'tipe' => $direction, 'nominal' => $amount,
+                'tanggal' => '2026-11-01', 'sumber' => 'manual',
+            ]);
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $series = app(AdminOverview::class)->savingsByType();
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertSame(['Pokok', 'Wajib', 'Sukarela'], $series['labels']);
+        $this->assertSame([750, 3500, 12500], $series['balances']);
+        $this->assertTrue($series['hasData']);
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString('group by', strtolower($queries[0]['query']));
+
+        $widget = Livewire::test(SavingsTypeChart::class);
+        $data = (new \ReflectionMethod(SavingsTypeChart::class, 'getData'))->invoke($widget->instance());
+        $this->assertSame(['Pokok · Rp 750', 'Wajib · Rp 3.500', 'Sukarela · Rp 12.500'], $data['labels']);
+        $this->assertSame([750, 3500, 12500], $data['datasets'][0]['data']);
+        $this->assertSame(['#0E3B2B', '#4C7A10', '#86B239'], $data['datasets'][0]['backgroundColor']);
     }
 
     public function test_year_filters_default_to_latest_data_and_only_show_the_selected_year(): void
@@ -272,9 +321,10 @@ class AdminDashboardWidgetsTest extends TestCase
             Livewire::test($widget)->assertSee('Belum ada data pada periode ini');
         }
         Livewire::test(LoanStatusChart::class)->assertSuccessful();
+        Livewire::test(SavingsTypeChart::class)->assertSee('Belum ada data simpanan');
         $this->actingAs(User::factory()->create(['role' => 'anggota', 'must_change_password' => false]));
         $this->get('/admin')->assertForbidden();
-        foreach ([AdminStats::class, AdminActions::class, SavingsChart::class, OrdersChart::class, LoanStatusChart::class] as $widget) {
+        foreach ([AdminStats::class, AdminActions::class, SavingsChart::class, OrdersChart::class, LoanStatusChart::class, SavingsTypeChart::class] as $widget) {
             Livewire::test($widget)->assertForbidden();
         }
     }

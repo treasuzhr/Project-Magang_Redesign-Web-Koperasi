@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Anggota;
 use App\Models\Pesanan;
+use App\Models\Produk;
 use App\Models\User;
 use Database\Seeders\CooperativeDemoSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MemberOrdersTest extends TestCase
@@ -67,6 +70,24 @@ class MemberOrdersTest extends TestCase
         $this->assertSame($before, $order->items()->get()->toArray());
         $empty = $member->pesanans()->create(['kode' => 'EMPTY', 'status' => 'baru', 'total' => 0, 'tanggal' => '2025-01-01', 'metode_bayar' => 'potong_gaji']);
         $this->get('/anggota/pesanan/'.$empty->id)->assertOk()->assertSee('Detail belum tersedia.');
+    }
+
+    public function test_order_detail_uses_the_linked_products_database_photo(): void
+    {
+        Storage::fake('public');
+        $member = $this->member();
+        $photo = UploadedFile::fake()->image('produk.png')->storeAs('produk', 'produk.png', 'public');
+        $product = Produk::create(['nama' => 'Barang bergambar', 'harga' => 2000, 'aktif' => true, 'foto' => $photo]);
+        $order = $member->pesanans()->create([
+            'kode' => 'ORD-IMAGE', 'status' => 'baru', 'total' => 2000, 'tanggal' => '2025-01-01',
+        ]);
+        $order->items()->create([
+            'produk_id' => $product->id, 'nama' => $product->nama, 'harga' => 2000, 'qty' => 1, 'subtotal' => 2000,
+        ]);
+
+        $this->actingAs($member->user)->get('/anggota/pesanan/'.$order->id)
+            ->assertOk()
+            ->assertSee(Storage::disk('public')->url($photo), false);
     }
 
     public function test_demo_orders_eager_load_without_query_per_item(): void

@@ -4,8 +4,10 @@ namespace App;
 
 use App\Models\Anggota;
 use App\Models\User;
+use App\Rules\PasswordConfirmationMatches;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -56,12 +58,34 @@ class AdminMemberAccounts
         });
     }
 
-    public function resetPassword(Anggota $member): string
+    public static function resetPasswordRules(): array
+    {
+        return [
+            'password' => ['required', 'string', 'min:8', 'max:1024', 'regex:/^(?=.*[a-z])(?=.*[0-9]).+$/i'],
+            'password_confirmation' => ['required', 'string', new PasswordConfirmationMatches],
+        ];
+    }
+
+    public static function resetPasswordMessages(): array
+    {
+        return [
+            'password.required' => 'Kata sandi baru wajib diisi.',
+            'password.string' => 'Kata sandi baru tidak valid.',
+            'password.min' => 'Kata sandi baru minimal 8 karakter.',
+            'password.max' => 'Kata sandi baru terlalu panjang.',
+            'password.regex' => 'Kata sandi harus mengandung huruf dan angka.',
+            'password_confirmation.required' => 'Konfirmasi kata sandi wajib diisi.',
+            'password_confirmation.string' => 'Konfirmasi kata sandi tidak valid.',
+        ];
+    }
+
+    public function resetPassword(Anggota $member, array $input): void
     {
         abort_unless($member->user->role === 'anggota', 403);
-        $password = Str::password(16);
-        $member->user->forceFill(['password' => $password, 'must_change_password' => true, 'remember_token' => Str::random(60)])->save();
-
-        return $password;
+        $data = Validator::make($input, static::resetPasswordRules(), static::resetPasswordMessages())->validate();
+        $user = $member->user;
+        $user->forceFill(['password' => Hash::make($data['password']), 'must_change_password' => true])->save();
+        app(AuthenticatedSessions::class)->rotateRememberToken($user);
+        app(AuthenticatedSessions::class)->invalidateOtherSessions($user);
     }
 }

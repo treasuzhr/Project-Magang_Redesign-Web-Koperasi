@@ -176,14 +176,26 @@ class CooperativeDatabaseTest extends TestCase
         $this->seedDemo();
         $member = User::where('nip', CooperativeDemoSeeder::ANGGOTA_NIP)->firstOrFail()->anggota;
         $this->assertSame(100000, $member->saldo_pokok);
-        $this->assertSame(4200000, $member->saldo_wajib);
-        $this->assertSame(2875000, $member->saldo_sukarela);
+        $this->assertSame(1200000, $member->saldo_wajib);
+        $this->assertSame(50000, $member->saldo_sukarela);
+        $this->assertSame(230, SimpananTransaksi::count());
+        $this->assertSame(204, SimpananTransaksi::where('jenis', 'wajib')->count());
+        $this->assertSame(17, SimpananTransaksi::where('jenis', 'pokok')->count());
+        $this->assertSame(6, SimpananTransaksi::where('jenis', 'sukarela')->where('tipe', 'setor')->count());
+        $this->assertSame(3, SimpananTransaksi::where('jenis', 'sukarela')->where('tipe', 'tarik')->count());
+        $this->assertSame(0, SimpananTransaksi::whereDate('tanggal', '<', '2025-12-01')->count());
         foreach (Anggota::all() as $item) {
-            $this->assertSame(1, $item->simpananTransaksis()->where('jenis', 'pokok')->count());
+            $activeAtWindowStart = $item->tanggal_masuk->lte('2025-12-01')
+                && ($item->tanggal_keluar === null || $item->tanggal_keluar->gte('2025-12-01'));
+            $this->assertSame($activeAtWindowStart ? 1 : 0, $item->simpananTransaksis()->where('jenis', 'pokok')->count());
+            $mandatory = $item->simpananTransaksis()->where('jenis', 'wajib')->get();
+            $this->assertSame($activeAtWindowStart ? 12 : 0, $mandatory->count());
+            $this->assertSame($mandatory->count(), $mandatory->map(fn (SimpananTransaksi $transaction): string => $transaction->tanggal->format('Y-m'))->unique()->count());
             $this->assertSame(0, $item->simpananTransaksis()->whereDate('tanggal', '<', $item->tanggal_masuk)->count());
             if ($item->tanggal_keluar !== null) {
                 $this->assertSame(0, $item->simpananTransaksis()->whereDate('tanggal', '>', $item->tanggal_keluar)->count());
             }
+            $this->assertGreaterThanOrEqual(0, $item->saldo_sukarela);
         }
     }
 

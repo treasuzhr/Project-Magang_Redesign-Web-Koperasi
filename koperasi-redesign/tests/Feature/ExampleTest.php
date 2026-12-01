@@ -30,7 +30,7 @@ class ExampleTest extends TestCase
             ->assertSeeText('Layanan Primkop')
             ->assertSeeText('Pullahta Hankam')
             ->assertSee(asset('assets/images/hero/hero-utama.jpg'))
-            ->assertSee(asset('assets/images/categories/snack.png'))
+            ->assertSee(asset('images/demo/placeholder.png'))
             ->assertSee(asset('assets/images/news/berita-1.jpg'))
             ->assertSee('Layanan Anggota')
             ->assertSee('Pengajuan Pinjaman')

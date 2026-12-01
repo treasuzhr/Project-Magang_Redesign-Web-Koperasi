@@ -6,6 +6,7 @@ if (page) {
     const money = value => `Rp ${new Intl.NumberFormat('id-ID').format(value)}`;
     let revision = 0;
     let pending;
+    let pendingAdditionError = false;
     const render = async () => {
         pending?.abort();
         const current = ++revision;
@@ -13,6 +14,10 @@ if (page) {
         const button = page.querySelector('[data-checkout-submit]');
         if (button) button.disabled = true;
         page.querySelector('[data-cart-error]').hidden = true;
+        if (pendingAdditionError) {
+            page.querySelector('[data-cart-error]').textContent = 'Produk pilihan belum dapat ditambahkan. Silakan coba kembali dari katalog.';
+            page.querySelector('[data-cart-error]').hidden = false;
+        }
         try {
             let data = { products: [], html: '' };
             if (cart.size) {
@@ -79,5 +84,30 @@ if (page) {
         const button = page.querySelector('[data-checkout-submit]'); button.disabled = true; button.textContent = 'Mengirim...';
     });
     subscribeCart(render);
-    render();
+    const addPendingProduct = async () => {
+        const id = Number(page.dataset.pendingProductId);
+        const quantity = Number(page.dataset.pendingProductQuantity);
+        if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+            await render();
+            return;
+        }
+        page.dataset.pendingProductId = '';
+        page.dataset.pendingProductQuantity = '';
+        try {
+            const url = new URL(page.dataset.productsUrl, location.origin);
+            url.searchParams.append('ids[]', id);
+            const response = await fetch(url, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw Error('catalog');
+            const data = await response.json();
+            if (!data.products.some(product => product.id === id)) throw Error('unavailable');
+            const cart = readCart();
+            const previousQuantity = cart.get(id)?.qty || 0;
+            cart.set(id, { qty: Math.min(MAX_QUANTITY, previousQuantity + quantity) });
+            saveCart(cart);
+        } catch {
+            pendingAdditionError = true;
+        }
+        await render();
+    };
+    addPendingProduct();
 }

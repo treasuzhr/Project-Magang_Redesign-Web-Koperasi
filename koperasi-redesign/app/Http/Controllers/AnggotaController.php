@@ -214,7 +214,7 @@ class AnggotaController extends Controller
         $balances = $overview->savings($anggota);
 
         return view('anggota.simpanan.index', [
-            'jenis' => $jenis, 'jenisLabel' => $typeLabels[$jenis],
+            'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => $typeLabels[$jenis],
             'headingPrefix' => in_array($jenis, ['setor', 'tarik'], true) ? ucfirst($jenis) : 'Simpanan',
             'headingAccent' => in_array($jenis, ['setor', 'tarik'], true) ? 'sukarela' : $typeLabels[$jenis],
             'subtitle' => $subtitles[$jenis], 'columns' => $columns[$jenis],
@@ -234,7 +234,7 @@ class AnggotaController extends Controller
         $balances = $overview->savings($anggota);
 
         return view('anggota.simpanan.detail', [
-            'jenis' => $jenis, 'jenisLabel' => ucfirst($jenis),
+            'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => ucfirst($jenis),
             'tahun' => $tahun, 'rows' => $paginator->items(), 'paginator' => $paginator,
             'emptyText' => 'Belum ada data.', 'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
             'backUrl' => route('anggota.simpanan.tab', array_merge(array_intersect_key($filters, array_flip(['tipe', 'per_page'])), ['jenis' => $jenis, 'tahun' => $tahun])),

@@ -6,7 +6,7 @@
     @endphp
     <div class="pc-card__tile" style="--tile-angle: {{ $tileAngle }}deg">
         @if (!empty($product['image']))
-            <img src="{{ asset($product['image']) }}" alt="{{ $product['display_name'] }}" loading="lazy" width="400" height="300">
+            <img src="{{ $product['image'] }}" alt="{{ $product['display_name'] }}" loading="lazy" width="400" height="300">
         @else
             <span class="pc-card__watermark" aria-hidden="true">{{ mb_strtoupper($initials) }}</span>
             <x-catalog-icon :name="$product['category'] ?? 'bag'" class="pc-card__illustration" />

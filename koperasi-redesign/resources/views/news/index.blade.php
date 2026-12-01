@@ -10,7 +10,7 @@
             <section class="news-feature page-width" aria-labelledby="news-feature-title" data-news-hero data-news-slug="{{ $featured['slug'] }}">
                 <div class="news-feature__clip">
                     <a class="news-feature__media" href="{{ route('news.show', $featured['slug']) }}" aria-label="Baca {{ $featured['title'] }}">
-                        <img class="news-feature__image" src="{{ asset($featured['image']) }}" alt="" fetchpriority="high">
+                        <img class="news-feature__image" src="{{ $featured['image'] }}" alt="" fetchpriority="high">
                     </a>
                 </div>
                 <div class="news-feature__content">

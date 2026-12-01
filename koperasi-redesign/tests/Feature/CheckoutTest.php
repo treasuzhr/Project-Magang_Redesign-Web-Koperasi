@@ -114,11 +114,16 @@ class CheckoutTest extends TestCase
     public function test_guest_login_returns_to_cart_and_admin_and_inactive_members_are_denied(): void
     {
         auth()->logout();
-        $this->get('/checkout')->assertRedirect('/login')->assertSessionHas('checkout.return_to_cart', true);
+        $this->get('/checkout')->assertRedirect('/login')
+            ->assertSessionHas('checkout.return_to_cart', true)
+            ->assertSessionHas('url.intended', route('cart.index'))
+            ->assertSessionHas('status', 'Silakan masuk untuk menambahkan pesanan ke keranjang.');
         $this->post('/checkout', $this->payload())->assertRedirect('/login');
         $user = $this->member->user;
         $user->forceFill(['password' => Hash::make('PasswordTesting123')])->save();
-        $this->withSession(['captcha_answer' => 'ABC123'])->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])->assertRedirect('/keranjang');
+        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])->assertRedirect('/keranjang');
+        auth()->logout();
+        session()->flush();
         $this->actingAs(User::factory()->create(['role' => 'admin', 'must_change_password' => false]))->get('/checkout')->assertForbidden();
         $this->post('/checkout', $this->payload())->assertForbidden();
         $this->member->update(['status' => 'pensiun']);

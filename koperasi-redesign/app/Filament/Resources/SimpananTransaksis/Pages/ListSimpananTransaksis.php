@@ -11,7 +11,11 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Schema;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +25,16 @@ class ListSimpananTransaksis extends ListRecords
     protected static string $resource = SimpananTransaksiResource::class;
 
     public ?array $importResult = null;
+
+    #[\Filament\Support\Components\Attributes\Unexposed]
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+            EmbeddedTable::make(),
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+        ]);
+    }
 
     public function getTabs(): array
     {
@@ -33,7 +47,9 @@ class ListSimpananTransaksis extends ListRecords
     {
         return [Action::make('record')->label('Catat transaksi')->schema(SimpananTransaksiResource::transactionFields())
             ->action(fn (array $data): SimpananTransaksi => SimpananTransaksiResource::validateAction($this, fn (): SimpananTransaksi => app(AdminSavings::class)->record($data)))->successNotificationTitle('Transaksi dicatat'),
-            Action::make('importSavings')->label('Impor setoran')->schema([FileUpload::make('csv')->required()->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')->preventFilePathTampering()])
+            Action::make('importSavings')->label('Impor setoran')
+                ->modalDescription('Unduh templat, lalu hapus baris CONTOH. Format kolom: NIP/NRP sebagai Teks (agar tidak berubah menjadi 9E+17), jenis huruf kecil (pokok / wajib / sukarela), jumlah angka polos tanpa titik atau Rp, tanggal YYYY-MM-DD. Simpan sebagai CSV.')
+                ->schema([FileUpload::make('csv')->required()->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')->preventFilePathTampering()])
                 ->action(function (array $data): void {
                     $path = $data['csv'];
                     if (! is_string($path) || ! str_starts_with($path, 'admin-imports/') || str_contains($path, '..')) {

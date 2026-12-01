@@ -46,7 +46,7 @@ class AdminCatalog
     {
         $this->authorize();
         $input['slug'] = Str::slug(is_string($input['nama'] ?? null) ? $input['nama'] : '');
-        $data = Validator::make($input, ['nama' => ['required', 'string', 'max:255'], 'slug' => ['required', 'string', 'max:255', Rule::unique('kategoris', 'slug')->ignore($record?->id)]], ['nama.required' => 'Nama kategori wajib diisi.', 'slug.required' => 'Nama kategori harus menghasilkan slug yang valid.', 'slug.unique' => 'Slug kategori sudah digunakan.'])->validate();
+        $data = Validator::make($input, ['nama' => ['required', 'string', 'max:255'], 'slug' => ['required', 'string', 'max:255', Rule::unique('kategoris', 'slug')->ignore($record?->id)], 'foto' => ['nullable', 'string', 'max:2048']], ['nama.required' => 'Nama kategori wajib diisi.', 'slug.required' => 'Nama kategori harus menghasilkan slug yang valid.', 'slug.unique' => 'Slug kategori sudah digunakan.'])->validate();
         if ($record === null) {
             return Kategori::create($data);
         }

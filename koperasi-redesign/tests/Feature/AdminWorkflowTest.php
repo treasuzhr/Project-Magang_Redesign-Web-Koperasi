@@ -35,7 +35,7 @@ class AdminWorkflowTest extends TestCase
         Storage::fake('public');
         // Simulate accounts that have completed the first-password-change step, only in this test.
         User::whereIn('nip', [CooperativeDemoSeeder::ADMIN_NIP, CooperativeDemoSeeder::ANGGOTA_NIP])->update(['must_change_password' => false]);
-        $this->withSession(['captcha_answer' => 'AB2CDE'])->post('/login', ['member_id' => CooperativeDemoSeeder::ADMIN_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/admin');
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => CooperativeDemoSeeder::ADMIN_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/admin');
         $this->get('/admin')->assertOk();
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::bootCurrentPanel();
@@ -69,7 +69,7 @@ class AdminWorkflowTest extends TestCase
         app(AdminOrders::class)->transition($order, 'selesai');
         $this->assertNotNull($order->selesai_pada);
         $this->post('/logout')->assertRedirect('/');
-        $this->withSession(['captcha_answer' => 'AB2CDE'])->post('/login', ['member_id' => CooperativeDemoSeeder::ANGGOTA_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/anggota');
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => CooperativeDemoSeeder::ANGGOTA_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/anggota');
         $this->get('/anggota/simpanan/sukarela')->assertOk()->assertViewHas('summary', fn (array $summary): bool => $summary['sukarela'] === $before + 40000);
         $this->get('/anggota/dokumen')->assertOk()->assertSee('Dokumen verifikasi');
         $this->get(route('anggota.dokumen.download', $document->id))->assertDownload(basename($document->file_path));

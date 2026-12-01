@@ -48,14 +48,7 @@
                                     <tr>
                                         <td class="member-order-items__product" data-label="Nama produk">
                                             <div class="member-order-items__thumbnail" aria-hidden="true">
-                                                @php
-                                                    // TODO: ganti dengan foto produk asli
-                                                @endphp
-                                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-                                                    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.7"/>
-                                                    <circle cx="9" cy="9" r="1.5" fill="currentColor"/>
-                                                    <path d="m5 17 4.5-4.5 3 3 2-2L19 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                                                </svg>
+                                                <img src="{{ $item['image'] }}" alt="" width="60" height="60" loading="lazy">
                                             </div>
                                             <span>{{ $item['name'] }}</span>
                                         </td>

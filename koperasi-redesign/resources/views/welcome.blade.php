@@ -186,7 +186,7 @@
                 <div class="home-news__layout">
                     <article class="home-news-feature" data-news-feature>
                         <div class="home-news-feature__image" data-news-cursor>
-                            <img src="{{ asset($featuredNews['image']) }}" alt="" loading="lazy">
+                            <img src="{{ $featuredNews['image'] }}" alt="" loading="lazy">
                             <span class="home-news-feature__cursor" aria-hidden="true">Baca</span>
                         </div>
                         <div class="home-news-feature__copy">

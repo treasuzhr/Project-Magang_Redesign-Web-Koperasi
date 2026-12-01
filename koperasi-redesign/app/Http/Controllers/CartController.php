@@ -13,9 +13,42 @@ use Illuminate\View\View;
 
 class CartController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        return view('cart.index', ['checkout' => false]);
+        $pendingAddition = $request->user()?->role === 'anggota'
+            ? $request->session()->pull('cart.pending_addition')
+            : null;
+
+        return view('cart.index', ['checkout' => false, 'pendingAddition' => $pendingAddition]);
+    }
+
+    public function addForGuest(Request $request): RedirectResponse
+    {
+        abort_if($request->user(), 403);
+        $data = $request->validate([
+            'product_id' => ['required', 'integer', 'min:1'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:'.Checkout::MAX_QUANTITY],
+        ], [
+            'product_id.required' => 'Produk tidak valid.',
+            'product_id.integer' => 'Produk tidak valid.',
+            'product_id.min' => 'Produk tidak valid.',
+            'quantity.required' => 'Jumlah produk wajib diisi.',
+            'quantity.integer' => 'Jumlah produk harus bilangan bulat.',
+            'quantity.min' => 'Jumlah produk minimal 1.',
+            'quantity.max' => 'Jumlah produk maksimal 99.',
+        ]);
+        Produk::query()->where('aktif', true)->findOrFail($data['product_id']);
+        $request->session()->put('cart.pending_addition', [
+            'id' => (int) $data['product_id'],
+            'qty' => (int) $data['quantity'],
+        ]);
+        $request->session()->put([
+            'url.intended' => route('cart.index'),
+            'checkout.return_to_cart' => true,
+        ]);
+
+        return redirect()->route('login')
+            ->with('status', 'Silakan masuk untuk menambahkan pesanan ke keranjang.');
     }
 
     public function products(Request $request, DatabaseProductSource $source): JsonResponse
@@ -29,9 +62,13 @@ class CartController extends Controller
     public function showCheckout(Request $request): View|RedirectResponse
     {
         if (! $request->user()) {
-            $request->session()->put('checkout.return_to_cart', true);
+            $request->session()->put([
+                'checkout.return_to_cart' => true,
+                'url.intended' => route('cart.index'),
+            ]);
 
-            return redirect()->route('login');
+            return redirect()->route('login')
+                ->with('status', 'Silakan masuk untuk menambahkan pesanan ke keranjang.');
         }
         abort_unless($request->user()->role === 'anggota' && $request->user()->anggota()->where('status', 'aktif')->exists(), 403);
         $token = Str::random(40);
