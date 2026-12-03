@@ -246,7 +246,9 @@ class ProductCatalogTest extends TestCase
             ->assertSee('href="'.route('products.index', ['kategori' => $category->slug]).'"', false)
             ->assertSee('Dettol Refil Body Wash Fresh 410 ML')
             ->assertSee('Rp 36.000')
-            ->assertSee('Sabun dan kebutuhan perawatan diri')
+            ->assertDontSee('Sabun dan kebutuhan perawatan diri')
+            ->assertDontSee('Pembayaran dikonfirmasi saat pengambilan')
+            ->assertDontSee('Produk unit toko Def.MART Primkop Pullahta Hankam')
             ->assertSee('<h2 id="related-products-title">Produk <span>terkait</span></h2>', false)
             ->assertSee(asset('images/demo/placeholder.png'), false)
             ->assertDontSee('Sabun Nonaktif Terkait');
@@ -294,7 +296,10 @@ class ProductCatalogTest extends TestCase
         $product->update(['deskripsi' => null]);
         $this->get($url)->assertOk()
             ->assertDontSee('Produk demo.', false)
-            ->assertDontSee('Baris kedua', false);
+            ->assertDontSee('Baris kedua', false)
+            ->assertDontSee('class="pd-description"', false)
+            ->assertDontSee('Pembayaran dikonfirmasi saat pengambilan')
+            ->assertDontSee('Produk unit toko Def.MART Primkop Pullahta Hankam');
     }
 
     public function test_catalog_cards_link_to_detail_and_guest_detail_add_to_cart_redirects_to_login(): void

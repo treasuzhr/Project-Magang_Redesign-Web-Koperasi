@@ -1,7 +1,7 @@
 @extends('layouts.public')
 
 @section('title', $product['display_name'].' | Katalog Produk Primkop Pullahta Hankam')
-@section('description', $categoryDescription ? $product['display_name'].' — '.$categoryDescription : 'Detail produk '.$product['display_name'].' di katalog Def.MART Primkop Pullahta Hankam.')
+@section('description', filled($product['description']) ? $product['display_name'].' — '.$product['description'] : 'Detail produk '.$product['display_name'].' di katalog Def.MART Primkop Pullahta Hankam.')
 
 @push('page-assets')
     @vite(['resources/css/products.css', 'resources/js/products.js'])
@@ -36,16 +36,12 @@
                 <h1 id="product-detail-title">{{ $product['display_name'] }}</h1>
                 <p class="pd-price">Rp {{ number_format($product['price'], 0, ',', '.') }}</p>
 
-                <div class="pd-description">
-                    <h2>Deskripsi</h2>
-                    @if (filled($product['description']))
+                @if (filled($product['description']))
+                    <div class="pd-description">
+                        <h2>Deskripsi</h2>
                         <p>{!! nl2br(e($product['description'])) !!}</p>
-                    @endif
-                    @if ($categoryDescription)
-                        <p>{{ $categoryDescription }}.</p>
-                    @endif
-                    <p>Produk unit toko Def.MART Primkop Pullahta Hankam. {{ $paymentNotice }}.</p>
-                </div>
+                    </div>
+                @endif
 
                 <div class="pd-purchase">
                     @guest

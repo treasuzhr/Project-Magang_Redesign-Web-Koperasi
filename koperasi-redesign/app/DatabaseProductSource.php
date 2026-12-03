@@ -30,17 +30,6 @@ class DatabaseProductSource implements ProductSource
         ])->all();
     }
 
-    public function categoryDescription(?string $slug): ?string
-    {
-        if (! is_string($slug) || $slug === '') {
-            return null;
-        }
-
-        $description = collect(config('product_categories', []))->firstWhere('slug', $slug)['description'] ?? null;
-
-        return is_string($description) && $description !== '' ? $description : null;
-    }
-
     public function product(Produk $product): array
     {
         $slug = $this->slugFor($product);

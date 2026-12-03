@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Checkout;
 use App\DatabaseProductSource;
 use App\Models\Produk;
 use Illuminate\Http\JsonResponse;
@@ -106,15 +105,11 @@ class ProductController extends Controller
         abort_if($record === null, 404);
 
         $item = $this->source->product($record);
-        $categoryDescription = $this->source->categoryDescription($item['category']);
         $relatedProducts = $this->source->related($record, 4);
-        $paymentNotice = Checkout::PAYMENT_NOTICE;
 
         return view('products.show', [
             'product' => $item,
-            'categoryDescription' => $categoryDescription,
             'relatedProducts' => $relatedProducts,
-            'paymentNotice' => $paymentNotice,
         ]);
     }
 }
