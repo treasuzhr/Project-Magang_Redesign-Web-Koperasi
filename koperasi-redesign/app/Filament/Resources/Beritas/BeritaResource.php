@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Beritas;
 
+use App\AdminNews;
 use App\Filament\Resources\AdminResource;
 use App\Filament\Resources\Beritas\Pages\CreateBerita;
 use App\Filament\Resources\Beritas\Pages\EditBerita;
@@ -18,6 +19,7 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -26,7 +28,6 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 
 class BeritaResource extends AdminResource
 {
@@ -58,9 +59,25 @@ class BeritaResource extends AdminResource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('judul')->label('Judul')->required()->maxLength(255)->live(onBlur: true)->afterStateUpdated(fn (Set $set, ?string $state) => $set('slug', Str::slug($state ?? ''))),
-            TextInput::make('slug')->required()->maxLength(255)->unique(ignoreRecord: true), Textarea::make('ringkasan')->required()->maxLength(5000),
-            RichEditor::make('isi')->label('Isi')->toolbarButtons([['bold', 'italic', 'h2', 'h3'], ['bulletList', 'orderedList', 'link'], ['undo', 'redo']])->required()->columnSpanFull(),
+            TextInput::make('judul')->label('Judul')->required()->maxLength(255)->live(onBlur: true)
+                ->afterStateUpdated(fn (Set $set, ?string $state, string $operation) => $operation === 'create'
+                    ? $set('slug', app(AdminNews::class)->uniqueSlug($state ?? ''))
+                    : null),
+            Textarea::make('ringkasan')->required()->maxLength(5000),
+            Section::make('Pengaturan lanjutan')->schema([
+                TextInput::make('slug')->label('Slug')->nullable()->maxLength(255)->unique(ignoreRecord: true)
+                    ->helperText('Dibuat otomatis dari judul. Anda dapat mengubahnya saat membuat berita.'),
+            ])->collapsed()->columnSpanFull(),
+            RichEditor::make('isi')->label('Isi')
+                ->toolbarButtons([['h2', 'h3', 'bold', 'italic'], ['bulletList', 'orderedList', 'blockquote', 'link', 'attachFiles'], ['undo', 'redo']])
+                ->json(false)
+                ->fileAttachmentsDisk('public')
+                ->fileAttachmentsDirectory('berita/isi')
+                ->fileAttachmentsVisibility('public')
+                ->fileAttachmentsAcceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                ->fileAttachmentsMaxSize(2048)
+                ->required()
+                ->columnSpanFull(),
             PublicImageUpload::make('foto', 'Gambar sampul', 'news'),
             Toggle::make('is_published')->label('Terbit')->default(false)->live(),
             DateTimePicker::make('published_at')->label('Tanggal tayang')->default(now())->required(fn (Get $get): bool => (bool) $get('is_published'))->visible(fn (Get $get): bool => (bool) $get('is_published')),

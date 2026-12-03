@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\AdminNews;
+use App\Filament\Resources\Beritas\BeritaResource;
 use App\Filament\Resources\Beritas\Pages\CreateBerita;
 use App\Filament\Resources\Beritas\Pages\EditBerita;
 use App\Filament\Resources\Beritas\Pages\ListBeritas;
@@ -10,9 +11,13 @@ use App\Models\Anggota;
 use App\Models\Berita;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\RichEditor;
+use Filament\Schemas\Schema;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -60,6 +65,36 @@ class AdminNewsTest extends TestCase
         Storage::disk('public')->assertMissing($record->foto);
     }
 
+    public function test_slug_is_generated_from_title_and_unique_and_is_not_changed_when_title_is_edited(): void
+    {
+        Berita::create([
+            'judul' => 'Berita lama',
+            'slug' => 'laporan-pagi',
+            'ringkasan' => 'Ringkasan lama.',
+            'isi' => ['sections' => []],
+        ]);
+        Berita::create([
+            'judul' => 'Berita lama kedua',
+            'slug' => 'laporan-pagi-2',
+            'ringkasan' => 'Ringkasan lama.',
+            'isi' => ['sections' => []],
+        ]);
+
+        $record = app(AdminNews::class)->save($this->input([
+            'judul' => 'Laporan Pagi',
+            'slug' => '',
+        ]));
+
+        $this->assertSame('laporan-pagi-3', $record->slug);
+
+        Livewire::test(EditBerita::class, ['record' => $record->id])
+            ->fillForm(['judul' => 'Judul berita diganti'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('laporan-pagi-3', $record->fresh()->slug);
+    }
+
     public function test_draft_and_scheduled_articles_stay_private_on_all_public_pages(): void
     {
         $draft = app(AdminNews::class)->save($this->input());
@@ -75,16 +110,80 @@ class AdminNewsTest extends TestCase
 
     public function test_sanitization_is_applied_on_save_and_again_for_untrusted_stored_content(): void
     {
-        $malicious = '<h2 onclick="alert(1)">Judul aman</h2><p style="background:url(javascript:alert(2))">Isi aman</p><script>alert(3)</script><a href="javascript:alert(4)" onmouseover="alert(5)">tautan</a><iframe src="https://example.com"></iframe>';
+        $malicious = '<h2 onclick="alert(1)">Judul aman</h2><p style="background:url(javascript:alert(2))">Isi aman</p><script>alert(3)</script><a href="javascript:alert(4)" onmouseover="alert(5)">tautan</a><iframe src="https://example.com"></iframe><img src="javascript:alert(6)" onerror="alert(7)"><a href="https://example.com" target="_blank">tautan aman</a>';
         $record = app(AdminNews::class)->save($this->input(['isi' => $malicious, 'is_published' => true]));
-        foreach (['<script', 'onclick', 'javascript:', 'onmouseover', '<iframe', 'style='] as $bad) {
+        foreach (['<script', 'onclick', 'javascript:', 'onmouseover', '<iframe', 'style=', 'onerror'] as $bad) {
             $this->assertStringNotContainsString($bad, $record->isi['html']);
         }
+        $this->assertStringContainsString('rel="noopener noreferrer"', $record->isi['html']);
         $record->update(['isi' => ['html' => $malicious]]);
         $response = $this->get('/berita/'.$record->slug)->assertOk()->assertSee('<h2>Judul aman</h2>', false)->assertSee('Isi aman');
-        foreach (['onclick="alert', 'javascript:alert', 'onmouseover="alert', '<script>alert(3)', '<iframe'] as $bad) {
+        foreach (['onclick="alert', 'javascript:alert', 'onmouseover="alert', '<script>alert(3)', '<iframe', 'onerror'] as $bad) {
             $response->assertDontSee($bad, false);
         }
+        $response->assertSee('rel="noopener noreferrer"', false);
+    }
+
+    public function test_plain_text_legacy_content_is_rendered_as_safe_paragraphs(): void
+    {
+        $record = Berita::create([
+            'judul' => 'Berita teks lama',
+            'slug' => 'berita-teks-lama',
+            'ringkasan' => 'Ringkasan lama.',
+            'isi' => ['html' => 'Isi sementara.'],
+            'published_at' => now()->subDay(),
+        ]);
+        DB::table('beritas')->where('id', $record->id)->update([
+            'isi' => "Paragraf pertama.\n\nParagraf kedua lama.",
+        ]);
+
+        $response = $this->get('/berita/'.$record->slug)->assertOk();
+        $response->assertSee('<p>Paragraf pertama.</p>', false)
+            ->assertSee('<p>Paragraf kedua lama.</p>', false)
+            ->assertDontSee('Isi sementara.');
+    }
+
+    public function test_rich_editor_image_is_rendered_and_upload_rules_reject_svg_and_oversized_files(): void
+    {
+        Storage::fake('public');
+        Storage::fake('tmp-for-tests');
+
+        $livewire = Livewire::test(CreateBerita::class)->instance();
+        $editor = collect(BeritaResource::form(Schema::make($livewire))->getComponents(withHidden: true))
+            ->first(fn ($component): bool => $component instanceof RichEditor);
+
+        $this->assertInstanceOf(RichEditor::class, $editor);
+        $this->assertSame('public', $editor->getFileAttachmentsDiskName());
+        $this->assertSame('berita/isi', $editor->getFileAttachmentsDirectory());
+        $this->assertSame(['image/jpeg', 'image/png', 'image/webp'], $editor->getFileAttachmentsAcceptedFileTypes());
+        $this->assertSame(2048, $editor->getFileAttachmentsMaxSize());
+        $this->assertTrue($editor->hasToolbarButton('attachFiles'));
+
+        foreach ([
+            UploadedFile::fake()->createWithContent('gambar.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+            UploadedFile::fake()->create('gambar-besar.jpg', 2049, 'image/jpeg'),
+        ] as $invalidUpload) {
+            $invalidUploadPath = $invalidUpload->storeAs('livewire-tmp', $invalidUpload->getClientOriginalName(), 'tmp-for-tests');
+            $temporaryUpload = new TemporaryUploadedFile(basename($invalidUploadPath), 'tmp-for-tests');
+            $this->assertNull($editor->getUploadedFileAttachment($temporaryUpload));
+        }
+
+        $validUploadPath = UploadedFile::fake()->image('gambar-valid.webp')
+            ->storeAs('livewire-tmp', 'gambar-valid.webp', 'tmp-for-tests');
+        $savedPath = $editor->saveUploadedFileAttachment(new TemporaryUploadedFile(basename($validUploadPath), 'tmp-for-tests'));
+        $this->assertMatchesRegularExpression('#^berita/isi/[A-Za-z0-9]+\.webp$#', $savedPath);
+        Storage::disk('public')->assertExists($savedPath);
+
+        $path = UploadedFile::fake()->image('isi.jpg')->storeAs('berita/isi', 'gambar-isi.jpg', 'public');
+        $record = app(AdminNews::class)->save($this->input([
+            'slug' => 'gambar-di-isi',
+            'is_published' => true,
+            'isi' => '<p>Berita dengan foto isi.</p><img src="'.Storage::disk('public')->url($path).'" alt="Foto di dalam berita">',
+        ]));
+
+        $this->get('/berita/'.$record->slug)->assertOk()
+            ->assertSee('alt="Foto di dalam berita"', false)
+            ->assertSee(Storage::disk('public')->url($path), false);
     }
 
     public function test_editing_existing_article_preserves_its_supplied_inline_photo(): void
