@@ -97,6 +97,7 @@ class CooperativeDemoSeeder extends Seeder
             Produk::firstOrCreate(['nama' => $product['name']], [
                 'kategori_id' => Kategori::where('slug', $product['category'])->value('id'),
                 'harga' => $product['price'], 'aktif' => true, 'foto' => 'images/demo/product-generic.png',
+                'deskripsi' => 'Produk demo fiktif untuk melengkapi pilihan kebutuhan anggota koperasi.',
             ]);
         }
         foreach (config('news.articles', []) as $index => $article) {

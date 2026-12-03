@@ -7,6 +7,7 @@ use App\Models\Produk;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ProductCatalogTest extends TestCase
@@ -46,7 +47,7 @@ class ProductCatalogTest extends TestCase
         $this->get('/produk?category=tidak-dikenal')->assertOk()->assertSee('Produk tidak ditemukan');
     }
 
-    public function test_homepage_displays_all_nine_categories_in_a_showcase(): void
+    public function test_homepage_displays_all_eight_categories_in_a_showcase(): void
     {
         $this->seedNewsArticles(config('news.articles'));
         $response = $this->get('/');
@@ -61,15 +62,16 @@ class ProductCatalogTest extends TestCase
                 'Minuman &amp; Susu',
                 'Makanan &amp; Camilan',
                 'Pakaian &amp; Perlengkapan Rumah',
-                'Rokok',
             ], false)
+            ->assertDontSee('Rokok')
             ->assertSee('Produk')
             ->assertDontSee('class="nav-search"', false)
             ->assertSee('href="'.route('products.index').'"', false)
             ->assertSee('data-category-showcase', false)
             ->assertSee('role="tablist"', false)
-            ->assertSee('data-category-segment="8"', false)
-            ->assertSee(' / 09', false)
+            ->assertSee('data-category-segment="7"', false)
+            ->assertDontSee('data-category-segment="8"', false)
+            ->assertSee(' / 08', false)
             ->assertSee('data-category-mobile-link', false)
             ->assertSee('category-showcase__preview')
             ->assertDontSee('Arahkan kursor ke kategori untuk melihat pratinjaunya.')
@@ -222,5 +224,95 @@ class ProductCatalogTest extends TestCase
         $this->get('/produk')->assertOk()->assertDontSee('Mode data contoh');
         $this->app->instance('env', 'production');
         $this->get('/produk')->assertOk()->assertDontSee('Mode data contoh');
+    }
+
+    public function test_product_detail_displays_active_product_placeholder_and_up_to_four_related_products(): void
+    {
+        Storage::fake('public');
+        $product = Produk::where('nama', 'DETTOL REFIL BODY WASH FRESH 410 ML')->firstOrFail();
+        $category = $product->kategori;
+
+        foreach (['Sabun Batang A', 'Sabun Batang B', 'Sabun Batang C', 'Sabun Batang D'] as $extra) {
+            Produk::create(['nama' => $extra, 'harga' => 8000, 'kategori_id' => $category->id, 'aktif' => true]);
+        }
+        Produk::create(['nama' => 'Sabun Nonaktif Terkait', 'harga' => 9000, 'kategori_id' => $category->id, 'aktif' => false]);
+
+        $url = '/produk/'.$product->id.'-'.Str::slug($product->nama);
+        $response = $this->get($url);
+
+        $response->assertOk()
+            ->assertSee('Beranda')
+            ->assertSee('Produk')
+            ->assertSee('href="'.route('products.index', ['kategori' => $category->slug]).'"', false)
+            ->assertSee('Dettol Refil Body Wash Fresh 410 ML')
+            ->assertSee('Rp 36.000')
+            ->assertSee('Sabun dan kebutuhan perawatan diri')
+            ->assertSee('<h2 id="related-products-title">Produk <span>terkait</span></h2>', false)
+            ->assertSee(asset('images/demo/placeholder.png'), false)
+            ->assertDontSee('Sabun Nonaktif Terkait');
+
+        $related = $response->viewData('relatedProducts');
+        $this->assertCount(4, $related);
+        $this->assertFalse($related->contains('id', $product->id));
+        $this->assertTrue($related->every(fn (array $item): bool => $item['category'] === $category->slug));
+
+        $stored = UploadedFile::fake()->image('dettol.png')->storeAs('produk', 'dettol.png', 'public');
+        $product->update(['foto' => $stored]);
+        $this->get($url)->assertOk()->assertSee(Storage::disk('public')->url($stored), false);
+
+        $product->update(['foto' => 'produk/hilang.png']);
+        $this->get($url)->assertOk()->assertSee(asset('images/demo/placeholder.png'), false);
+    }
+
+    public function test_product_detail_returns_not_found_for_missing_or_inactive_products(): void
+    {
+        $inactive = Produk::create(['nama' => 'Produk Tidak Aktif Detail', 'harga' => 5000, 'aktif' => false]);
+
+        $this->get('/produk/tidak-valid')->assertNotFound();
+        $this->get('/produk/999999-produk-hilang')->assertNotFound();
+        $this->get('/produk/'.$inactive->id.'-'.Str::slug($inactive->nama))->assertNotFound();
+    }
+
+    public function test_product_detail_shows_escaped_description_with_preserved_line_breaks_and_hides_empty_description(): void
+    {
+        $product = Produk::where('nama', 'DETTOL REFIL BODY WASH FRESH 410 ML')->firstOrFail();
+        $description = "Produk demo.\nBaris kedua <script>alert('x')</script>";
+        $product->update(['deskripsi' => $description]);
+        $url = route('products.show', $product->id.'-'.Str::slug($product->nama));
+
+        $response = $this->get($url);
+        $response->assertOk()
+            ->assertSee('Produk demo.', false)
+            ->assertSee('Baris kedua &lt;script&gt;alert(&#039;x&#039;)&lt;/script&gt;', false)
+            ->assertDontSee("<script>alert('x')</script>", false);
+        $normalizedContent = preg_replace('/\s+/', ' ', $response->getContent());
+        $this->assertStringContainsString(
+            '<p>Produk demo.<br /> Baris kedua &lt;script&gt;alert(&#039;x&#039;)&lt;/script&gt;</p>',
+            $normalizedContent,
+        );
+
+        $product->update(['deskripsi' => null]);
+        $this->get($url)->assertOk()
+            ->assertDontSee('Produk demo.', false)
+            ->assertDontSee('Baris kedua', false);
+    }
+
+    public function test_catalog_cards_link_to_detail_and_guest_detail_add_to_cart_redirects_to_login(): void
+    {
+        $product = Produk::where('nama', 'DETTOL REFIL BODY WASH FRESH 410 ML')->firstOrFail();
+        $detailUrl = route('products.show', $product->id.'-'.Str::slug($product->nama));
+
+        $this->get('/produk')->assertOk()
+            ->assertSee('href="'.$detailUrl.'"', false)
+            ->assertSee('data-add-product', false);
+
+        $this->get($detailUrl)->assertOk()
+            ->assertSee('action="'.route('cart.add-for-guest').'"', false)
+            ->assertSee('Tambah ke keranjang');
+
+        $this->from($detailUrl)->post(route('cart.add-for-guest'), ['product_id' => $product->id, 'quantity' => 1])
+            ->assertRedirect('/login')
+            ->assertSessionHas('status', 'Silakan masuk untuk menambahkan pesanan ke keranjang.')
+            ->assertSessionHas('cart.pending_addition', ['id' => $product->id, 'qty' => 1]);
     }
 }

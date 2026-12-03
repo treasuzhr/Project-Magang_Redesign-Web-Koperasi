@@ -319,4 +319,53 @@ class AdminCatalogTest extends TestCase
         $this->get('/anggota/pinjaman/'.$loan->id)->assertNotFound();
         $this->get('/anggota/pesanan/'.$order->id)->assertNotFound();
     }
+
+    public function test_product_form_photo_helper_text_and_without_photo_filter(): void
+    {
+        $this->admin();
+        $category = $this->category();
+
+        Livewire::test(CreateProduk::class)
+            ->assertSee('Disarankan mengunggah foto agar produk lebih menarik.')
+            ->fillForm($this->input($category, 'Produk Tanpa Foto Form'))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $withoutPhotoNull = Produk::where('nama', 'Produk Tanpa Foto Form')->firstOrFail();
+        $withoutPhotoEmpty = Produk::create(['nama' => 'Produk Foto Kosong', 'kategori_id' => $category->id, 'harga' => 2000, 'aktif' => true, 'foto' => '']);
+        $withPhoto = Produk::create(['nama' => 'Produk Dengan Foto', 'kategori_id' => $category->id, 'harga' => 3000, 'aktif' => true, 'foto' => 'produk/contoh.jpg']);
+
+        Livewire::test(ListProduks::class)
+            ->set('activeTab', 'semua')
+            ->filterTable('tanpa_foto')
+            ->assertCanSeeTableRecords([$withoutPhotoNull, $withoutPhotoEmpty])
+            ->assertCanNotSeeTableRecords([$withPhoto]);
+    }
+
+    public function test_product_description_is_optional_and_saved_from_admin_form(): void
+    {
+        $this->admin();
+        $category = $this->category();
+        $description = "Produk demo.\nUntuk kebutuhan harian.";
+
+        Livewire::test(CreateProduk::class)
+            ->assertSee('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.')
+            ->fillForm(array_replace($this->input($category, 'Produk Dengan Deskripsi'), ['deskripsi' => $description]))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $product = Produk::where('nama', 'Produk Dengan Deskripsi')->firstOrFail();
+        $this->assertSame($description, $product->deskripsi);
+
+        Livewire::test(EditProduk::class, ['record' => (string) $product->id])
+            ->fillForm(['deskripsi' => str_repeat('a', 2001)])
+            ->call('save')
+            ->assertHasFormErrors(['deskripsi']);
+
+        Livewire::test(CreateProduk::class)
+            ->fillForm($this->input($category, 'Produk Tanpa Deskripsi'))
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $this->assertNull(Produk::where('nama', 'Produk Tanpa Deskripsi')->firstOrFail()->deskripsi);
+    }
 }

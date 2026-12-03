@@ -1,9 +1,10 @@
 import { readCart, saveCart, subscribeCart, MAX_QUANTITY } from './modules/cart-store.js';
 
 function initProductCatalog() {
-    const page = document.querySelector('[data-product-catalog]');
+    const page = document.querySelector('[data-product-catalog], [data-product-detail]');
     if (!page || !window.fetch || !window.AbortController) return;
 
+    const isCatalog = page.hasAttribute('data-product-catalog');
     const shell = page.querySelector('[data-catalog-shell]');
     const sheet = page.querySelector('[data-filter-sheet]');
     const sheetContent = page.querySelector('[data-sheet-content]');
@@ -99,10 +100,16 @@ function initProductCatalog() {
         page.querySelectorAll('[data-product-card]').forEach(card => {
             const quantity = cart.get(Number(card.dataset.productId))?.qty || 0;
             const add = card.querySelector('[data-add-product]');
-            add.disabled = false;
-            add.hidden = quantity > 0;
-            card.querySelector('[data-product-quantity]').hidden = quantity === 0;
-            card.querySelector('[data-quantity-value]').textContent = quantity;
+            const stepper = card.querySelector('[data-product-quantity]');
+            const output = card.querySelector('[data-quantity-value]');
+            const cartLink = card.querySelector('[data-detail-cart-link]');
+            if (add) {
+                add.disabled = false;
+                add.hidden = Boolean(stepper) && quantity > 0;
+            }
+            if (stepper) stepper.hidden = quantity === 0;
+            if (output) output.textContent = quantity;
+            if (cartLink) cartLink.hidden = quantity === 0;
         });
         if (cartTarget) {
             const productCount = cart.size;
@@ -252,59 +259,77 @@ function initProductCatalog() {
         form.submit();
     };
     const setup = () => {
-        page.querySelectorAll('[data-price-input]').forEach(formatPrice);
-        positionFilters();
+        if (isCatalog) {
+            page.querySelectorAll('[data-price-input]').forEach(formatPrice);
+            positionFilters();
+        }
         renderCart();
         showCards();
     };
 
-    page.addEventListener('submit', event => {
-        if (event.target !== form()) return;
-        event.preventDefault();
-        const submitter = event.submitter;
-        if (sheet.open && submitter?.matches('[data-category-filter]')) { selectCategory(submitter.value); return; }
-        submitFilters(submitter);
-    });
-    page.addEventListener('input', event => {
-        if (event.target.name === 'q' || event.target.matches('[data-price-input]')) {
-            requestController?.abort();
-            requestId++;
-            setLoading(false);
-        }
-        if (event.target.matches('[data-price-input]')) formatPrice(event.target);
-        if (event.target.name === 'q') {
-            clearTimeout(searchTimer);
-            searchTimer = setTimeout(() => submitFilters(), 300);
-        }
-    });
-    page.addEventListener('change', event => {
-        if (event.target.name === 'urut' || (event.target.matches('[data-price-input]') && !sheet.open)) submitFilters();
-    });
+    if (isCatalog) {
+        page.addEventListener('submit', event => {
+            if (event.target !== form()) return;
+            event.preventDefault();
+            const submitter = event.submitter;
+            if (sheet.open && submitter?.matches('[data-category-filter]')) { selectCategory(submitter.value); return; }
+            submitFilters(submitter);
+        });
+        page.addEventListener('input', event => {
+            if (event.target.name === 'q' || event.target.matches('[data-price-input]')) {
+                requestController?.abort();
+                requestId++;
+                setLoading(false);
+            }
+            if (event.target.matches('[data-price-input]')) formatPrice(event.target);
+            if (event.target.name === 'q') {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => submitFilters(), 300);
+            }
+        });
+        page.addEventListener('change', event => {
+            if (event.target.name === 'urut' || (event.target.matches('[data-price-input]') && !sheet.open)) submitFilters();
+        });
+        sheet.addEventListener('click', event => { if (event.target === sheet) { const rect = sheet.getBoundingClientRect(); if (event.clientY < rect.top) sheet.close(); } });
+        sheet.addEventListener('close', () => {
+            document.documentElement.style.overflow = previousOverflow;
+            if (draft) { selectCategory(draft.category); field('min').value = draft.min; field('max').value = draft.max; draft = null; }
+            page.querySelector('[data-open-filters]')?.focus({ preventScroll: true });
+        });
+        window.addEventListener('scroll', () => {
+            if (sidebarFrame) return;
+            sidebarFrame = requestAnimationFrame(() => { sidebarFrame = 0; sizeSidebar(); });
+        }, { passive: true });
+        window.addEventListener('popstate', () => load(location.href, { push: false }));
+        window.addEventListener('resize', () => { cancelAnimationFrame(resizeFrame); resizeFrame = requestAnimationFrame(positionFilters); }, { passive: true });
+    }
     page.addEventListener('click', event => {
-        const open = event.target.closest('[data-open-filters]');
-        if (open) {
-            draft = { category: categoryInput().value, min: field('min').value, max: field('max').value };
-            previousOverflow = document.documentElement.style.overflow;
-            document.documentElement.style.overflow = 'hidden';
-            sheet.showModal();
-            return;
-        }
-        if (event.target.closest('[data-close-filters]')) { sheet.close(); return; }
-        const preset = event.target.closest('[data-price-preset]');
-        if (preset) {
-            event.preventDefault();
-            if (sheet.open) {
-                field('min').value = preset.dataset.min;
-                field('max').value = preset.dataset.max;
-                [field('min'), field('max')].forEach(formatPrice);
-            } else load(preset.href);
-            return;
-        }
-        const link = event.target.closest('[data-catalog-link]');
-        if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
-            event.preventDefault();
-            load(link.href, { scroll: !!link.closest('.pc-pagination') });
-            return;
+        if (isCatalog) {
+            const open = event.target.closest('[data-open-filters]');
+            if (open) {
+                draft = { category: categoryInput().value, min: field('min').value, max: field('max').value };
+                previousOverflow = document.documentElement.style.overflow;
+                document.documentElement.style.overflow = 'hidden';
+                sheet.showModal();
+                return;
+            }
+            if (event.target.closest('[data-close-filters]')) { sheet.close(); return; }
+            const preset = event.target.closest('[data-price-preset]');
+            if (preset) {
+                event.preventDefault();
+                if (sheet.open) {
+                    field('min').value = preset.dataset.min;
+                    field('max').value = preset.dataset.max;
+                    [field('min'), field('max')].forEach(formatPrice);
+                } else load(preset.href);
+                return;
+            }
+            const link = event.target.closest('[data-catalog-link]');
+            if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+                event.preventDefault();
+                load(link.href, { scroll: !!link.closest('.pc-pagination') });
+                return;
+            }
         }
         const control = event.target.closest('[data-add-product], [data-change-quantity]');
         if (!control) return;
@@ -314,6 +339,7 @@ function initProductCatalog() {
         const product = cart.get(id) || { qty: 0 };
         const change = control.hasAttribute('data-add-product') ? 1 : Number(control.dataset.changeQuantity);
         if (page.dataset.authenticated !== 'true' && change > 0) {
+            event.preventDefault();
             submitGuestAdd(id, change);
             return;
         }
@@ -327,18 +353,6 @@ function initProductCatalog() {
             next?.focus({ preventScroll: true });
         }
     });
-    sheet.addEventListener('click', event => { if (event.target === sheet) { const rect = sheet.getBoundingClientRect(); if (event.clientY < rect.top) sheet.close(); } });
-    sheet.addEventListener('close', () => {
-        document.documentElement.style.overflow = previousOverflow;
-        if (draft) { selectCategory(draft.category); field('min').value = draft.min; field('max').value = draft.max; draft = null; }
-        page.querySelector('[data-open-filters]')?.focus({ preventScroll: true });
-    });
-    window.addEventListener('scroll', () => {
-        if (sidebarFrame) return;
-        sidebarFrame = requestAnimationFrame(() => { sidebarFrame = 0; sizeSidebar(); });
-    }, { passive: true });
-    window.addEventListener('popstate', () => load(location.href, { push: false }));
-    window.addEventListener('resize', () => { cancelAnimationFrame(resizeFrame); resizeFrame = requestAnimationFrame(positionFilters); }, { passive: true });
     reduced.addEventListener('change', () => {
         showCards();
         if (reduced.matches) document.querySelectorAll('.pc-cart-dot').forEach(dot => { dot.getAnimations().forEach(animation => animation.cancel()); dot.remove(); });

@@ -14,7 +14,6 @@
         'minuman-susu' => 'M7 21V8l3-5h7v18zM7 8h10M10 3l3 5M11 13h3M11 16h3',
         'makanan-camilan' => 'M5 3h14l-1 7 1 11H5l1-11zM5 6h14M5 18h14M9 11h6v4H9z',
         'pakaian-perlengkapan-rumah' => 'M8 3l4 2 4-2 6 5-4 4-2-2v11H8V10l-2 2-4-4z',
-        'rokok' => 'M3 13h18v5H3zM15 13v5M7 9c3-3-3-3 0-6M12 9c3-3-3-3 0-6',
         default => 'M4 7h16l-1 14H5zM8 8V5a4 4 0 0 1 8 0v3',
     };
 @endphp

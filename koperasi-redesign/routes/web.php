@@ -62,7 +62,8 @@ Route::redirect('/tentang', '/tentang-kami');
 
 Route::view('/kontak', 'contact.index')->name('contact');
 
-Route::get('/produk', ProductController::class)->name('products.index');
+Route::get('/produk', [ProductController::class, 'index'])->name('products.index');
+Route::get('/produk/{product}', [ProductController::class, 'show'])->name('products.show');
 
 Route::get('/login', [AuthController::class, 'create'])->name('login');
 Route::post('/login', [AuthController::class, 'store'])->name('login.submit');
