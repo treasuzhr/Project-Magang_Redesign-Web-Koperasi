@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['anggota_id', 'jenis', 'tipe', 'nominal', 'tanggal', 'sumber', 'keterangan'])]
+#[Fillable(['anggota_id', 'jenis', 'tipe', 'nominal', 'tanggal', 'sumber', 'keterangan', 'koreksi_dari_id'])]
 class SimpananTransaksi extends Model
 {
     protected $table = 'simpanan_transaksis';
@@ -28,5 +28,15 @@ class SimpananTransaksi extends Model
     public function anggota(): BelongsTo
     {
         return $this->belongsTo(Anggota::class, 'anggota_id');
+    }
+
+    public function koreksiDari(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'koreksi_dari_id');
+    }
+
+    public function dikoreksiOleh(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(self::class, 'koreksi_dari_id');
     }
 }

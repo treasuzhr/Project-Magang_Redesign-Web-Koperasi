@@ -21,8 +21,11 @@ class DatabaseNewsSource
             $sections = is_array($storedSections)
                 ? $storedSections
                 : (is_array($content) && array_is_list($content) ? $content : []);
-            $html = $news->publicHtml($content);
-            $text = $html !== null ? strip_tags($html) : collect($sections)->flatMap(fn (array $section): array => $section['paragraphs'] ?? [])->implode(' ');
+            $html = $news->editorContent($record);
+            $html = $html !== '' ? $html : null;
+            $text = $sections !== []
+                ? collect($sections)->flatMap(fn (array $section): array => $section['paragraphs'] ?? [])->implode(' ')
+                : ($html !== null ? strip_tags($html) : '');
             $text = $text ?: $record->ringkasan;
             $excerpt = trim($record->ringkasan);
             if ($sections !== [] || $html !== null || $excerpt === '' || preg_match('/(?:\.{3}|\x{2026})\s*$/u', $excerpt) || ! preg_match('/[.!?]["\x{201D}\x{2019}]?$/u', $excerpt)) {
@@ -44,7 +47,6 @@ class DatabaseNewsSource
             }
             if ($html !== null) {
                 $article['html'] = $html;
-                $article['inline_images'] = is_array($content) ? ($content['inline_images'] ?? []) : [];
             }
 
             return $article;

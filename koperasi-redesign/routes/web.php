@@ -5,6 +5,7 @@ use App\DatabaseProductSource;
 use App\Http\Controllers\AdminLoanDocumentController;
 use App\Http\Controllers\AdminProductTemplateController;
 use App\Http\Controllers\AdminSavingsTemplateController;
+use App\Http\Controllers\AdminShuTemplateController;
 use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
@@ -137,3 +138,4 @@ Route::get('/admin/produk-template.csv', AdminProductTemplateController::class)
     ->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.produk.template');
 
 Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.simpanan.template');
+Route::get('/admin/shu-template.csv', AdminShuTemplateController::class)->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.shu.template');

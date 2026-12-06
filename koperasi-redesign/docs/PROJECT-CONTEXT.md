@@ -17,7 +17,7 @@ Panduan ringkas bagi seluruh anggota tim dan alat bantu pengembangan untuk proye
 ## 2. Struktur Singkat Proyek
 
 - **Model:** `app/Models/` (`User`, `Anggota`, `SimpananTransaksi`, `Pinjaman`, `PinjamanJenis`, `Angsuran`, `Pesanan`, `PesananItem`, `Produk`, `Kategori`, `Berita`, `Dokumen`, `ShuPeriode`, `ShuKomponen`, `ShuAnggota`, trait `Concerns/DeletesUploadedPhoto`).
-- **Admin Filament:** `app/Providers/Filament/AdminPanelProvider.php`, `app/Filament/Resources/`, `app/Filament/Pages/` (`Dashboard`, `AkunSaya`), `app/Filament/Widgets/`, serta service layer `app/Admin*.php` dan `app/ShuCalculator.php`.
+- **Admin Filament:** `app/Providers/Filament/AdminPanelProvider.php`, `app/Filament/Resources/`, `app/Filament/Pages/` (`Dashboard`, `AkunSaya`), `app/Filament/Widgets/`, serta service layer `app/Admin*.php`.
 - **Controller & Routing:** `app/Http/Controllers/` (`AuthController`, `LoginCaptchaController`, `PasswordController`, `AnggotaController`, `ProductController`, `CartController`, `Admin*`), `app/Http/Middleware/`, dan `routes/web.php`.
 - **View Publik & Anggota:**
   - Publik: `resources/views/layouts/public.blade.php`, `welcome.blade.php`, `login.blade.php`, `about/`, `contact/`, `news/`, `products/`, `cart/`.
@@ -57,7 +57,7 @@ Panduan ringkas bagi seluruh anggota tim dan alat bantu pengembangan untuk proye
 - **Tidak Ada Hapus Anggota:** `AnggotaResource::canDelete()` mengembalikan `false`. Anggota berhenti diubah statusnya menjadi `keluar`, `pensiun`, atau `pindah` disertai `tanggal_keluar` (`Anggota::STATUSES`).
 - **Imutabilitas Simpanan:** Transaksi simpanan tidak boleh diubah atau dihapus (`AdminResource`). Koreksi dilakukan dengan membuat transaksi lawan bernilai sama beserta alasan (`AdminSavings::correct`).
 - **Penarikan Simpanan:** Pencatatan penarikan hanya untuk jenis `sukarela` dan tidak boleh melebihi saldo jenis tersebut (`AdminSavings::record`).
-- **Perhitungan & Penetapan SHU:** SHU per unit dihitung dari parameter serta nominal pool/persentase yang diisi admin pada periode `draft` (`AdminShu::save`, `ShuCalculator::calculate`), lalu ditetapkan (`AdminShu::establish`) hingga berstatus `ditetapkan` dan terkunci permanen.
+- **Impor & Penetapan SHU:** SHU dihitung manual di luar sistem dan diimpor per anggota melalui pratinjau dan konfirmasi. Hasil berada di `shu_anggotas` per periode/tahun; admin menetapkan periode (`AdminShu::establish`) hingga berstatus `ditetapkan` dan terkunci permanen. Halaman anggota hanya menampilkan periode yang sudah ditetapkan. `parameter['report']['savings_breakdown']` menyimpan pemisahan Simpanan Pokok/Wajib yang dipakai oleh halaman rincian anggota.
 - **Reset Password oleh Admin:** Admin mengetikkan password baru secara langsung dan menandai `must_change_password = true`, sehingga anggota wajib menggantinya saat login pertama (`AdminMemberAccounts::resetPassword`, `RequirePasswordChange`).
 - **Batas Sesi:** Idle admin `30` menit dan anggota `60` menit, batas absolut `480` menit (8 jam), cookie berakhir saat browser ditutup (`config/session.php`, `EnforceSessionLifetime`).
 - **Produk Tembakau:** Tidak ditampilkan di situs (tidak ada produk tembakau/rokok pada katalog aktif maupun data demo).
@@ -68,7 +68,6 @@ Panduan ringkas bagi seluruh anggota tim dan alat bantu pengembangan untuk proye
 ## 6. Menunggu Konfirmasi Pihak Koperasi (Jangan Diasumsikan Final)
 
 - Besaran simpanan wajib dan aturannya.
-- Dasar perhitungan SHU (`akhir_tahun` vs `rata_bulanan`) serta persentase/nominal pool.
 - Aturan penarikan simpanan (saldo minimum, frekuensi, dan alur persetujuan).
 - Mekanisme pembayaran simpanan saat anggota pensiun, pindah, atau keluar.
 - Plafon dan tenor pinjaman Toko serta Usipa (termasuk Usipa Khusus).

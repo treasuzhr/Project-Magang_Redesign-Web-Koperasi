@@ -93,31 +93,50 @@ class AdminNews
     public function editorContent(Berita $record): string
     {
         $content = $this->storedContent($record);
-        $html = $this->publicHtml($content);
+        $legacyImages = [];
 
-        if ($html !== null) {
-            return $html;
-        }
+        if (is_string($content)) {
+            if (preg_match('/<\s*\/?\s*[a-z][^>]*>/i', $content) === 1) {
+                $html = $content;
+            } else {
+                $paragraphs = preg_split('/(?:\r\n|\r|\n){2,}/', trim($content), -1, PREG_SPLIT_NO_EMPTY);
+                $html = collect($paragraphs ?: [])->map(
+                    fn (string $paragraph): string => '<p>'.nl2br(e($paragraph), false).'</p>',
+                )->implode('');
+            }
+        } elseif (is_array($content) && is_string($content['html'] ?? null)) {
+            $html = $content['html'];
+            $legacyImages = is_array($content) && is_array($content['inline_images'] ?? null)
+                ? $content['inline_images']
+                : [];
+        } elseif (is_array($content)) {
+            $sections = is_array($content['sections'] ?? null)
+                ? $content['sections']
+                : (array_is_list($content) ? $content : []);
+            $html = '';
+            foreach ($sections as $section) {
+                if (! is_array($section)) {
+                    continue;
+                }
+                if (! empty($section['heading'])) {
+                    $html .= '<h2>'.e($section['heading']).'</h2>';
+                }
+                foreach ($section['paragraphs'] ?? [] as $paragraph) {
+                    $html .= '<p>'.e($paragraph).'</p>';
+                }
+                if (isset($section['image'])) {
+                    $html .= $this->legacyImageHtml($section['image']);
+                }
+            }
 
-        if (! is_array($content)) {
+            $legacyImages = is_array($content['inline_images'] ?? null)
+                ? $content['inline_images']
+                : [];
+        } else {
             return '';
         }
 
-        $sections = is_array($content['sections'] ?? null)
-            ? $content['sections']
-            : (array_is_list($content) ? $content : []);
-        $html = '';
-        foreach ($sections as $section) {
-            if (! is_array($section)) {
-                continue;
-            }
-            if (! empty($section['heading'])) {
-                $html .= '<h2>'.e($section['heading']).'</h2>';
-            }
-            foreach ($section['paragraphs'] ?? [] as $paragraph) {
-                $html .= '<p>'.e($paragraph).'</p>';
-            }
-        }
+        $html = $this->appendMissingLegacyImages($html, $legacyImages);
 
         return $this->sanitize($html);
     }
@@ -137,23 +156,6 @@ class AdminNews
             'foto' => ['nullable', 'string', 'max:2048'], 'is_published' => ['required', 'boolean'], 'published_at' => ['nullable', 'date', 'required_if:is_published,1'],
         ])->validate();
         $data['isi'] = ['html' => $this->sanitize($data['isi'])];
-        if ($record !== null) {
-            $storedContent = $this->storedContent($record);
-            $legacySections = is_array($storedContent) && is_array($storedContent['sections'] ?? null)
-                ? $storedContent['sections']
-                : (is_array($storedContent) && array_is_list($storedContent) ? $storedContent : []);
-            $images = is_array($storedContent) ? ($storedContent['inline_images'] ?? []) : [];
-            if ($images === []) {
-                $images = collect($legacySections)
-                    ->filter(fn (mixed $section): bool => is_array($section) && isset($section['image']))
-                    ->pluck('image')
-                    ->values()
-                    ->all();
-            }
-            if ($images !== []) {
-                $data['isi']['inline_images'] = $images;
-            }
-        }
         $data['published_at'] = $data['is_published'] ? ($data['published_at'] ?? now()) : null;
         unset($data['is_published']);
         if ($record === null) {
@@ -162,5 +164,98 @@ class AdminNews
         $record->update($data);
 
         return $record->refresh();
+    }
+
+    /**
+     * @param  array<int, mixed>  $images
+     */
+    private function appendMissingLegacyImages(string $html, array $images): string
+    {
+        $existingSources = $this->imageSourceKeys($html);
+
+        foreach ($images as $image) {
+            $imageHtml = $this->legacyImageHtml($image);
+
+            if ($imageHtml === '') {
+                continue;
+            }
+
+            preg_match('/<img\s+src="([^"]+)"/i', $imageHtml, $matches);
+            $sourceKey = isset($matches[1]) ? $this->imageSourceKey($matches[1]) : null;
+
+            if ($sourceKey === null || in_array($sourceKey, $existingSources, true)) {
+                continue;
+            }
+
+            $html .= $imageHtml;
+            $existingSources[] = $sourceKey;
+        }
+
+        return $html;
+    }
+
+    private function legacyImageHtml(mixed $image): string
+    {
+        $source = is_array($image) ? ($image['src'] ?? null) : $image;
+
+        if (! is_string($source) || $source === '' || preg_match('/^(?:[a-z]+:|[\\\\\/])/i', $source) === 1 || str_contains($source, '..')) {
+            return '';
+        }
+
+        $publicRoot = realpath(public_path());
+        $resolved = realpath(public_path($source));
+        if ($resolved === false
+            || $publicRoot === false
+            || ! str_starts_with($resolved, $publicRoot.DIRECTORY_SEPARATOR)
+            || ! is_file($resolved)
+            || ! in_array(strtolower(pathinfo($resolved, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'], true)
+            || @getimagesize($resolved) === false) {
+            return '';
+        }
+
+        $alt = is_array($image) && is_string($image['alt'] ?? null) ? $image['alt'] : '';
+
+        return '<img src="'.e(asset($source)).'" alt="'.e($alt).'">';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function imageSourceKeys(string $html): array
+    {
+        preg_match_all('/<img\b[^>]*\bsrc\s*=\s*(["\'])(.*?)\1/i', $html, $matches);
+
+        return collect($matches[2] ?? [])
+            ->map(fn (string $source): string => $this->imageSourceKey($source))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function imageSourceKey(string $source): ?string
+    {
+        $source = html_entity_decode(trim($source), ENT_QUOTES | ENT_HTML5);
+        $parts = parse_url($source);
+
+        if (! is_array($parts)) {
+            return null;
+        }
+
+        $path = $parts['path'] ?? null;
+
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        $path = rawurldecode(ltrim($path, '/'));
+        $host = strtolower($parts['host'] ?? '');
+        $applicationHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+
+        if ($host !== '' && $host !== $applicationHost) {
+            return $host.':'.($parts['port'] ?? '').'/'.$path.'?'.($parts['query'] ?? '');
+        }
+
+        return $path;
     }
 }

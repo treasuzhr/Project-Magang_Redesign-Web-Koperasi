@@ -65,7 +65,12 @@ class SimpananTransaksiResource extends AdminResource
             TextColumn::make('anggota.user.nip')->label('NIP/NRP')->searchable()->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('jenis')->formatStateUsing(fn (string $state): string => ucfirst($state)), TextColumn::make('tipe')->badge()->color(fn (string $state): string => $state === 'setor' ? 'success' : 'warning')->formatStateUsing(fn (string $state): string => ucfirst($state)),
             TextColumn::make('nominal')->label('Jumlah')->alignEnd()->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
-            TextColumn::make('keterangan')->wrap()->placeholder('-')->toggleable()];
+            TextColumn::make('keterangan')->wrap()->placeholder('-')->toggleable(),
+            TextColumn::make('correction_status')->label('Status koreksi')->badge()
+                ->state(fn (SimpananTransaksi $record): string => $record->koreksi_dari_id !== null
+                    ? 'Koreksi dari #'.$record->koreksi_dari_id
+                    : ($record->dikoreksiOleh !== null ? 'Sudah dikoreksi' : '-'))
+                ->color(fn (SimpananTransaksi $record): string => $record->koreksi_dari_id !== null || $record->dikoreksiOleh !== null ? 'warning' : 'gray')];
     }
 
     public static function table(Table $table): Table
@@ -86,14 +91,26 @@ class SimpananTransaksiResource extends AdminResource
             ])->query(fn (Builder $query, array $data): Builder => $query->when($data['anggota_id'] ?? null, fn (Builder $query, int|string $id): Builder => $query->where('anggota_id', $id))),
             SelectFilter::make('tipe')->label('Tipe')->options(['setor' => 'Setor', 'tarik' => 'Tarik']),
             Filter::make('tanggal')->schema([DatePicker::make('dari'), DatePicker::make('sampai')])->query(fn (Builder $query, array $data): Builder => $query->when($data['dari'] ?? null, fn (Builder $q, $date): Builder => $q->whereDate('tanggal', '>=', $date))->when($data['sampai'] ?? null, fn (Builder $q, $date): Builder => $q->whereDate('tanggal', '<=', $date))),
-        ])->recordActions([Action::make('correct')->label('Koreksi')->modalDescription('Membuat transaksi lawan dengan jumlah yang sama. Catatan asli tetap disimpan.')->schema([Textarea::make('keterangan')->label('Alasan koreksi')->required()->maxLength(1800)])
-            ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->correct($record, $data['keterangan']), 'keterangan'))->successNotificationTitle('Koreksi dicatat')])
+        ])->recordActions([
+            Action::make('correct')->label('Koreksi')->requiresConfirmation()
+                ->modalHeading('Konfirmasi koreksi transaksi')
+                ->modalDescription(fn (SimpananTransaksi $record): string => 'Transaksi yang akan dibatalkan: '.ucfirst($record->jenis).' '.ucfirst($record->tipe).' Rp '.number_format($record->nominal, 0, ',', '.').' untuk '.$record->anggota->nama.' pada '.$record->tanggal->format('d M Y').'. Tindakan ini membuat transaksi pembalik; transaksi asli tetap tersimpan.')
+                ->schema([Textarea::make('keterangan')->label('Alasan koreksi')->required()->maxLength(1800)])
+                ->visible(fn (SimpananTransaksi $record): bool => $record->koreksi_dari_id === null && ! $record->dikoreksiOleh()->exists())
+                ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->correct($record, $data['keterangan']), 'keterangan'))
+                ->successNotificationTitle('Koreksi dicatat'),
+            Action::make('editNote')->label('Ubah catatan')
+                ->fillForm(fn (SimpananTransaksi $record): array => ['keterangan' => $record->keterangan])
+                ->schema([Textarea::make('keterangan')->label('Catatan')->nullable()->maxLength(2000)])
+                ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->updateNote($record, $data['keterangan'] ?? null), 'keterangan'))
+                ->successNotificationTitle('Catatan diperbarui'),
+        ])
             ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('tanggal', 'desc')->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada transaksi simpanan yang sesuai');
     }
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('anggota.user');
+        return parent::getEloquentQuery()->with(['anggota.user', 'dikoreksiOleh']);
     }
 
     public static function getPages(): array

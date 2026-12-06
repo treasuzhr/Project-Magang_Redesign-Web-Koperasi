@@ -15,6 +15,7 @@ use App\SavingsCsvImporter;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -56,12 +57,92 @@ class AdminSavingsTest extends TestCase
         $opposite = app(AdminSavings::class)->correct($original, 'Salah jenis');
         $this->assertSame('tarik', $opposite->tipe);
         $this->assertSame($original->nominal, $opposite->nominal);
+        $this->assertSame($original->anggota_id, $opposite->anggota_id);
+        $this->assertSame($original->jenis, $opposite->jenis);
+        $this->assertSame($original->tanggal->toDateString(), $opposite->tanggal->toDateString());
+        $this->assertSame($original->id, $opposite->koreksi_dari_id);
         $this->assertStringContainsString('Salah jenis', $opposite->keterangan);
         $this->assertModelExists($original);
         $this->assertSame(0, app(MemberOverview::class)->savings($this->member)['summary']['pokok']);
-        Livewire::test(ListSimpananTransaksis::class)->assertCanSeeTableRecords([$original, $opposite])->assertTableActionDoesNotExist('edit')->assertTableActionDoesNotExist('delete');
+        Livewire::test(ListSimpananTransaksis::class)
+            ->assertCanSeeTableRecords([$original, $opposite])
+            ->assertSee('Sudah dikoreksi')
+            ->assertSee('Koreksi dari #'.$original->id)
+            ->assertTableActionHidden('correct', $original)
+            ->assertTableActionHidden('correct', $opposite)
+            ->assertTableActionDoesNotExist('edit')
+            ->assertTableActionDoesNotExist('delete');
         $this->assertFalse(SimpananTransaksiResource::canEdit($original));
         $this->assertFalse(SimpananTransaksiResource::canDelete($original));
+    }
+
+    public function test_correction_can_only_be_created_once_and_reversals_cannot_be_corrected(): void
+    {
+        $original = app(AdminSavings::class)->record($this->input(['jenis' => 'pokok']));
+        $reversal = app(AdminSavings::class)->correct($original, 'Salah pencatatan');
+
+        foreach ([$original, $original, $reversal] as $transaction) {
+            try {
+                app(AdminSavings::class)->correct($transaction, 'Koreksi ulang');
+                $this->fail('Koreksi kedua dan koreksi atas transaksi pembalik harus ditolak.');
+            } catch (ValidationException $exception) {
+                $this->assertStringContainsString('transaksi yang benar sebagai transaksi baru', $exception->getMessage());
+            }
+        }
+
+        $this->assertSame(2, SimpananTransaksi::count());
+        $this->assertSame(0, app(MemberOverview::class)->savings($this->member)['summary']['pokok']);
+    }
+
+    public function test_unique_correction_link_is_enforced_by_database(): void
+    {
+        $original = app(AdminSavings::class)->record($this->input(['jenis' => 'pokok']));
+        $reversal = app(AdminSavings::class)->correct($original, 'Salah pencatatan');
+
+        $this->expectException(QueryException::class);
+        SimpananTransaksi::create([
+            'anggota_id' => $this->member->id,
+            'jenis' => $original->jenis,
+            'tipe' => 'tarik',
+            'nominal' => $original->nominal,
+            'tanggal' => today()->toDateString(),
+            'sumber' => 'manual',
+            'koreksi_dari_id' => $original->id,
+            'keterangan' => 'Pembalik duplikat dari test',
+        ]);
+    }
+
+    public function test_correction_modal_shows_transaction_summary_and_note_action_changes_only_note(): void
+    {
+        $original = app(AdminSavings::class)->record($this->input([
+            'jenis' => 'pokok',
+            'nominal' => 12000,
+            'tanggal' => '2025-01-01',
+            'keterangan' => 'Catatan lama',
+        ]));
+
+        Livewire::test(ListSimpananTransaksis::class)
+            ->assertTableActionExists('editNote')
+            ->mountTableAction('correct', $original)
+            ->assertMountedActionModalSee([
+                'Konfirmasi koreksi transaksi',
+                'Pokok Setor Rp 12.000',
+                $this->member->nama,
+                '01 Jan 2025',
+                'membuat transaksi pembalik',
+            ]);
+
+        Livewire::test(ListSimpananTransaksis::class)
+            ->callTableAction('editNote', $original, ['keterangan' => 'Catatan diperbarui'])
+            ->assertHasNoTableActionErrors();
+
+        $original->refresh();
+        $this->assertSame('Catatan diperbarui', $original->keterangan);
+        $this->assertSame('pokok', $original->jenis);
+        $this->assertSame('setor', $original->tipe);
+        $this->assertSame(12000, $original->nominal);
+        $this->assertSame('2025-01-01', $original->tanggal->format('Y-m-d'));
+        $this->assertSame(1, SimpananTransaksi::count());
     }
 
     public function test_invalid_transactions_leave_balances_unchanged(): void

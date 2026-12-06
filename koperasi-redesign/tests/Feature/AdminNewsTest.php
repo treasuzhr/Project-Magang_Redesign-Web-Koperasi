@@ -186,13 +186,56 @@ class AdminNewsTest extends TestCase
             ->assertSee(Storage::disk('public')->url($path), false);
     }
 
-    public function test_editing_existing_article_preserves_its_supplied_inline_photo(): void
+    public function test_legacy_inline_image_is_loaded_into_editor_at_its_position_and_saved_as_html_once(): void
     {
         $original = config('news.articles.1');
         $record = Berita::create(['judul' => $original['title'], 'slug' => 'artikel-lama', 'ringkasan' => $original['excerpt'], 'isi' => $original['sections'], 'foto' => $original['image'], 'published_at' => now()->subDay()]);
-        app(AdminNews::class)->save($this->input(['slug' => 'artikel-lama', 'is_published' => true]), $record);
-        $this->assertNotEmpty($record->isi['inline_images']);
-        $this->get('/berita/artikel-lama')->assertOk()->assertSee('data-news-inline-image', false);
+        $image = $original['sections'][0]['image'];
+        $imageUrl = asset($image['src']);
+        $editorHtml = app(AdminNews::class)->editorContent($record);
+        $imagePosition = strpos($editorHtml, 'src="'.$imageUrl.'"');
+        $lastParagraphPosition = strpos($editorHtml, e($original['sections'][0]['paragraphs'][2]));
+
+        $this->assertNotFalse($imagePosition);
+        $this->assertGreaterThan($lastParagraphPosition, $imagePosition);
+        $this->assertSame($original['sections'], $record->fresh()->isi);
+
+        $editorState = Livewire::test(EditBerita::class, ['record' => $record->id])->get('data.isi');
+        $this->assertSame(1, substr_count(json_encode($editorState), 'keanggotaan-manfaat-kewajiban-2.jpg'));
+
+        $publicResponse = $this->get('/berita/artikel-lama')->assertOk();
+        $this->assertSame(1, substr_count($publicResponse->getContent(), 'src="'.$imageUrl.'"'));
+
+        Livewire::test(EditBerita::class, ['record' => $record->id])
+            ->fillForm(['isi' => $editorHtml])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertArrayNotHasKey('inline_images', $record->fresh()->isi);
+        $savedResponse = $this->get('/berita/artikel-lama')->assertOk();
+        $this->assertSame(1, substr_count($savedResponse->getContent(), 'src="'.$imageUrl.'"'));
+    }
+
+    public function test_legacy_image_already_in_html_is_not_appended_again(): void
+    {
+        $image = config('news.articles.1.sections.0.image');
+        $imageUrl = asset($image['src']);
+        $record = Berita::create([
+            'judul' => 'Berita dengan gambar lama dan HTML',
+            'slug' => 'berita-gambar-lama-dan-html',
+            'ringkasan' => 'Ringkasan berita.',
+            'isi' => [
+                'html' => '<p>Isi berita.</p><img src="'.$imageUrl.'" alt="'.$image['alt'].'">',
+                'inline_images' => [$image],
+            ],
+            'published_at' => now()->subDay(),
+        ]);
+
+        $editorHtml = app(AdminNews::class)->editorContent($record);
+        $this->assertSame(1, substr_count($editorHtml, 'src="'.$imageUrl.'"'));
+
+        $response = $this->get('/berita/'.$record->slug)->assertOk();
+        $this->assertSame(1, substr_count($response->getContent(), 'src="'.$imageUrl.'"'));
     }
 
     public function test_cover_validation_and_member_access(): void

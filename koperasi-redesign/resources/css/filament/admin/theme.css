@@ -119,6 +119,16 @@
     .fi-wi-stats-overview-stat { transition: none; }
 }
 
+.fi-fo-rich-editor .tiptap img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 320px;
+    margin-inline: auto;
+    object-fit: contain;
+}
+
 /* Keep row actions compact and aligned without letting labels widen tables. */
 .fi-ta-cell:has(.fi-ta-actions) { width: 1%; white-space: nowrap; }
 .fi-resource-list-records-page.fi-resource-anggota .fi-ta-cell:has(.fi-ta-actions) {
