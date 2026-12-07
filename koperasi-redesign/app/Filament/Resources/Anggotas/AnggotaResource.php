@@ -86,7 +86,9 @@ class AnggotaResource extends Resource
             TextColumn::make('tanggal_keluar')->label('Tanggal keluar')->date('d M Y')->placeholder('-')->sortable()->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (string $state): string => ucfirst($state))
                 ->color(fn (string $state): string => $state === 'aktif' ? 'success' : 'gray'),
-        ])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada anggota yang sesuai')->defaultSort('nama')->filters([
+        ])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada anggota yang sesuai')
+            ->emptyStateDescription('Coba ubah kata pencarian atau filter status. Anda juga dapat menambahkan anggota baru.')
+            ->defaultSort('nama')->filters([
             SelectFilter::make('status')->label('Status')->options(array_combine(Anggota::STATUSES, array_map('ucfirst', Anggota::STATUSES))),
         ])->recordActions([
             ViewAction::make()->label('Detail'),

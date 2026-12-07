@@ -101,7 +101,9 @@ class ProdukResource extends AdminResource
             ])->action(function (Collection $records, array $data): void {
                 app(AdminCatalog::class)->moveProducts($records->modelKeys(), $data['kategori_id']);
                 Notification::make()->title('Kategori diperbarui')->success()->send();
-            })->deselectRecordsAfterCompletion()])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada produk yang sesuai')->defaultSort('nama');
+            })->deselectRecordsAfterCompletion()])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada produk yang sesuai')
+            ->emptyStateDescription('Coba ubah pencarian atau filter kategori. Anda dapat menambahkan produk jika katalog masih kosong.')
+            ->defaultSort('nama');
     }
 
     public static function getEloquentQuery(): Builder

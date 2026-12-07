@@ -7978,6 +7978,15 @@ html.js .home-join {
 .account-page { padding-block: 140px 96px; min-height: 65vh; }
 .account-page h1 { margin-bottom: 24px; }
 .account-page p { margin-bottom: 24px; }
+.public-error-page { display: flex; min-height: 65vh; flex-direction: column; align-items: flex-start; justify-content: center; padding-block: 120px 80px; }
+.public-error-page h1 { max-width: 760px; margin: 12px 0 16px; color: var(--home-forest, #193d2b); font: 800 clamp(2rem, 5vw, 3.5rem)/1.12 'DM Sans', sans-serif; letter-spacing: -.035em; }
+.public-error-page > p:not(.section-eyebrow) { max-width: 620px; color: var(--home-muted, #68756c); font-size: 1.05rem; line-height: 1.7; }
+.public-error-page__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+@media (max-width: 600px) {
+    .public-error-page { min-height: 60vh; padding-block: 96px 56px; }
+    .public-error-page__actions { width: 100%; }
+    .public-error-page__actions .button { width: 100%; justify-content: center; }
+}
 .member-portal .member-shell.account-password--admin { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
 .nav-user { position: relative; color: var(--forest, #183d2b); }
 .nav-user summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }

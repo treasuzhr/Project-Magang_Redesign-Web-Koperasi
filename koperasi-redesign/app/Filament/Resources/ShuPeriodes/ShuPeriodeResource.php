@@ -46,7 +46,9 @@ class ShuPeriodeResource extends AdminResource
                     }
                 }),
         ])
-            ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('tahun', 'desc')->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada periode SHU');
+            ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('tahun', 'desc')->defaultPaginationPageOption(25)
+            ->emptyStateHeading('Belum ada periode SHU')
+            ->emptyStateDescription('Impor data SHU per anggota untuk membuat periode tahun.');
     }
 
     public static function getPages(): array

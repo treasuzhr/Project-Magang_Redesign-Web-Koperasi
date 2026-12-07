@@ -72,7 +72,10 @@ class PinjamanResource extends AdminResource
             SelectFilter::make('status')->options(array_combine(Pinjaman::STATUSES, array_map('ucfirst', Pinjaman::STATUSES))),
             SelectFilter::make('pinjaman_jenis_id')->label('Jenis')->relationship('jenis', 'nama'),
         ])->recordActions([ViewAction::make()->label('Detail'), ...static::workflowActions()])
-            ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultPaginationPageOption(25)->emptyStateHeading(fn ($livewire): string => $livewire->activeTab === 'diajukan' ? 'Belum ada pengajuan yang perlu diproses' : 'Tidak ada data pada antrean ini')->defaultSort('tanggal_pengajuan', 'desc');
+            ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultPaginationPageOption(25)
+            ->emptyStateHeading(fn ($livewire): string => $livewire->activeTab === 'diajukan' ? 'Belum ada pengajuan yang perlu diproses' : 'Tidak ada data pada antrean ini')
+            ->emptyStateDescription('Coba pilih antrean lain atau ubah filter status dan jenis.')
+            ->defaultSort('tanggal_pengajuan', 'desc');
     }
 
     public static function infolist(Schema $schema): Schema

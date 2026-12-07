@@ -81,7 +81,9 @@ class DokumenResource extends AdminResource
             EditAction::make()->label('Ubah'),
             ActionGroup::make([static::deletionAction()])
                 ->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
-        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('tahun', 'desc')->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada dokumen pada tab ini');
+        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('tahun', 'desc')->defaultPaginationPageOption(25)
+            ->emptyStateHeading('Belum ada dokumen pada tab ini')
+            ->emptyStateDescription('Coba pilih tab lain atau tambahkan dokumen untuk anggota.');
     }
 
     public static function getPages(): array

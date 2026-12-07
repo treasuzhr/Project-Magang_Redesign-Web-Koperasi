@@ -98,7 +98,9 @@ class KategoriResource extends AdminResource
                 ->schema([Select::make('kategori_id')->label('Kategori tujuan')->options(fn (Kategori $record): array => Kategori::query()->whereKeyNot($record->id)->orderBy('nama')->pluck('nama', 'id')->all())->required()->rules(fn (Kategori $record): array => ['exists:kategoris,id', Rule::notIn([$record->id])])])
                 ->action(fn (Kategori $record, array $data): int => app(AdminCatalog::class)->mergeCategory($record, $data['kategori_id']))->successNotificationTitle('Kategori digabungkan'),
             ])->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
-        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada kategori');
+        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultPaginationPageOption(25)
+            ->emptyStateHeading('Belum ada kategori')
+            ->emptyStateDescription('Tambahkan kategori agar produk dapat dikelompokkan dengan rapi.');
     }
 
     public static function getEloquentQuery(): Builder

@@ -95,7 +95,9 @@ class BeritaResource extends AdminResource
             EditAction::make()->label('Ubah'),
             ActionGroup::make([DeleteAction::make()->label('Hapus')->authorize(fn (): bool => static::canViewAny())])
                 ->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
-        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('published_at', 'desc')->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada berita pada tab ini');
+        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('published_at', 'desc')->defaultPaginationPageOption(25)
+            ->emptyStateHeading('Belum ada berita pada tab ini')
+            ->emptyStateDescription('Coba ubah pencarian atau tab, atau buat berita baru untuk ditampilkan di situs.');
     }
 
     public static function getPages(): array

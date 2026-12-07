@@ -105,7 +105,9 @@ class SimpananTransaksiResource extends AdminResource
                 ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->updateNote($record, $data['keterangan'] ?? null), 'keterangan'))
                 ->successNotificationTitle('Catatan diperbarui'),
         ])
-            ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('tanggal', 'desc')->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada transaksi simpanan yang sesuai');
+            ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('tanggal', 'desc')->defaultPaginationPageOption(25)
+            ->emptyStateHeading('Belum ada transaksi simpanan yang sesuai')
+            ->emptyStateDescription('Coba ubah pencarian atau filter tahun, jenis, tipe, dan anggota.');
     }
 
     public static function getEloquentQuery(): Builder

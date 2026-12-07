@@ -44,6 +44,10 @@ main.article-redesign .news-page__grid { grid-template-columns: repeat(2, minmax
 main.article-redesign.news-missing { min-height: 65vh; display: grid; align-content: center; }
 main.article-redesign.news-missing h1 { margin: 16px 0; font: 800 clamp(32px, 5vw, 48px)/1.2 'DM Sans', sans-serif; color: var(--home-forest); }
 main.article-redesign.news-missing .button { margin-top: 24px; }
+.news-list-empty { padding-block: 32px 48px; color: var(--home-muted); }
+.news-list-empty h1,
+.news-list-empty h2 { color: var(--home-forest); }
+.news-list-empty .button { margin-top: 16px; }
 @media (prefers-reduced-motion: no-preference) {
     main.article-redesign .detail-enter { animation: detail-enter 550ms ease-out both; }
     main.article-redesign .news-article__figure.detail-enter { animation-delay: 60ms; }

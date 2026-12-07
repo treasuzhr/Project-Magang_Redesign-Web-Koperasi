@@ -69,7 +69,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td class="px-3 py-6 text-center text-gray-500" colspan="7">Belum ada data SHU per anggota.</td></tr>
+                    <tr><td class="px-3 py-6 text-center text-gray-500" colspan="7">Belum ada data SHU per anggota. Impor data SHU atau ubah filter tahun dan anggota.</td></tr>
                 @endforelse
             </tbody>
         </table>
