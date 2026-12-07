@@ -3,6 +3,7 @@
 use App\DatabaseNewsSource;
 use App\DatabaseProductSource;
 use App\Http\Controllers\AdminLoanDocumentController;
+use App\Http\Controllers\AdminCsvExportController;
 use App\Http\Controllers\AdminProductTemplateController;
 use App\Http\Controllers\AdminSavingsTemplateController;
 use App\Http\Controllers\AdminShuTemplateController;
@@ -139,3 +140,7 @@ Route::get('/admin/produk-template.csv', AdminProductTemplateController::class)
 
 Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.simpanan.template');
 Route::get('/admin/shu-template.csv', AdminShuTemplateController::class)->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.shu.template');
+Route::get('/admin/export/anggota.csv', [AdminCsvExportController::class, 'members'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.anggota');
+Route::get('/admin/export/simpanan.csv', [AdminCsvExportController::class, 'savings'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.simpanan');
+Route::get('/admin/export/shu.csv', [AdminCsvExportController::class, 'shu'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.shu');
+Route::get('/admin/export/pesanan.csv', [AdminCsvExportController::class, 'orders'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.pesanan');

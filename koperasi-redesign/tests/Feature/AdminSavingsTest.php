@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\AdminSavings;
 use App\Filament\Resources\Anggotas\Pages\ViewAnggota;
 use App\Filament\Resources\Anggotas\RelationManagers\SimpananTransaksisRelationManager;
+use App\Filament\Resources\SimpananTransaksis\Pages\ImportSimpanan;
 use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
 use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
 use App\MemberOverview;
@@ -162,12 +163,29 @@ class AdminSavingsTest extends TestCase
     {
         $nip = $this->member->user->nip;
         $file = UploadedFile::fake()->createWithContent('setoran.csv', "nip,jenis,jumlah,tanggal,keterangan\n{$nip},wajib,5000,2025-02-01,Gaji\n{$nip},wajib,5000,2025-02-01,Ganda\nUNKNOWN,wajib,5,2025-02-01,x\n{$nip},invalid,5,2025-02-01,x\n{$nip},wajib,-5,2025-02-01,x\n");
-        $result = app(SavingsCsvImporter::class)->import($file->getRealPath());
-        $this->assertSame(1, $result['created']);
-        $this->assertSame(4, $result['skipped']);
-        $this->assertSame('sudah ada', $result['errors'][0]['reason']);
-        $repeat = app(SavingsCsvImporter::class)->import($file->getRealPath());
-        $this->assertSame(0, $repeat['created']);
+        $page = $this->uploadSavings($file)
+            ->assertSee('Baris valid:')
+            ->assertSee($this->member->nama)
+            ->assertSee('NIP/NRP tidak dikenal.')
+            ->assertSee('sudah ada');
+        $token = $page->get('previewToken');
+        $this->assertSame(0, SimpananTransaksi::count());
+        $preview = app(SavingsCsvImporter::class)->pendingPreview($token);
+        $this->assertSame(1, $preview['counts']['valid']);
+        $this->assertSame(4, $preview['counts']['errors']);
+        $this->assertSame([3, 4, 5, 6], array_column($preview['errors'], 'row'));
+
+        $page->call('confirmImport');
+        $this->assertSame(1, SimpananTransaksi::count());
+        try {
+            app(SavingsCsvImporter::class)->confirm($token);
+            $this->fail('Pratinjau yang sudah dikonfirmasi tidak dapat digunakan kembali.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('kedaluwarsa atau sudah digunakan', $exception->getMessage());
+        }
+
+        $repeat = $this->uploadSavings(UploadedFile::fake()->createWithContent('setoran.csv', "nip,jenis,jumlah,tanggal,keterangan\n{$nip},wajib,5000,2025-02-01,Gaji\n"));
+        $this->assertSame(0, app(SavingsCsvImporter::class)->pendingPreview($repeat->get('previewToken'))['counts']['valid']);
         $this->assertSame(1, SimpananTransaksi::count());
         $this->assertSame(5000, app(MemberOverview::class)->savings($this->member)['summary']['wajib']);
         Livewire::test(ViewAnggota::class, ['record' => $this->member->id])->assertSee('Rp 5.000');
@@ -196,26 +214,52 @@ class AdminSavingsTest extends TestCase
         $nip = $this->member->user->nip;
         $file = UploadedFile::fake()->createWithContent('setoran.csv', "nip,jenis,jumlah,tanggal,keterangan\n000000000000000001,wajib,100000,2026-11-25,CONTOH - hapus baris ini\n{$nip},wajib,5000,2025-02-01,Gaji\n");
 
-        $result = app(SavingsCsvImporter::class)->import($file->getRealPath());
-
-        $this->assertSame(['created' => 1, 'skipped' => 0, 'errors' => []], $result);
+        $page = $this->uploadSavings($file);
+        $this->assertSame(['valid' => 1, 'errors' => 0], app(SavingsCsvImporter::class)->pendingPreview($page->get('previewToken'))['counts']);
+        $this->assertSame(0, SimpananTransaksi::count());
+        $page->call('confirmImport');
         $this->assertDatabaseCount('simpanan_transaksis', 1);
         $this->assertDatabaseHas('simpanan_transaksis', ['anggota_id' => $this->member->id, 'nominal' => 5000]);
     }
 
     public function test_savings_import_dialog_explains_csv_template_format(): void
     {
-        Livewire::test(ListSimpananTransaksis::class)
-            ->mountAction('importSavings')
-            ->assertMountedActionModalSee([
+        $this->get('/admin/simpanan/impor')->assertOk()->assertSee([
                 'Unduh templat',
-                'hapus baris CONTOH',
                 'NIP/NRP sebagai Teks',
                 'jenis huruf kecil (pokok / wajib / sukarela)',
                 'jumlah angka polos tanpa titik atau Rp',
                 'tanggal YYYY-MM-DD',
                 'Simpan sebagai CSV',
             ]);
+    }
+
+    public function test_savings_import_can_be_cancelled_without_saving_any_rows(): void
+    {
+        $page = $this->uploadSavings(UploadedFile::fake()->createWithContent(
+            'setoran.csv',
+            "nip,jenis,jumlah,tanggal,keterangan\n".$this->member->user->nip.",wajib,5000,2025-02-01,Gaji\n",
+        ));
+        $token = $page->get('previewToken');
+        $this->assertSame(0, SimpananTransaksi::count());
+
+        $page->call('cancelImport')->assertSet('previewToken', null);
+
+        $this->assertSame(0, SimpananTransaksi::count());
+        $this->assertNull(app(SavingsCsvImporter::class)->pendingPreview($token));
+    }
+
+    public function test_savings_import_preview_expires_after_thirty_minutes(): void
+    {
+        $page = $this->uploadSavings(UploadedFile::fake()->createWithContent(
+            'setoran.csv',
+            "nip,jenis,jumlah,tanggal,keterangan\n".$this->member->user->nip.",wajib,5000,2025-02-01,Gaji\n",
+        ));
+        $token = $page->get('previewToken');
+        $this->travel(31)->minutes();
+
+        $this->assertNull(app(SavingsCsvImporter::class)->pendingPreview($token));
+        $this->assertSame(0, SimpananTransaksi::count());
     }
 
     public function test_record_action_filters_and_readonly_relation(): void
@@ -227,10 +271,19 @@ class AdminSavingsTest extends TestCase
         Livewire::test(ListSimpananTransaksis::class)->set('activeTab', 'tarik')->assertCanNotSeeTableRecords([$row]);
         Livewire::test(SimpananTransaksisRelationManager::class, ['ownerRecord' => $this->member, 'pageClass' => ViewAnggota::class])->assertCanSeeTableRecords([$row])->assertTableActionDoesNotExist('edit')->assertTableActionDoesNotExist('delete');
         $this->get(route('admin.simpanan.template'))->assertDownload('templat-setoran.csv');
-        Storage::fake('local');
         $file = UploadedFile::fake()->createWithContent('setoran.csv', 'nip,jenis,jumlah,tanggal,keterangan'."\n".$this->member->user->nip.',wajib,10,2025-02-02,Gaji');
-        $component = Livewire::test(ListSimpananTransaksis::class)->callAction('importSavings', ['csv' => $file])->assertHasNoActionErrors();
-        $this->assertSame(1, $component->get('importResult')['created']);
+        $component = $this->uploadSavings($file);
+        $this->assertSame(0, SimpananTransaksi::where('nominal', 10)->count());
+        $component->call('confirmImport');
+        $this->assertDatabaseHas('simpanan_transaksis', ['anggota_id' => $this->member->id, 'nominal' => 10]);
+    }
+
+    private function uploadSavings(UploadedFile $file)
+    {
+        return Livewire::test(ImportSimpanan::class)
+            ->set('data.csv', $file)
+            ->call('preview')
+            ->assertHasNoErrors();
     }
 
     public function test_transaction_table_year_type_and_member_filters_combine_with_tabs(): void

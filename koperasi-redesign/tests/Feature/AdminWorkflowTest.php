@@ -8,6 +8,7 @@ use App\Filament\Resources\Beritas\Pages\CreateBerita;
 use App\Filament\Resources\Beritas\Pages\EditBerita;
 use App\Filament\Resources\Dokumens\Pages\CreateDokumen;
 use App\Filament\Resources\Dokumens\Pages\ListDokumens;
+use App\Filament\Resources\SimpananTransaksis\Pages\ImportSimpanan;
 use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
 use App\MemberOverview;
 use App\Models\Berita;
@@ -15,6 +16,7 @@ use App\Models\Dokumen;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
 use App\Models\User;
+use App\SavingsCsvImporter;
 use Database\Seeders\CooperativeDemoSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,10 +48,18 @@ class AdminWorkflowTest extends TestCase
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $input + ['tipe' => 'tarik', 'nominal' => 10000])->assertHasNoActionErrors();
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $input + ['tipe' => 'tarik', 'nominal' => 999999999])->assertHasActionErrors(['nominal']);
         $csv = 'nip,jenis,jumlah,tanggal,keterangan'."\n".CooperativeDemoSeeder::ANGGOTA_NIP.',wajib,1234,2026-01-19,Uji impor';
-        foreach ([1, 0] as $created) {
-            $component = Livewire::test(ListSimpananTransaksis::class)->callAction('importSavings', ['csv' => UploadedFile::fake()->createWithContent('setoran.csv', $csv)])->assertHasNoActionErrors();
-            $this->assertSame($created, $component->get('importResult')['created']);
-        }
+        $component = Livewire::test(ImportSimpanan::class)
+            ->set('data.csv', UploadedFile::fake()->createWithContent('setoran.csv', $csv))
+            ->call('preview')
+            ->assertHasNoErrors();
+        $this->assertSame(1, app(SavingsCsvImporter::class)->pendingPreview($component->get('previewToken'))['counts']['valid']);
+        $component->call('confirmImport');
+
+        $repeat = Livewire::test(ImportSimpanan::class)
+            ->set('data.csv', UploadedFile::fake()->createWithContent('setoran.csv', $csv))
+            ->call('preview')
+            ->assertHasNoErrors();
+        $this->assertSame(0, app(SavingsCsvImporter::class)->pendingPreview($repeat->get('previewToken'))['counts']['valid']);
         $news = ['judul' => 'Verifikasi admin', 'slug' => 'verifikasi-admin', 'ringkasan' => 'Ringkasan verifikasi.', 'isi' => '<p>Isi untuk pengujian alur.</p>', 'is_published' => false, 'published_at' => now()->subMinute()->format('Y-m-d H:i:s')];
         Livewire::test(CreateBerita::class)->fillForm($news)->call('create')->assertHasNoFormErrors();
         $article = Berita::where('slug', 'verifikasi-admin')->firstOrFail();

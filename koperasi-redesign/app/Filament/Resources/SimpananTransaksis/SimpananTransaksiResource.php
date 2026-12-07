@@ -115,6 +115,9 @@ class SimpananTransaksiResource extends AdminResource
 
     public static function getPages(): array
     {
-        return ['index' => ListSimpananTransaksis::route('/')];
+        return [
+            'index' => ListSimpananTransaksis::route('/'),
+            'import' => Pages\ImportSimpanan::route('/impor'),
+        ];
     }
 }

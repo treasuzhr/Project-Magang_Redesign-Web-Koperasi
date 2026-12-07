@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Pesanans\Pages;
 use App\Filament\Resources\Pesanans\PesananResource;
 use App\Models\Pesanan;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Actions\Action;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -36,6 +37,15 @@ class ListPesanans extends ListRecords
             'selesai' => Tab::make('Selesai')->badge($counts['selesai'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'selesai')),
             'batal' => Tab::make('Batal')->badge($counts['batal'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'batal')),
             'semua' => Tab::make('Semua')->badge(array_sum($counts)),
+        ];
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('export')->label('Ekspor')->url(fn (self $livewire): string => route('admin.export.pesanan', array_filter([
+                'status' => $livewire->getTableFilterState('status')['value'] ?? (in_array($livewire->activeTab, ['baru', 'diproses', 'siap', 'selesai', 'batal'], true) ? $livewire->activeTab : null),
+            ]))),
         ];
     }
 }
