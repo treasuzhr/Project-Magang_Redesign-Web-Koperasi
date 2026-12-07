@@ -2,6 +2,9 @@
 
 use App\DatabaseNewsSource;
 use App\DatabaseProductSource;
+use App\Models\Pengurus;
+use App\PublicImageUrl;
+use App\SiteContent;
 use App\Http\Controllers\AdminLoanDocumentController;
 use App\Http\Controllers\AdminCsvExportController;
 use App\Http\Controllers\AdminProductTemplateController;
@@ -20,11 +23,19 @@ use Illuminate\Support\Facades\Route;
 
 $newsArticles = static fn (): Collection => app(DatabaseNewsSource::class)->articles();
 
-Route::get('/', function (DatabaseProductSource $source) use ($newsArticles) {
+Route::get('/', function (DatabaseProductSource $source, SiteContent $content) use ($newsArticles) {
     $categories = $source->categories();
     $news = $newsArticles()->all();
+    $siteContent = $content->current();
 
-    return view('welcome', compact('categories', 'news'));
+    return view('welcome', [
+        'categories' => $categories,
+        'news' => $news,
+        'siteContent' => $siteContent,
+        'memberCount' => $content->memberCountLabel($siteContent),
+        'aboutImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['about_image']),
+        'heroImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['hero_image']),
+    ]);
 })->name('home');
 
 Route::get('/berita', function () use ($newsArticles) {
@@ -54,15 +65,20 @@ Route::get('/berita/{slug}', function (string $slug) use ($newsArticles) {
     return view('news.show', compact('article', 'related'));
 })->name('news.show');
 
-Route::get('/tentang-kami', function () {
+Route::get('/tentang-kami', function (SiteContent $content) {
+    $people = Pengurus::query()->where('aktif', true)->with('atasan')->orderBy('urutan')->orderBy('id')->get();
+    $siteContent = $content->current();
+
     return view('about.index', [
-        'organization' => config('organization'),
+        'people' => $people,
+        'siteContent' => $siteContent,
+        'aboutImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['about_image']),
     ]);
 })->name('about');
 
 Route::redirect('/tentang', '/tentang-kami');
 
-Route::view('/kontak', 'contact.index')->name('contact');
+Route::get('/kontak', fn (SiteContent $content) => view('contact.index', ['siteContent' => $content->current()]))->name('contact');
 
 Route::get('/produk', [ProductController::class, 'index'])->name('products.index');
 Route::get('/produk/{product}', [ProductController::class, 'show'])->name('products.show');

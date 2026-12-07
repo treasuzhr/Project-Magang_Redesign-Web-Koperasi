@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\AdminTopbar;
 use App\Filament\Pages\AkunSaya;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\PengaturanSitus;
 use App\Filament\Resources\Anggotas\AnggotaResource;
 use App\Filament\Resources\Beritas\BeritaResource;
 use App\Filament\Resources\Dokumens\DokumenResource;
@@ -12,6 +13,7 @@ use App\Filament\Resources\Kategoris\KategoriResource;
 use App\Filament\Resources\Pesanans\PesananResource;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
 use App\Filament\Resources\Produks\ProdukResource;
+use App\Filament\Resources\Penguruses\PengurusResource;
 use App\Filament\Resources\ShuPeriodes\ShuPeriodeResource;
 use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
 use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
@@ -95,6 +97,8 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Konten')->collapsible(false)->items([
                     ...(BeritaResource::canAccess() ? BeritaResource::getNavigationItems() : []),
                     ...(DokumenResource::canAccess() ? DokumenResource::getNavigationItems() : []),
+                    ...(PengurusResource::canAccess() ? PengurusResource::getNavigationItems() : []),
+                    ...(PengaturanSitus::canAccess() ? PengaturanSitus::getNavigationItems() : []),
                 ]),
             ]))
             ->viteTheme('resources/css/filament/admin/theme.css')

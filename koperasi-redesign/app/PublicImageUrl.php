@@ -19,7 +19,9 @@ class PublicImageUrl
         }
 
         if (str_starts_with($path, 'assets/') || str_starts_with($path, 'images/demo/')) {
-            return asset($path);
+            $encodedPath = implode('/', array_map('rawurlencode', explode('/', $path)));
+
+            return asset($encodedPath);
         }
 
         return Storage::disk('public')->url($path);
@@ -46,7 +48,7 @@ class PublicImageUrl
 
     public function exists(?string $path): bool
     {
-        if (! is_string($path) || $path === '' || str_contains($path, '..') || str_contains($path, '\\') || str_starts_with($path, '/') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $path)) {
+        if (! is_string($path) || $path === '' || preg_match('~(?:^|/)\.\.(?:/|$)~', $path) === 1 || str_contains($path, '\\') || str_starts_with($path, '/') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $path)) {
             return false;
         }
 

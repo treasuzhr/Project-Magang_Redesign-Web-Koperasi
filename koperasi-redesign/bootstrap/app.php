@@ -9,7 +9,9 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -36,9 +38,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            if ($exception instanceof AuthenticationException
+                || $exception instanceof ValidationException
+                || $exception instanceof HttpResponseException) {
+                return null;
+            }
+
             $status = match (true) {
                 $exception instanceof TokenMismatchException => 419,
-                $exception instanceof HttpResponseException => $exception->getResponse()->getStatusCode(),
                 $exception instanceof HttpExceptionInterface => $exception->getStatusCode(),
                 default => 500,
             };

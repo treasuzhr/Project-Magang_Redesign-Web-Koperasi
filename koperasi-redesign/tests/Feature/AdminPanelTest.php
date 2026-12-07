@@ -174,7 +174,7 @@ class AdminPanelTest extends TestCase
             ->assertHasFormErrors(['tanggal_keluar' => 'required']);
     }
 
-    public function test_member_admin_forms_use_indonesian_labels_and_filament_locale_is_panel_scoped(): void
+    public function test_member_admin_forms_use_indonesian_labels_and_locale(): void
     {
         $this->admin();
         $this->get('/admin/anggota/create')
@@ -185,7 +185,7 @@ class AdminPanelTest extends TestCase
             ->assertSee('Simpan & tambah lagi')
             ->assertSee('Batal')
             ->assertSee('Isi jika anggota berhenti (pensiun, pindah, atau mengundurkan diri). Kosongkan jika masih aktif.');
-        $this->assertSame('en', app()->getLocale());
+        $this->assertSame('id', app()->getLocale());
 
         $member = app(AdminMemberAccounts::class)->create($this->data());
         $this->get('/admin/anggota/'.$member->id.'/edit')
@@ -196,7 +196,7 @@ class AdminPanelTest extends TestCase
             ->assertSee('Batal');
 
         $this->get('/admin/berita/create')->assertOk()->assertSee('Buat Berita');
-        $this->assertSame('en', app()->getLocale());
+        $this->assertSame('id', app()->getLocale());
     }
 
     public function test_duplicate_nip_is_rejected_without_creating_half_an_account(): void

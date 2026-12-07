@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'defaults' => [
+        'footer_text' => 'Melayani anggota dengan semangat kebersamaan dan gotong royong demi kesejahteraan bersama.',
+        'footer_address' => 'Jalan RS Fatmawati Nomor 1, RT 006/RW 006, Pondok Labu, Cilandak, Jakarta Selatan 12450',
+        'contact_address' => 'Jalan RS Fatmawati Nomor 1, RT 006/RW 006, Pondok Labu, Cilandak, Jakarta Selatan, DKI Jakarta 12450',
+        'phone' => '3215',
+        'email' => '',
+        'service_hours' => '07.30–15.00 WIB',
+        'map_url' => 'https://maps.app.goo.gl/W6NsazYSRR4Tihu58',
+        'instagram_url' => '',
+        'facebook_url' => '',
+        'youtube_url' => '',
+        'hero_image' => 'assets/images/hero/hero-utama.jpg',
+        'hero_eyebrow' => 'Koperasi Pusdatin Kemhan · Berdiri sejak 1989',
+        'hero_title' => 'Primkop Pullahta',
+        'hero_title_accent' => 'Hankam',
+        'hero_text' => 'Mengenal koperasi yang melayani anggota di lingkungan Pusdatin Kemhan.',
+        'hero_button_label' => 'Jelajahi kategori',
+        'hero_button_url' => '#kategori',
+        'about_image' => 'assets/images/news/berita-2.png',
+        'about_history' => 'Koperasi Biro Pengumpulan dan Pengolahan Data Setjen Dephankam didirikan pada tanggal 23 Januari 1989 dan beralamatkan di Jl. RS. Fatmawati No. 1 Pondok Labu Cilandak Kota Jakarta Selatan Daerah Khusus Ibukota Jakarta.',
+        'about_vision' => '',
+        'about_mission' => '',
+        'home_about_title' => 'Tumbuh bersama',
+        'home_about_accent' => 'kebutuhan anggota.',
+        'home_about_text' => 'Berdiri pada 23 Januari 1989, Primkop Pullahta Hankam melayani anggota aktif di lingkungan Pusdatin Kemhan. Unit tokonya, Def.MART, menyediakan kebutuhan kantor dan kebutuhan harian.',
+        'member_count_override' => null,
+    ],
+    'map_embed_url' => 'https://www.google.com/maps?q=-6.3131641,106.7922979&z=17&output=embed',
+];

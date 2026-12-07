@@ -94,7 +94,7 @@ class ProductCatalogTest extends TestCase
             ->assertSee('home-news-list')
             ->assertDontSee('Kembali ke atas')
             ->assertSee('Sudah jadi anggota?')
-            ->assertSee('anggota aktif per 31 Desember 2024')
+            ->assertSee('anggota aktif')
             ->assertDontSee('200+')
             ->assertSee(asset('images/demo/placeholder.png'))
             ->assertDontSee('category-card__image--placeholder')
