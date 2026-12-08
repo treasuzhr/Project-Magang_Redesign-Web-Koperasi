@@ -58,13 +58,20 @@ class SiteContent
     public function memberCountLabel(?array $settings = null): string
     {
         $settings ??= $this->current();
-        $count = $settings['member_count_override'] ?? AnggotaCount::active();
-        $count = (int) $count;
+        $override = $settings['member_count_override'] ?? null;
+
+        if ($override !== null && $override !== '') {
+            return (string) $override;
+        }
+
+        $count = AnggotaCount::active();
 
         if ($count < 10) {
             return (string) $count;
         }
 
-        return (string) (intdiv($count, 10) * 10).'+';
+        $roundingUnit = $count >= 50 ? 10 : 5;
+
+        return (string) (intdiv($count, $roundingUnit) * $roundingUnit).'+';
     }
 }
