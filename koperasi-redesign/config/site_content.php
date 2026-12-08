@@ -26,7 +26,6 @@ return [
         'home_about_title' => 'Tumbuh bersama',
         'home_about_accent' => 'kebutuhan anggota.',
         'home_about_text' => 'Berdiri pada 23 Januari 1989, Primkop Pullahta Hankam melayani anggota aktif di lingkungan Pusdatin Kemhan. Unit tokonya, Def.MART, menyediakan kebutuhan kantor dan kebutuhan harian.',
-        'member_count_override' => null,
     ],
     'map_embed_url' => 'https://www.google.com/maps?q=-6.3131641,106.7922979&z=17&output=embed',
 ];

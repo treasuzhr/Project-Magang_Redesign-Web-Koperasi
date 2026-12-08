@@ -55,15 +55,8 @@ class SiteContent
         return in_array($scheme, ['mailto', 'tel'], true);
     }
 
-    public function memberCountLabel(?array $settings = null): string
+    public function memberCountLabel(): string
     {
-        $settings ??= $this->current();
-        $override = $settings['member_count_override'] ?? null;
-
-        if ($override !== null && $override !== '') {
-            return (string) $override;
-        }
-
         $count = AnggotaCount::active();
 
         if ($count < 10) {

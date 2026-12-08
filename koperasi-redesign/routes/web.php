@@ -39,7 +39,7 @@ Route::get('/', function (DatabaseProductSource $source, SiteContent $content, P
         'categories' => $categories,
         'news' => $news,
         'siteContent' => $siteContent,
-        'memberCount' => $content->memberCountLabel($siteContent),
+        'memberCount' => $content->memberCountLabel(),
         'aboutImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['about_image']),
         'heroImages' => $heroImages,
     ]);

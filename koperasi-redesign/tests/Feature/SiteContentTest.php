@@ -43,7 +43,6 @@ class SiteContentTest extends TestCase
             ->set('data.contact_address', 'Alamat kantor baru')
             ->set('data.phone', '8899')
             ->set('data.map_url', 'https://maps.example.test/lokasi')
-            ->set('data.member_count_override', 163)
             ->call('save')
             ->assertHasNoErrors();
 
@@ -52,7 +51,7 @@ class SiteContentTest extends TestCase
             ->assertSee('Jelajahi kategori')
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
-            ->assertSee('aria-label="163"', false);
+            ->assertSee('aria-label="0"', false);
 
         $this->get('/tentang-kami')->assertOk()
             ->assertSee('&lt;b&gt;Sejarah baru&lt;/b&gt;', false)
@@ -64,35 +63,29 @@ class SiteContentTest extends TestCase
             ->assertSee('8899');
     }
 
-    public function test_member_count_override_is_displayed_as_entered(): void
-    {
-        $this->assertSame('163', app(SiteContent::class)->memberCountLabel(['member_count_override' => 163]));
-        $this->assertSame('0', app(SiteContent::class)->memberCountLabel(['member_count_override' => 0]));
-    }
-
     public function test_member_count_rounds_database_members_by_range_and_ignores_nonactive_members(): void
     {
         Anggota::factory()->count(20)->create(['status' => 'aktif']);
         Anggota::factory()->count(3)->create(['status' => 'pensiun']);
-        $this->assertSame('20+', app(SiteContent::class)->memberCountLabel(['member_count_override' => '']));
+        $this->assertSame('20+', app(SiteContent::class)->memberCountLabel());
         Anggota::factory()->count(3)->create(['status' => 'aktif']);
-        $this->assertSame('20+', app(SiteContent::class)->memberCountLabel(['member_count_override' => null]));
+        $this->assertSame('20+', app(SiteContent::class)->memberCountLabel());
 
         Anggota::query()->delete();
         Anggota::factory()->count(163)->create(['status' => 'aktif']);
         Anggota::factory()->create(['status' => 'keluar']);
-        $this->assertSame('160+', app(SiteContent::class)->memberCountLabel(['member_count_override' => null]));
+        $this->assertSame('160+', app(SiteContent::class)->memberCountLabel());
 
         Anggota::query()->delete();
         Anggota::factory()->count(7)->create(['status' => 'aktif']);
         Anggota::factory()->create(['status' => 'pindah']);
-        $this->assertSame('7', app(SiteContent::class)->memberCountLabel(['member_count_override' => null]));
+        $this->assertSame('7', app(SiteContent::class)->memberCountLabel());
 
         Anggota::query()->delete();
         Anggota::factory()->create(['status' => 'pensiun']);
         Anggota::factory()->create(['status' => 'keluar']);
         Anggota::factory()->create(['status' => 'pindah']);
-        $this->assertSame('0', app(SiteContent::class)->memberCountLabel(['member_count_override' => null]));
+        $this->assertSame('0', app(SiteContent::class)->memberCountLabel());
     }
 
     public function test_unsupported_link_schemes_are_rejected(): void

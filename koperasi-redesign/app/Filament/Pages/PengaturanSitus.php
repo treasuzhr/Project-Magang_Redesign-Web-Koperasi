@@ -76,11 +76,6 @@ class PengaturanSitus extends Page
                 TextInput::make('home_about_accent')->label('Baris aksen')->required()->maxLength(255),
                 Textarea::make('home_about_text')->label('Ringkasan di beranda')->rows(4)->required()->maxLength(3000)->columnSpanFull(),
             ])->columns(2),
-            Section::make('Statistik beranda')->schema([
-                TextInput::make('member_count_override')->label('Jumlah anggota yang ditampilkan (kosongkan untuk otomatis)')
-                    ->numeric()->integer()->minValue(0)->maxValue(10000000)->nullable()
-                    ->helperText('Kosongkan agar jumlah anggota aktif dihitung otomatis.'),
-            ]),
         ])->statePath('data');
     }
 
