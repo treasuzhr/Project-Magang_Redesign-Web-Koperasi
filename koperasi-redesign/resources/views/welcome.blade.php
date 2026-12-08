@@ -10,21 +10,42 @@
                 : route('news.index');
         @endphp
 
-        <section class="hero home-hero" id="beranda" aria-labelledby="hero-title">
+        <section class="hero home-hero" id="beranda" aria-labelledby="hero-title" @if ($heroImages->count() > 1) data-hero-slider @endif>
             <div class="hero__image" aria-hidden="true">
-                <img src="{{ $heroImageUrl }}" alt="">
+                @foreach ($heroImages as $imageUrl)
+                    <img
+                        class="hero__slide {{ $loop->first ? 'is-active' : '' }}"
+                        src="{{ $imageUrl }}"
+                        alt=""
+                        data-hero-slide
+                        @if ($loop->first) fetchpriority="high" decoding="async" @else loading="lazy" decoding="async" @endif
+                    >
+                @endforeach
             </div>
             <div class="hero__content page-width">
-                <p class="eyebrow-pill"><span></span> {{ $siteContent['hero_eyebrow'] }}</p>
-                <h1 id="hero-title">{{ $siteContent['hero_title'] }}@if (filled($siteContent['hero_title_accent']))<br><span>{{ $siteContent['hero_title_accent'] }}</span>@endif</h1>
-                <p class="hero__description">{{ $siteContent['hero_text'] }}</p>
+                <p class="eyebrow-pill"><span></span> Koperasi Pusdatin Kemhan · Berdiri sejak 1989</p>
+                <h1 id="hero-title">Primkop Pullahta<br><span>Hankam</span></h1>
+                <p class="hero__description">Mengenal koperasi yang melayani anggota di lingkungan Pusdatin Kemhan.</p>
                 <div class="hero__actions">
-                    <a class="button button--primary" href="{{ \App\SiteContent::allowedLink($siteContent['hero_button_url']) ? $siteContent['hero_button_url'] : route('products.index') }}">
-                        {{ $siteContent['hero_button_label'] }}
+                    <a class="button button--primary" href="#kategori">
+                        Jelajahi kategori
                     </a>
                     <a class="button button--secondary" href="{{ route('about') }}">Tentang Primkop</a>
                 </div>
             </div>
+            @if ($heroImages->count() > 1)
+                <div class="hero__slider-controls" role="group" aria-label="Pilih gambar banner">
+                    @foreach ($heroImages as $imageUrl)
+                        <button
+                            type="button"
+                            class="hero__slider-dot {{ $loop->first ? 'is-active' : '' }}"
+                            aria-label="Tampilkan gambar {{ $loop->iteration }}"
+                            aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
+                            data-hero-slide-to="{{ $loop->index }}"
+                        ></button>
+                    @endforeach
+                </div>
+            @endif
         </section>
 
         <section class="home-facts" id="kilas" aria-label="Sekilas Primkop">

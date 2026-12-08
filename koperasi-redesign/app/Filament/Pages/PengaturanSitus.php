@@ -57,15 +57,16 @@ class PengaturanSitus extends Page
                 TextInput::make('facebook_url')->label('Tautan Facebook')->rules([$this->safeLinkRule()])->maxLength(2048)->nullable(),
                 TextInput::make('youtube_url')->label('Tautan YouTube')->rules([$this->safeLinkRule()])->maxLength(2048)->nullable(),
             ])->columns(2),
-            Section::make('Banner beranda')->schema([
-                PublicImageUpload::make('hero_image', 'Gambar banner', 'site-content'),
-                TextInput::make('hero_eyebrow')->label('Teks pengantar')->required()->maxLength(255),
-                TextInput::make('hero_title')->label('Judul')->required()->maxLength(255),
-                TextInput::make('hero_title_accent')->label('Baris judul kedua')->maxLength(255)->nullable(),
-                Textarea::make('hero_text')->label('Teks')->required()->maxLength(2000)->columnSpanFull(),
-                TextInput::make('hero_button_label')->label('Label tombol')->required()->maxLength(100),
-                TextInput::make('hero_button_url')->label('Tautan tombol')->required()->rules([$this->safeLinkRule()])->maxLength(2048),
-            ])->columns(2),
+            Section::make('Banner beranda')
+                ->description('Disarankan gambar lanskap 1920 × 1080 piksel (rasio 16:9). Maksimal 5 gambar, masing-masing 2 MB.')
+                ->schema([
+                    PublicImageUpload::make('hero_images', 'Gambar banner', 'site-content')
+                        ->multiple()
+                        ->reorderable()
+                        ->minFiles(1)
+                        ->maxFiles(5)
+                        ->helperText('Urutkan dengan menyeret gambar. Format JPG, PNG, atau WebP.'),
+                ]),
             Section::make('Tentang')->schema([
                 PublicImageUpload::make('about_image', 'Gambar tentang', 'site-content'),
                 Textarea::make('about_history')->label('Sejarah')->rows(5)->maxLength(10000)->nullable(),
@@ -92,11 +93,19 @@ class PengaturanSitus extends Page
             SiteSetting::query()->updateOrCreate(['id' => 1], $data);
         });
 
-        $newPaths = array_filter([$data['hero_image'] ?? null, $data['about_image'] ?? null]);
-        foreach (['hero_image', 'about_image'] as $field) {
-            $oldPath = $old?->getAttribute($field);
-            if (is_string($oldPath) && $oldPath !== '' && ! in_array($oldPath, $newPaths, true)
-                && ! str_starts_with($oldPath, 'assets/') && ! str_starts_with($oldPath, 'images/demo/')) {
+        $newPaths = array_filter([
+            ...($data['hero_images'] ?? []),
+            $data['about_image'] ?? null,
+        ]);
+        $oldHeroImages = is_array($old?->hero_images) ? $old->hero_images : [];
+        $oldPaths = array_unique([
+            ...$oldHeroImages,
+            $old?->hero_image,
+            $old?->about_image,
+        ]);
+        foreach ($oldPaths as $oldPath) {
+            if (is_string($oldPath) && str_starts_with($oldPath, 'site-content/')
+                && ! in_array($oldPath, $newPaths, true)) {
                 Storage::disk('public')->delete($oldPath);
             }
         }

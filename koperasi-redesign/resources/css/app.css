@@ -6403,6 +6403,49 @@ html.js .home-facts.is-visible .home-facts__inner > p > span {
     pointer-events: none;
 }
 
+.home-hero .hero__image img.hero__slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 1.2s ease-in-out;
+    will-change: opacity;
+}
+
+.home-hero .hero__image img.hero__slide.is-active {
+    opacity: 1;
+}
+
+.hero__slider-controls {
+    position: absolute;
+    z-index: 3;
+    right: max(32px, calc((100vw - 1200px) / 2));
+    bottom: 30px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.hero__slider-dot {
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 1px solid rgba(37, 61, 22, .72);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .76);
+    cursor: pointer;
+    transition: background-color .2s ease, transform .2s ease;
+}
+
+.hero__slider-dot.is-active {
+    background: #4c7a10;
+    transform: scale(1.25);
+}
+
+.hero__slider-dot:focus-visible {
+    outline: 3px solid #4c7a10;
+    outline-offset: 4px;
+}
+
 .page-home .hero__image::after {
     z-index: 1;
     background-size: 130% 100%, 100% 100%;
@@ -6414,6 +6457,20 @@ html.js .page-home .hero__image::after {
     animation: none;
     transform: none;
 } }
+
+@media (prefers-reduced-motion: reduce) {
+    .home-hero .hero__image img.hero__slide,
+    .hero__slider-dot {
+        transition: none;
+    }
+}
+
+@media (max-width: 720px) {
+    .hero__slider-controls {
+        right: 22px;
+        bottom: 20px;
+    }
+}
 
 @media (prefers-reduced-motion: no-preference){
 

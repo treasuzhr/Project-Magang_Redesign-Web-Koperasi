@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\PengaturanSitus;
 use App\Models\Anggota;
+use App\Models\SiteSetting;
 use App\Models\User;
 use App\SiteContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,10 +19,14 @@ class SiteContentTest extends TestCase
 
     public function test_public_pages_use_defaults_when_settings_are_missing(): void
     {
-        $this->get('/')->assertOk()
+        $response = $this->get('/')->assertOk()
             ->assertSee('Primkop Pullahta')
             ->assertSee('Jelajahi kategori')
+            ->assertSee('Mengenal koperasi yang melayani anggota di lingkungan Pusdatin Kemhan.')
+            ->assertSee('assets/images/hero/hero-utama.jpg')
             ->assertSee('data-member-count aria-hidden="true">0</span>', false);
+        $response->assertDontSee('data-hero-slider', false)
+            ->assertDontSee('data-hero-slide-to', false);
 
         $this->get('/kontak')->assertOk()
             ->assertSee('Jalan RS Fatmawati Nomor 1')
@@ -33,9 +38,8 @@ class SiteContentTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
 
         Livewire::actingAs($admin)->test(PengaturanSitus::class)
-            ->set('data.hero_title', '<script>alert(1)</script>')
-            ->set('data.hero_text', "Baris satu\nBaris dua")
             ->set('data.about_history', '<b>Sejarah baru</b>')
+            ->set('data.home_about_text', '<script>alert(1)</script>')
             ->set('data.contact_address', 'Alamat kantor baru')
             ->set('data.phone', '8899')
             ->set('data.map_url', 'https://maps.example.test/lokasi')
@@ -44,10 +48,11 @@ class SiteContentTest extends TestCase
             ->assertHasNoErrors();
 
         $this->get('/')->assertOk()
+            ->assertSee('Primkop Pullahta<br><span>Hankam</span>', false)
+            ->assertSee('Jelajahi kategori')
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
-            ->assertSee('aria-label="160+"', false)
-            ->assertSee('Baris satu');
+            ->assertSee('aria-label="160+"', false);
 
         $this->get('/tentang-kami')->assertOk()
             ->assertSee('&lt;b&gt;Sejarah baru&lt;/b&gt;', false)
@@ -80,9 +85,9 @@ class SiteContentTest extends TestCase
 
         $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
         Livewire::actingAs($admin)->test(PengaturanSitus::class)
-            ->set('data.hero_button_url', 'javascript:alert(1)')
+            ->set('data.map_url', 'javascript:alert(1)')
             ->call('save')
-            ->assertHasErrors(['data.hero_button_url']);
+            ->assertHasErrors(['data.map_url']);
     }
 
     public function test_only_admin_can_open_site_settings(): void
@@ -98,13 +103,116 @@ class SiteContentTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
 
         Livewire::actingAs($admin)->test(PengaturanSitus::class)
-            ->set('data.hero_image', UploadedFile::fake()->create('bad.svg', 1, 'image/svg+xml'))
+            ->set('data.hero_images', [UploadedFile::fake()->create('bad.svg', 1, 'image/svg+xml')])
             ->call('save')
-            ->assertHasErrors(['data.hero_image']);
+            ->assertHasErrors(['data.hero_images']);
 
         Livewire::actingAs($admin)->test(PengaturanSitus::class)
-            ->set('data.hero_image', UploadedFile::fake()->create('large.png', 2049, 'image/png'))
+            ->set('data.hero_images', [UploadedFile::fake()->create('large.png', 2049, 'image/png')])
             ->call('save')
-            ->assertHasErrors(['data.hero_image']);
+            ->assertHasErrors(['data.hero_images']);
+
+        Livewire::actingAs($admin)->test(PengaturanSitus::class)
+            ->set('data.hero_images', array_map(
+                fn (int $index): UploadedFile => UploadedFile::fake()->image("slide-{$index}.png"),
+                range(1, 6),
+            ))
+            ->call('save')
+            ->assertHasErrors(['data.hero_images']);
+    }
+
+    public function test_empty_and_legacy_banner_settings_fall_back_to_the_default_image(): void
+    {
+        SiteSetting::query()->create(['id' => 1, 'hero_images' => []]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('assets/images/hero/hero-utama.jpg')
+            ->assertDontSee('data-hero-slider', false);
+
+        SiteSetting::query()->update([
+            'hero_images' => null,
+            'hero_image' => 'assets/images/hero/hero-utama.png',
+        ]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('assets/images/hero/hero-utama.png')
+            ->assertDontSee('data-hero-slider', false);
+    }
+
+    public function test_admin_banner_image_order_is_used_and_missing_files_are_skipped(): void
+    {
+        Storage::fake('public');
+        foreach (['first', 'second', 'third'] as $name) {
+            Storage::disk('public')->put(
+                "site-content/{$name}.png",
+                UploadedFile::fake()->image("{$name}.png")->getContent(),
+            );
+        }
+
+        SiteSetting::query()->create([
+            'id' => 1,
+            'hero_images' => [
+                'site-content/third.png',
+                'site-content/missing.png',
+                'site-content/first.png',
+                'site-content/second.png',
+            ],
+        ]);
+
+        $response = $this->get('/')->assertOk()
+            ->assertSeeInOrder([
+                '/storage/site-content/third.png',
+                '/storage/site-content/first.png',
+                '/storage/site-content/second.png',
+            ])
+            ->assertDontSee('/storage/site-content/missing.png')
+            ->assertSee('data-hero-slider', false)
+            ->assertSee('data-hero-slide-to="2"', false);
+        $this->assertSame(3, preg_match_all('/data-hero-slide(?=\s|>)/', $response->getContent()));
+    }
+
+    public function test_a_single_saved_banner_image_is_static_without_controls(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put(
+            'site-content/only.png',
+            UploadedFile::fake()->image('only.png')->getContent(),
+        );
+        SiteSetting::query()->create(['id' => 1, 'hero_images' => ['site-content/only.png']]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('/storage/site-content/only.png')
+            ->assertDontSee('data-hero-slider', false)
+            ->assertDontSee('data-hero-slide-to', false);
+    }
+
+    public function test_admin_can_save_banner_uploads_in_the_selected_order(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
+
+        Livewire::actingAs($admin)->test(PengaturanSitus::class)
+            ->set('data.hero_images', [
+                UploadedFile::fake()->image('first.png', 10, 10),
+                UploadedFile::fake()->image('second.png', 20, 20),
+                UploadedFile::fake()->image('third.png', 30, 30),
+            ])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $savedImages = SiteSetting::query()->findOrFail(1)->hero_images;
+        $this->assertCount(4, $savedImages);
+        $this->assertSame('assets/images/hero/hero-utama.jpg', $savedImages[0]);
+        $this->assertSame([10, 20, 30], array_map(
+            fn (string $path): int => getimagesizefromstring(Storage::disk('public')->get($path))[0],
+            array_slice($savedImages, 1),
+        ));
+
+        $response = $this->get('/')->assertOk()
+            ->assertSeeInOrder(array_map(
+                fn (string $path): string => '/storage/'.$path,
+                array_slice($savedImages, 1),
+            ));
+        $this->assertSame(4, preg_match_all('/data-hero-slide(?=\s|>)/', $response->getContent()));
     }
 }

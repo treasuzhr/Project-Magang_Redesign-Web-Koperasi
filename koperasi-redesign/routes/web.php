@@ -23,10 +23,17 @@ use Illuminate\Support\Facades\Route;
 
 $newsArticles = static fn (): Collection => app(DatabaseNewsSource::class)->articles();
 
-Route::get('/', function (DatabaseProductSource $source, SiteContent $content) use ($newsArticles) {
+Route::get('/', function (DatabaseProductSource $source, SiteContent $content, PublicImageUrl $imageUrl) use ($newsArticles) {
     $categories = $source->categories();
     $news = $newsArticles()->all();
     $siteContent = $content->current();
+    $heroImages = collect($siteContent['hero_images'])
+        ->filter(fn (mixed $path): bool => is_string($path) && $imageUrl->exists($path))
+        ->map(fn (string $path): string => $imageUrl->resolve($path))
+        ->values();
+    if ($heroImages->isEmpty()) {
+        $heroImages->push($imageUrl->resolve(config('site_content.defaults.hero_image')));
+    }
 
     return view('welcome', [
         'categories' => $categories,
@@ -34,7 +41,7 @@ Route::get('/', function (DatabaseProductSource $source, SiteContent $content) u
         'siteContent' => $siteContent,
         'memberCount' => $content->memberCountLabel($siteContent),
         'aboutImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['about_image']),
-        'heroImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['hero_image']),
+        'heroImages' => $heroImages,
     ]);
 })->name('home');
 

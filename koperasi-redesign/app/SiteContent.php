@@ -11,15 +11,20 @@ class SiteContent
         $values = config('site_content.defaults');
         $record = SiteSetting::query()->find(1);
 
-        if ($record === null) {
-            return $values;
-        }
-
-        foreach (array_keys($values) as $key) {
-            if ($record->getAttribute($key) !== null) {
-                $values[$key] = $record->getAttribute($key);
+        if ($record !== null) {
+            foreach (array_keys($values) as $key) {
+                if ($record->getAttribute($key) !== null) {
+                    $values[$key] = $record->getAttribute($key);
+                }
             }
         }
+
+        $heroImages = $record?->hero_images;
+        if (! is_array($heroImages) || $heroImages === []) {
+            $legacyImage = $record?->hero_image;
+            $heroImages = filled($legacyImage) ? [$legacyImage] : [$values['hero_image']];
+        }
+        $values['hero_images'] = $heroImages;
 
         return $values;
     }
