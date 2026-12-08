@@ -5,14 +5,18 @@ document.querySelectorAll('[data-hero-slider]').forEach((slider) => {
     if (slides.length < 2 || dots.length !== slides.length) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const configuredInterval = Number(slider.dataset.heroInterval);
+    const interval = Number.isFinite(configuredInterval) && configuredInterval > 0
+        ? configuredInterval
+        : 6000;
     let activeIndex = slides.findIndex((slide) => slide.classList.contains('is-active'));
     let timer = null;
-    let paused = false;
+    let keyboardFocused = false;
 
     if (activeIndex < 0) activeIndex = 0;
 
     const stop = () => {
-        window.clearInterval(timer);
+        window.clearTimeout(timer);
         timer = null;
     };
 
@@ -29,8 +33,11 @@ document.querySelectorAll('[data-hero-slider]').forEach((slider) => {
 
     const start = () => {
         stop();
-        if (paused || reducedMotion.matches || document.hidden) return;
-        timer = window.setInterval(() => show(activeIndex + 1), 6000);
+        if (keyboardFocused || reducedMotion.matches || document.hidden) return;
+        timer = window.setTimeout(() => {
+            show(activeIndex + 1);
+            start();
+        }, interval);
     };
 
     dots.forEach((dot, index) => {
@@ -40,24 +47,19 @@ document.querySelectorAll('[data-hero-slider]').forEach((slider) => {
         });
     });
 
-    slider.addEventListener('pointerenter', () => {
-        paused = true;
-        stop();
-    });
-
-    slider.addEventListener('pointerleave', () => {
-        paused = false;
-        start();
-    });
-
-    slider.addEventListener('focusin', () => {
-        paused = true;
+    slider.addEventListener('focusin', (event) => {
+        if (!(event.target instanceof Element) || ! event.target.matches(':focus-visible')) return;
+        keyboardFocused = true;
         stop();
     });
 
     slider.addEventListener('focusout', (event) => {
-        if (slider.contains(event.relatedTarget)) return;
-        paused = false;
+        if (event.relatedTarget instanceof Element
+            && slider.contains(event.relatedTarget)
+            && event.relatedTarget.matches(':focus-visible')) {
+            return;
+        }
+        keyboardFocused = false;
         start();
     });
 

@@ -10,7 +10,7 @@
                 : route('news.index');
         @endphp
 
-        <section class="hero home-hero" id="beranda" aria-labelledby="hero-title" @if ($heroImages->count() > 1) data-hero-slider @endif>
+        <section class="hero home-hero" id="beranda" aria-labelledby="hero-title" @if ($heroImages->count() > 1) data-hero-slider data-hero-interval="6000" @endif>
             <div class="hero__image" aria-hidden="true">
                 @foreach ($heroImages as $imageUrl)
                     <img

@@ -167,6 +167,7 @@ class SiteContentTest extends TestCase
             ])
             ->assertDontSee('/storage/site-content/missing.png')
             ->assertSee('data-hero-slider', false)
+            ->assertSee('data-hero-interval="6000"', false)
             ->assertSee('data-hero-slide-to="2"', false);
         $this->assertSame(3, preg_match_all('/data-hero-slide(?=\s|>)/', $response->getContent()));
     }
