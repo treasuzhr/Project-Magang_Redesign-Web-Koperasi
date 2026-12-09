@@ -41,5 +41,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('loan-application', fn (Request $request) => Limit::perMinute(10)->by('loan-application:'.$request->user()->id)
             ->response(fn () => response('Terlalu banyak percobaan pengajuan. Coba lagi dalam satu menit.', 429))
         );
+        RateLimiter::for('savings-withdrawal', fn (Request $request) => Limit::perMinute(10)->by('savings-withdrawal:'.$request->user()->id)
+            ->response(fn () => response('Terlalu banyak percobaan pengajuan. Coba lagi dalam satu menit.', 429))
+        );
     }
 }

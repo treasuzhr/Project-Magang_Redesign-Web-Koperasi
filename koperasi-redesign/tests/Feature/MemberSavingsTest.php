@@ -51,9 +51,16 @@ class MemberSavingsTest extends TestCase
                 $response->assertSee('Desember')->assertSee('Rp 100.000');
             } elseif ($type === 'khusus') {
                 $response->assertSee('Belum ada data.');
+            } elseif ($type === 'tarik') {
+                $response->assertSee('Belum ada pengajuan tarik.');
+            } elseif ($type === 'sukarela') {
+                $this->assertSame('-', $response->viewData('rows')[0]['deposits']);
+                $this->assertSame(25000, $response->viewData('rows')[0]['withdrawals']);
+                $this->assertSame(2026, $response->viewData('rows')[0]['year']);
+                $response->assertSee('Rp 25.000')->assertDontSee('Rp -25.000');
             } else {
                 $expected = match ($type) {
-                    'wajib' => 1100000, 'sukarela' => -25000, 'setor' => 75000, default => -25000
+                    'wajib' => 1100000, 'setor' => 75000
                 };
                 $this->assertSame($expected, $response->viewData('rows')[0]['amount']);
                 $this->assertSame($type === 'setor' ? 2025 : 2026, $response->viewData('rows')[0]['year']);
@@ -70,7 +77,8 @@ class MemberSavingsTest extends TestCase
         }
         $this->actingAs($member->user)->get('/anggota/simpanan/sukarela')->assertOk()
             ->assertViewHas('summary', ['pokok' => 75000, 'wajib' => 75000, 'sukarela' => 75000, 'khusus' => 75000])
-            ->assertViewHas('totalSimpanan', 300000)->assertSee('Rp 75.000');
+            ->assertViewHas('totalSimpanan', 300000)->assertSeeText('Rp 75.000');
+        $this->assertSame(75000, $this->get('/anggota/simpanan/pokok')->viewData('savingsSummary')['value']);
     }
 
     public function test_query_filters_redirect_and_keep_year_type_and_page_size(): void
@@ -83,8 +91,9 @@ class MemberSavingsTest extends TestCase
         $response = $this->get('/anggota/simpanan/pokok?jenis=sukarela&tipe=tarik&tahun=2025&per_page=25')->assertOk();
         $this->assertSame('sukarela', $response->viewData('jenis'));
         $this->assertSame([2025], array_column($response->viewData('rows'), 'year'));
-        $this->assertSame(-25000, $response->viewData('rows')[0]['amount']);
-        $response->assertSee('Rp -25.000')->assertSee('tipe=tarik', false);
+        $this->assertSame('-', $response->viewData('rows')[0]['deposits']);
+        $this->assertSame(25000, $response->viewData('rows')[0]['withdrawals']);
+        $response->assertSee('Rp 25.000')->assertDontSee('Rp -25.000')->assertSee('tipe=tarik', false);
         $detail = $this->get('/anggota/simpanan/sukarela/2025?tipe=tarik&per_page=25')->assertOk();
         $this->assertSame(1, $detail->viewData('paginator')->total());
         $this->assertSame(75000, $detail->viewData('rows')[0]['running_balance']);
@@ -169,7 +178,7 @@ class MemberSavingsTest extends TestCase
         $this->assertSame([$own->id], array_column($response->viewData('rows'), 'id'));
         $response->assertSee($member->nama)->assertDontSee($other->nama)->assertDontSee('987.654.321');
         $this->assertSame($member->user->nip, $response->viewData('member')['nip']);
-        $this->get('/anggota/simpanan/sukarela?tahun=2030')->assertOk()->assertSee('Belum ada data.');
+        $this->get('/anggota/simpanan/sukarela?tahun=2030')->assertOk()->assertSee('Belum ada transaksi simpanan sukarela.');
     }
 
     public function test_empty_tabs_and_detail_years_render_without_errors(): void
@@ -177,10 +186,73 @@ class MemberSavingsTest extends TestCase
         $member = $this->member();
         $this->actingAs($member->user);
         foreach (['pokok', 'wajib', 'sukarela', 'khusus', 'setor', 'tarik'] as $type) {
-            $response = $this->get('/anggota/simpanan/'.$type)->assertOk()->assertSee('Belum ada data.')->assertSee('Menampilkan 0-0 dari 0 data');
+            $response = $this->get('/anggota/simpanan/'.$type)->assertOk()->assertSee('Menampilkan 0-0 dari 0 data');
+            $emptyText = match ($type) {
+                'tarik' => 'Belum ada pengajuan tarik.',
+                'sukarela' => 'Belum ada transaksi simpanan sukarela.',
+                default => 'Belum ada data.',
+            };
+            $response->assertSee($emptyText);
             $this->assertSame(0, $response->viewData('totalSimpanan'));
+            if (in_array($type, ['pokok', 'wajib', 'sukarela', 'khusus'], true)) {
+                $this->assertSame(0, $response->viewData('savingsSummary')['value']);
+                $response->assertSeeText('Rp 0');
+            } else {
+                $this->assertNull($response->viewData('savingsSummary'));
+            }
         }
-        $this->get('/anggota/simpanan/sukarela/2019')->assertOk()->assertSee('Belum ada data.');
+        $this->get('/anggota/simpanan/sukarela/2019')->assertOk()->assertSee('Belum ada transaksi simpanan sukarela.');
+    }
+
+    public function test_voluntary_years_and_detail_separate_deposits_withdrawals_and_balance(): void
+    {
+        $member = $this->member();
+        $this->transaction($member, 'sukarela', 'setor', 100000, '2024-01-10');
+        $this->transaction($member, 'sukarela', 'setor', 50000, '2024-02-10');
+        $this->transaction($member, 'sukarela', 'tarik', 25000, '2025-04-15');
+        $deposit = $this->transaction($member, 'sukarela', 'setor', 40000, '2026-03-01');
+        $sameMonthDeposit = $this->transaction($member, 'sukarela', 'setor', 5000, '2026-03-02');
+        $withdrawal = $this->transaction($member, 'sukarela', 'tarik', 10000, '2026-12-03');
+
+        $index = $this->actingAs($member->user)->get('/anggota/simpanan/sukarela')->assertOk();
+        $rows = $index->viewData('rows');
+        $this->assertSame([2026, 2025, 2024], array_column($rows, 'year'));
+        $this->assertSame([45000, '-', 150000], array_column($rows, 'deposits'));
+        $this->assertSame([10000, 25000, '-'], array_column($rows, 'withdrawals'));
+        $index->assertSee('Saldo sukarela')->assertSeeText('Rp 160.000')
+            ->assertDontSee('Total setoran')->assertDontSee('Total penarikan')->assertDontSee('Rp -');
+        $this->assertSame(160000, $index->viewData('savingsSummary')['value']);
+        $this->assertNull($index->viewData('savingsSummary')['note']);
+
+        $detail = $this->get('/anggota/simpanan/sukarela/2026')->assertOk();
+        $detailRows = $detail->viewData('rows');
+        $this->assertSame([$withdrawal->id, $sameMonthDeposit->id, $deposit->id], array_column($detailRows, 'id'));
+        $this->assertSame(['tarik', 'setor', 'setor'], array_column($detailRows, 'type'));
+        $this->assertSame(['2026-12-03', '2026-03-02', '2026-03-01'], array_column($detailRows, 'date'));
+        $this->assertSame(['-Rp 10.000', 'Rp 5.000', 'Rp 40.000'], array_column($detailRows, 'formatted_amount'));
+        $this->assertSame(['Setor' => 'Rp 45.000', 'Penarikan' => 'Rp 10.000', 'Selisih tahun ini' => 'Rp 35.000'], [
+            'Setor' => $detail->viewData('detailSummary')['deposits'],
+            'Penarikan' => $detail->viewData('detailSummary')['withdrawals'],
+            'Selisih tahun ini' => $detail->viewData('detailSummary')['net'],
+        ]);
+        $detail->assertSee('Jenis')->assertSee('Tanggal')->assertSee('-Rp 10.000')
+            ->assertSee('3 Des 2026')->assertDontSee('Rp -10.000')
+            ->assertDontSee('<th scope="col">Tahun</th>', false);
+
+        $member->pengajuanTarikSimpanans()->create([
+            'nominal' => 30000,
+            'status' => 'menunggu',
+            'tanggal_pengajuan' => '2026-12-03',
+            'request_token' => str_repeat('a', 64),
+        ]);
+        $indexWithPending = $this->get('/anggota/simpanan/sukarela')->assertOk()
+            ->assertSee('Belum termasuk pengajuan tarik yang menunggu.');
+        $this->assertSame(160000, $indexWithPending->viewData('savingsSummary')['value']);
+        $this->assertSame(
+            'Belum termasuk pengajuan tarik yang menunggu.',
+            $indexWithPending->viewData('savingsSummary')['note'],
+        );
+        $this->assertSame(130000, $this->get('/anggota/simpanan/tarik')->viewData('withdrawalBalance'));
     }
 
     public function test_invalid_filters_and_unsupported_detail_types_are_rejected(): void
@@ -195,7 +267,7 @@ class MemberSavingsTest extends TestCase
         $this->get('/anggota/simpanan/pokok/2025')->assertNotFound();
     }
 
-    public function test_setor_and_tarik_are_read_only_history_not_transaction_forms(): void
+    public function test_setor_is_read_only_and_tarik_request_does_not_create_ledger_transactions(): void
     {
         $member = $this->member();
         $this->transaction($member, 'sukarela', 'setor', 100000);
@@ -203,23 +275,89 @@ class MemberSavingsTest extends TestCase
         $this->actingAs($member->user)->get('/anggota/simpanan/setor')->assertOk()->assertSee('Lihat detail');
         $count = SimpananTransaksi::count();
         $this->post('/anggota/simpanan/setor', ['nominal' => 999999])->assertStatus(405);
-        $this->post('/anggota/simpanan/tarik', ['nominal' => 999999])->assertStatus(405);
+        $this->post('/anggota/simpanan/tarik', ['nominal' => 999999])->assertRedirect();
         $this->assertSame($count, SimpananTransaksi::count());
         foreach (Route::getRoutes() as $route) {
             if (str_starts_with($route->uri(), 'anggota/simpanan')) {
-                $this->assertSame([], array_values(array_diff($route->methods(), ['GET', 'HEAD'])));
+                $allowedMethods = $route->uri() === 'anggota/simpanan/tarik' ? ['GET', 'HEAD', 'POST'] : ['GET', 'HEAD'];
+                $this->assertSame([], array_values(array_diff($route->methods(), $allowedMethods)));
             }
         }
     }
 
+    public function test_valid_withdrawal_is_member_scoped_and_holds_pending_balance(): void
+    {
+        $member = $this->member('Anggota Fiktif Pemilik');
+        $other = $this->member('Anggota Fiktif Lain');
+        $this->transaction($member, 'sukarela', 'setor', 100000);
+        $this->transaction($other, 'sukarela', 'setor', 900000);
+        $this->actingAs($member->user);
+
+        $page = $this->get('/anggota/simpanan/tarik')->assertOk()
+            ->assertSee('Ajukan tarik sukarela')->assertViewHas('withdrawalBalance', 100000);
+        $formToken = $page->viewData('withdrawalToken');
+        $this->post('/anggota/simpanan/tarik', ['jumlah' => '70.000', 'form_token' => $formToken])
+            ->assertRedirect(route('anggota.simpanan.tab', ['jenis' => 'tarik']))
+            ->assertSessionHas('status', 'Pengajuan tarik berhasil dikirim.');
+
+        $history = $this->get('/anggota/simpanan/tarik')->assertOk();
+        $this->assertSame(70000, $history->viewData('rows')[0]['nominal']);
+        $this->assertSame('menunggu', $history->viewData('rows')[0]['status']);
+        $this->assertSame(30000, $history->viewData('withdrawalBalance'));
+        $this->assertSame(2, SimpananTransaksi::count());
+        $history->assertSee('Menunggu')->assertSee('Rp 70.000');
+
+        $this->post('/anggota/simpanan/tarik', ['jumlah' => '35.000', 'form_token' => $history->viewData('withdrawalToken')])
+            ->assertRedirect(route('anggota.simpanan.tab', ['jenis' => 'tarik']))
+            ->assertSessionHasErrors('jumlah');
+        $this->assertSame(1, $this->get('/anggota/simpanan/tarik')->viewData('paginator')->total());
+
+        $otherPage = $this->actingAs($other->user)->get('/anggota/simpanan/tarik')->assertOk();
+        $this->assertSame([], $otherPage->viewData('rows'));
+        $this->assertSame(900000, $otherPage->viewData('withdrawalBalance'));
+        $otherPage->assertDontSee('Rp 70.000');
+    }
+
+    public function test_withdrawal_amount_validation_rejects_invalid_and_over_balance_values(): void
+    {
+        $member = $this->member();
+        $this->transaction($member, 'sukarela', 'setor', 50000);
+        $this->actingAs($member->user);
+        $formToken = $this->get('/anggota/simpanan/tarik')->viewData('withdrawalToken');
+
+        foreach (['', '0', '-1', '1.5', 'huruf', '50.001'] as $amount) {
+            $this->post('/anggota/simpanan/tarik', ['jumlah' => $amount, 'form_token' => $formToken])
+                ->assertRedirect(route('anggota.simpanan.tab', ['jenis' => 'tarik']))
+                ->assertSessionHasErrors('jumlah');
+        }
+
+        $this->assertSame(1, SimpananTransaksi::count());
+        $this->assertSame([], $this->get('/anggota/simpanan/tarik')->viewData('rows'));
+    }
+
+    public function test_reused_withdrawal_form_token_is_idempotent(): void
+    {
+        $member = $this->member();
+        $this->transaction($member, 'sukarela', 'setor', 100000);
+        $this->actingAs($member->user);
+        $formToken = $this->get('/anggota/simpanan/tarik')->viewData('withdrawalToken');
+        $payload = ['jumlah' => '25.000', 'form_token' => $formToken];
+
+        $this->post('/anggota/simpanan/tarik', $payload)->assertRedirect();
+        $this->post('/anggota/simpanan/tarik', $payload)->assertRedirect()
+            ->assertSessionHas('status', 'Pengajuan tarik berhasil dikirim.');
+        $this->assertSame(1, $this->get('/anggota/simpanan/tarik')->viewData('paginator')->total());
+    }
+
     public function test_savings_pages_require_authentication_and_member_role(): void
     {
-        foreach (['/anggota/simpanan', '/anggota/simpanan/pokok', '/anggota/simpanan/sukarela/2025'] as $url) {
+        foreach (['/anggota/simpanan', '/anggota/simpanan/pokok', '/anggota/simpanan/sukarela/2025', '/anggota/simpanan/tarik'] as $url) {
             $this->get($url)->assertRedirect('/login');
         }
         $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
-        foreach (['/anggota/simpanan', '/anggota/simpanan/pokok', '/anggota/simpanan/sukarela/2025'] as $url) {
+        foreach (['/anggota/simpanan', '/anggota/simpanan/pokok', '/anggota/simpanan/sukarela/2025', '/anggota/simpanan/tarik'] as $url) {
             $this->actingAs($admin)->get($url)->assertForbidden();
         }
+        $this->actingAs($admin)->post('/anggota/simpanan/tarik', ['jumlah' => '1'])->assertForbidden();
     }
 }

@@ -11,6 +11,7 @@ use App\Filament\Resources\Dokumens\DokumenResource;
 use App\Filament\Resources\Kategoris\KategoriResource;
 use App\Filament\Resources\Pesanans\PesananResource;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
+use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
 use App\Filament\Resources\Produks\ProdukResource;
 use App\Filament\Resources\ShuPeriodes\ShuPeriodeResource;
 use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
@@ -84,6 +85,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Keuangan')->collapsible(false)->items([
                     ...(AnggotaResource::canAccess() ? array_map(fn (NavigationItem $item): NavigationItem => $item->icon(Heroicon::OutlinedUsers), AnggotaResource::getNavigationItems()) : []),
                     ...(SimpananTransaksiResource::canAccess() ? SimpananTransaksiResource::getNavigationItems() : []),
+                    ...(PengajuanTarikResource::canAccess() ? PengajuanTarikResource::getNavigationItems() : []),
                     ...(PinjamanResource::canAccess() ? PinjamanResource::getNavigationItems() : []),
                     ...(ShuPeriodeResource::canAccess() ? ShuPeriodeResource::getNavigationItems() : []),
                 ]),

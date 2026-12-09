@@ -24,6 +24,7 @@ use Filament\Facades\Filament;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -126,23 +127,69 @@ class AdminCatalogTest extends TestCase
     {
         Storage::fake('public');
         $this->admin();
-        Livewire::test(CreateKategori::class)
+        $create = Livewire::test(CreateKategori::class);
+        $create->assertSee('Pilih gambar')
+            ->assertSee('JPG, PNG, atau WebP. Maksimal 2 MB.')
+            ->assertSeeHtml("panelLayout: 'integrated'")
+            ->assertSeeHtml("imagePreviewHeight: '160'")
+            ->assertSeeHtml("uploadingMessage: 'Gambar sedang diunggah...'")
+            ->assertSeeHtml('kategori-image-upload')
+            ->assertSeeHtml('aria-label="Pilih gambar baru"')
+            ->assertSeeHtml('kategori-image-live-status')
+            ->assertSeeHtml('livewire-upload-progress')
+            ->assertSeeHtml('fi-sc-flex')
+            ->assertSeeHtml('id="form.foto"')
+            ->assertSeeHtml('wire:target="create,data.foto"')
             ->fillForm(['nama' => 'Kategori Bergambar', 'foto' => UploadedFile::fake()->image('kategori.jpg')])
-            ->call('create')->assertHasNoFormErrors();
+            ->call('create')->assertHasNoFormErrors()->assertRedirect(KategoriResource::getUrl('index'));
         $category = Kategori::where('slug', 'kategori-bergambar')->firstOrFail();
         Storage::disk('public')->assertExists($category->foto);
         $this->assertMatchesRegularExpression('#^kategori/[0-9a-f-]+\.jpg$#', $category->foto);
 
         $oldPhoto = $category->foto;
+        $edit = Livewire::test(EditKategori::class, ['record' => (string) $category->id]);
+        $edit->assertSeeHtml('wire:target="save,data.foto"')
+            ->assertSee('Ganti gambar')
+            ->assertSee('Hapus gambar')
+            ->assertSeeHtml("document.getElementById('form.foto')")
+            ->fillForm(['nama' => 'Kategori Bergambar'])
+            ->call('save')->assertHasNoFormErrors()->assertRedirect(KategoriResource::getUrl('index'));
+        $this->assertSame($oldPhoto, $category->fresh()->foto);
+        Storage::disk('public')->assertExists($oldPhoto);
+
+        $cancelReplacement = Livewire::test(EditKategori::class, ['record' => (string) $category->id])
+            ->set('data.foto', [])
+            ->set('data.foto', UploadedFile::fake()->image('batal.png'));
+        $cancelReplacement->assertSee('Pengunggahan selesai. Tekan Simpan untuk menyimpan.')
+            ->callFormComponentAction('categoryImageActions', 'cancelCategoryImageChange')
+            ->assertHasNoFormComponentActionErrors();
+        $this->assertContains($oldPhoto, Arr::wrap($cancelReplacement->get('data.foto')));
+        Storage::disk('public')->assertExists($oldPhoto);
+
+        Livewire::test(EditKategori::class, ['record' => (string) $category->id])
+            ->set('data.foto', [])
+            ->set('data.foto', UploadedFile::fake()->image('gagal.png'))
+            ->fillForm(['nama' => ''])
+            ->call('save')->assertHasFormErrors(['nama'])->assertSet('data.nama', '');
+        $this->assertSame($oldPhoto, $category->fresh()->foto);
+        Storage::disk('public')->assertExists($oldPhoto);
+
         Livewire::test(EditKategori::class, ['record' => (string) $category->id])
             ->set('data.foto', [])
             ->set('data.foto', UploadedFile::fake()->image('baru.png'))
-            ->call('save')->assertHasNoFormErrors();
+            ->call('save')->assertHasNoFormErrors()->assertRedirect(KategoriResource::getUrl('index'));
         $category = $category->fresh();
         $this->assertNotSame($oldPhoto, $category->foto);
         Storage::disk('public')->assertMissing($oldPhoto);
 
         $newPhoto = $category->foto;
+        Livewire::test(EditKategori::class, ['record' => (string) $category->id])
+            ->callFormComponentAction('categoryImageActions', 'deleteCategoryImage')
+            ->assertHasNoFormComponentActionErrors()
+            ->call('save')->assertHasNoFormErrors()->assertRedirect(KategoriResource::getUrl('index'));
+        $this->assertNull($category->fresh()->foto);
+        Storage::disk('public')->assertMissing($newPhoto);
+
         $category->delete();
         Storage::disk('public')->assertMissing($newPhoto);
     }
@@ -153,12 +200,19 @@ class AdminCatalogTest extends TestCase
         $this->admin();
         $oversize = UploadedFile::fake()->image('besar.jpg')->size(2049);
         foreach ([
-            UploadedFile::fake()->createWithContent('gambar.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
-            $oversize,
-        ] as $photo) {
+            [
+                'file' => UploadedFile::fake()->createWithContent('gambar.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+                'message' => 'Format gambar tidak didukung. Pilih JPG, PNG, atau WebP.',
+            ],
+            [
+                'file' => $oversize,
+                'message' => 'Ukuran gambar melebihi 2 MB. Pilih gambar maksimal 2 MB.',
+            ],
+        ] as $invalidUpload) {
             Livewire::test(CreateKategori::class)
-                ->fillForm(['nama' => 'Kategori Invalid', 'foto' => $photo])
-                ->call('create')->assertHasFormErrors(['foto']);
+                ->fillForm(['nama' => 'Kategori Invalid', 'foto' => $invalidUpload['file']])
+                ->call('create')->assertHasFormErrors(['foto'])
+                ->assertSet('data.nama', 'Kategori Invalid')->assertSee($invalidUpload['message']);
         }
         $this->assertSame(0, Kategori::count());
     }

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Kategoris\Pages;
 
 use App\AdminCatalog;
 use App\Filament\Resources\Kategoris\KategoriResource;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,5 +20,10 @@ class CreateKategori extends CreateRecord
     protected function getRedirectUrl(): string
     {
         return KategoriResource::getUrl('index');
+    }
+
+    protected function getCreateFormAction(): Action
+    {
+        return parent::getCreateFormAction()->livewireTarget('create,data.foto');
     }
 }

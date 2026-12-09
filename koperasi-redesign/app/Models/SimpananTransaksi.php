@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['anggota_id', 'jenis', 'tipe', 'nominal', 'tanggal', 'sumber', 'keterangan'])]
+#[Fillable(['anggota_id', 'pengajuan_tarik_simpanan_id', 'jenis', 'tipe', 'nominal', 'tanggal', 'sumber', 'keterangan'])]
 class SimpananTransaksi extends Model
 {
     protected $table = 'simpanan_transaksis';
@@ -28,5 +28,10 @@ class SimpananTransaksi extends Model
     public function anggota(): BelongsTo
     {
         return $this->belongsTo(Anggota::class, 'anggota_id');
+    }
+
+    public function pengajuanTarikSimpanan(): BelongsTo
+    {
+        return $this->belongsTo(PengajuanTarikSimpanan::class, 'pengajuan_tarik_simpanan_id');
     }
 }
