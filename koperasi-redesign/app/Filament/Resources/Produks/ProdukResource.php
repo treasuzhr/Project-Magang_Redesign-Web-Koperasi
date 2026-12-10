@@ -21,6 +21,8 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
@@ -62,16 +64,31 @@ class ProdukResource extends AdminResource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('nama')->label('Nama')->required()->maxLength(255)->unique(ignoreRecord: true),
-            Select::make('kategori_id')->label('Kategori')->relationship('kategori', 'nama')->searchable()->preload()->nullable(),
-            TextInput::make('harga')->label('Harga (Rp)')->numeric()->step(1)->minValue(0)->maxValue(PHP_INT_MAX)->rules(['integer'])->required(),
-            Textarea::make('deskripsi')->label('Deskripsi')->maxLength(2000)
-                ->helperText('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.')
-                ->columnSpanFull(),
-            Toggle::make('aktif')->label('Aktif')->default(true)->required(),
-            PublicImageUpload::make('foto', 'Foto', 'produk')
-                ->helperText('Disarankan mengunggah foto agar produk lebih menarik.'),
-        ])->columns(2);
+            Section::make('Informasi produk')
+                ->schema([
+                    TextInput::make('nama')->label('Nama')->required()->maxLength(255)->unique(ignoreRecord: true)
+                        ->columnSpanFull(),
+                    Grid::make(2)->schema([
+                        Select::make('kategori_id')->label('Kategori')->relationship('kategori', 'nama')->searchable()->preload()->nullable(),
+                        TextInput::make('harga')->label('Harga (Rp)')->numeric()->step(1)->minValue(0)->maxValue(PHP_INT_MAX)->rules(['integer'])->required(),
+                    ]),
+                    Textarea::make('deskripsi')->label('Deskripsi')->maxLength(2000)->rows(6)
+                        ->helperText('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.')
+                        ->columnSpanFull(),
+                ])
+                ->columnSpan(['default' => 1, 'lg' => 2]),
+            Section::make('Foto dan status')
+                ->schema([
+                    PublicImageUpload::make('foto', 'Foto', 'produk')
+                        ->imagePreviewHeight('280px')
+                        ->panelAspectRatio('4:3')
+                        ->panelLayout('integrated')
+                        ->helperText('Disarankan mengunggah foto agar produk lebih menarik.'),
+                    Toggle::make('aktif')->label('Aktif')->default(true)->required()->markAsRequired(false)
+                        ->helperText('Produk nonaktif tidak tampil di toko.'),
+                ])
+                ->columnSpan(['default' => 1, 'lg' => 1]),
+        ])->columns(['default' => 1, 'lg' => 3]);
     }
 
     public static function table(Table $table): Table

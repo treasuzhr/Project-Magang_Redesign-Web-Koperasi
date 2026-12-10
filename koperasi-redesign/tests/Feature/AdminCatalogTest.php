@@ -95,6 +95,17 @@ class AdminCatalogTest extends TestCase
         Storage::disk('public')->assertMissing($replacementPhoto);
     }
 
+    public function test_product_form_groups_details_and_photo_status_in_sections(): void
+    {
+        $this->admin();
+
+        Livewire::test(CreateProduk::class)
+            ->assertSee('Informasi produk')
+            ->assertSee('Foto dan status')
+            ->assertSee('Produk nonaktif tidak tampil di toko.')
+            ->assertSee('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.');
+    }
+
     public function test_negative_fractional_and_nonnumeric_prices_are_rejected(): void
     {
         $this->admin();
