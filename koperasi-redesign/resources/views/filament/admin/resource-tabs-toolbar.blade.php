@@ -26,6 +26,11 @@
         @foreach ($this->getCachedTabs() as $tabKey => $tab)
             @php
                 $tabLabel = $tab->getLabel() ?? $this->generateTabLabel($tabKey);
+                $tabLabel = match ($tabLabel) {
+                    'Perlu diproses' => 'Diajukan',
+                    'Siap dicairkan' => 'Siap cair',
+                    default => $tabLabel,
+                };
                 $tabBadge = $tab->getBadge();
                 $isActive = (string) $this->activeTab === (string) $tabKey;
             @endphp
@@ -37,6 +42,9 @@
                 class="primkop-tab {{ $isActive ? 'is-active' : '' }}"
                 wire:click="$set('activeTab', @js($tabKey))"
             >
+                @if ($isActive && $tab->getIcon())
+                    <x-filament::icon :icon="$tab->getIcon()" />
+                @endif
                 <span>{{ $tabLabel }}</span>
                 @if (filled($tabBadge))
                     <span class="primkop-tab-count">{{ $tabBadge }}</span>

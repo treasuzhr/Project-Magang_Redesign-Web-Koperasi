@@ -35,6 +35,7 @@
                             @keydown.home.prevent="focusBoundary(false)"
                             @keydown.end.prevent="focusBoundary(true)"
                         >
+                            <x-filament::icon :icon="$tab['icon']" />
                             <span>{{ $tab['label'] }}</span>
                             <span class="primkop-tab-count primkop-action-tab-count">{{ number_format($counts[$key], 0, ',', '.') }}</span>
                         </button>

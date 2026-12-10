@@ -10,6 +10,7 @@ use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 
 class ListDokumens extends ListRecords
@@ -33,6 +34,6 @@ class ListDokumens extends ListRecords
 
     public function getTabs(): array
     {
-        return ['terbit' => Tab::make('Terbit')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('published', true)), 'draf' => Tab::make('Draf')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('published', false)), 'semua' => Tab::make('Semua')];
+        return ['terbit' => Tab::make('Terbit')->icon(Heroicon::OutlinedDocumentCheck)->modifyQueryUsing(fn (Builder $query): Builder => $query->where('published', true)), 'draf' => Tab::make('Draf')->icon(Heroicon::OutlinedDocumentText)->modifyQueryUsing(fn (Builder $query): Builder => $query->where('published', false)), 'semua' => Tab::make('Semua')->icon(Heroicon::OutlinedQueueList)];
     }
 }

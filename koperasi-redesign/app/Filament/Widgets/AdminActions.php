@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\AdminOverview;
 use App\Filament\Resources\Pesanans\PesananResource;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
+use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
 
 class AdminActions extends Widget
@@ -54,16 +55,19 @@ class AdminActions extends Widget
             'tabs' => [
                 'loans' => [
                     'label' => 'Pengajuan pinjaman',
+                    'icon' => Heroicon::OutlinedBanknotes,
                     'empty' => 'Tidak ada pengajuan yang perlu diproses',
                     'all_url' => PinjamanResource::getUrl('index', ['tab' => 'diajukan']),
                 ],
                 'orders' => [
                     'label' => 'Pesanan baru',
+                    'icon' => Heroicon::OutlinedShoppingBag,
                     'empty' => 'Tidak ada pesanan baru',
                     'all_url' => PesananResource::getUrl('index', ['tab' => 'baru']),
                 ],
                 'installments' => [
                     'label' => 'Angsuran lewat jatuh tempo',
+                    'icon' => Heroicon::OutlinedClock,
                     'empty' => 'Tidak ada angsuran yang lewat jatuh tempo',
                     'all_url' => PinjamanResource::getUrl('index', ['tab' => 'berjalan']),
                 ],

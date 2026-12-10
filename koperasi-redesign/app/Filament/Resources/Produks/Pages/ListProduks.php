@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 
 class ListProduks extends ListRecords
@@ -41,9 +42,9 @@ class ListProduks extends ListRecords
         $counts = Produk::query()->selectRaw('aktif, COUNT(*) AS total')->groupBy('aktif')->pluck('total', 'aktif');
 
         return [
-            'aktif' => Tab::make('Aktif')->badge($counts[1] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', true)),
-            'nonaktif' => Tab::make('Nonaktif')->badge($counts[0] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', false)),
-            'semua' => Tab::make('Semua')->badge($counts->sum()),
+            'aktif' => Tab::make('Aktif')->icon(Heroicon::OutlinedCube)->badge($counts[1] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', true)),
+            'nonaktif' => Tab::make('Nonaktif')->icon(Heroicon::OutlinedArchiveBox)->badge($counts[0] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', false)),
+            'semua' => Tab::make('Semua')->icon(Heroicon::OutlinedQueueList)->badge($counts->sum()),
         ];
     }
 

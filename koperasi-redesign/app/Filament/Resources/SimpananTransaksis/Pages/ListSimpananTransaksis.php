@@ -11,6 +11,7 @@ use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -32,7 +33,7 @@ class ListSimpananTransaksis extends ListRecords
     {
         $counts = SimpananTransaksi::query()->selectRaw('tipe, COUNT(*) AS total')->groupBy('tipe')->pluck('total', 'tipe');
 
-        return ['semua' => Tab::make('Semua')->badge($counts->sum()), 'setor' => Tab::make('Setor')->badge($counts['setor'] ?? 0)->modifyQueryUsing(fn (Builder $query): Builder => $query->where('tipe', 'setor')), 'tarik' => Tab::make('Tarik')->badge($counts['tarik'] ?? 0)->modifyQueryUsing(fn (Builder $query): Builder => $query->where('tipe', 'tarik'))];
+        return ['semua' => Tab::make('Semua')->icon(Heroicon::OutlinedQueueList)->badge($counts->sum()), 'setor' => Tab::make('Setor')->icon(Heroicon::OutlinedArrowDownTray)->badge($counts['setor'] ?? 0)->modifyQueryUsing(fn (Builder $query): Builder => $query->where('tipe', 'setor')), 'tarik' => Tab::make('Tarik')->icon(Heroicon::OutlinedArrowUpTray)->badge($counts['tarik'] ?? 0)->modifyQueryUsing(fn (Builder $query): Builder => $query->where('tipe', 'tarik'))];
     }
 
     protected function getHeaderActions(): array
