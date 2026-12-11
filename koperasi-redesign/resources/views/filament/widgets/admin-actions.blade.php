@@ -69,7 +69,7 @@
                     </ul>
                 @endif
 
-                @if ($counts[$activeTab] > count($items))
+                @if (($tabs[$activeTab]['always_show_all'] ?? false) || $counts[$activeTab] > count($items))
                     <a class="primkop-action-all" href="{{ $tabs[$activeTab]['all_url'] }}">
                         Lihat semua ({{ number_format($counts[$activeTab], 0, ',', '.') }})
                     </a>

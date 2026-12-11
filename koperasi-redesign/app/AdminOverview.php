@@ -2,10 +2,12 @@
 
 namespace App;
 
+use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
 use App\Filament\Resources\Pesanans\PesananResource;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
 use App\Models\Anggota;
 use App\Models\Angsuran;
+use App\Models\PengajuanTarikSimpanan;
 use App\Models\Pesanan;
 use App\Models\Pinjaman;
 use App\Models\SimpananTransaksi;
@@ -26,13 +28,14 @@ class AdminOverview
         ];
     }
 
-    /** @return array{loans: int, orders: int, installments: int} */
+    /** @return array{loans: int, orders: int, installments: int, withdrawals: int} */
     public function actionCounts(): array
     {
         return [
             'loans' => Pinjaman::query()->where('status', 'diajukan')->count(),
             'orders' => Pesanan::query()->where('status', 'baru')->count(),
             'installments' => Angsuran::query()->where('status', '!=', 'lunas')->where('jatuh_tempo', '<', today()->toDateString())->count(),
+            'withdrawals' => PengajuanTarikSimpanan::query()->where('status', 'menunggu')->count(),
         ];
     }
 
@@ -60,6 +63,13 @@ class AdminOverview
                     'secondary' => $installment->pinjaman->kode.' · Angsuran '.$installment->angsuran_ke.' · '.$installment->jatuh_tempo->locale('id')->translatedFormat('d M Y'),
                     'amount' => (int) $installment->total,
                     'url' => PinjamanResource::getUrl('view', ['record' => $installment->pinjaman]),
+                ])->all(),
+            'withdrawals' => PengajuanTarikSimpanan::query()->with('anggota:id,nama')->where('status', 'menunggu')->orderBy('tanggal_pengajuan')->orderBy('id')->limit(5)->get()
+                ->map(fn (PengajuanTarikSimpanan $withdrawal): array => [
+                    'primary' => $withdrawal->anggota->nama,
+                    'secondary' => $withdrawal->tanggal_pengajuan->locale('id')->translatedFormat('d M Y'),
+                    'amount' => $withdrawal->nominal,
+                    'url' => PengajuanTarikResource::getUrl('view', ['record' => $withdrawal]),
                 ])->all(),
             default => abort(404),
         };

@@ -6,6 +6,8 @@ use App\AdminOverview;
 use App\Filament\AdminTopbar;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Resources\Anggotas\Pages\ListAnggotas;
+use App\Filament\Resources\PengajuanTariks\Pages\ListPengajuanTariks;
+use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
 use App\Filament\Resources\Pesanans\Pages\ListPesanans;
 use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
 use App\Filament\Widgets\AdminActions;
@@ -23,6 +25,7 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -137,12 +140,13 @@ class AdminDashboardWidgetsTest extends TestCase
             $running->angsurans()->create(['angsuran_ke' => 8 + $i, 'jatuh_tempo' => $due, 'pokok' => 100, 'bunga' => 10, 'total' => 110, 'status' => $status]);
         }
 
-        $this->assertSame(['loans' => 7, 'orders' => 7, 'installments' => 7], app(AdminOverview::class)->actionCounts());
+        $this->assertSame(['loans' => 7, 'orders' => 7, 'installments' => 7, 'withdrawals' => 0], app(AdminOverview::class)->actionCounts());
         $this->assertSame(7, $running->angsurans()->where('status', 'belum')->where('jatuh_tempo', '<', today())->count());
 
         $widget = Livewire::test(AdminActions::class);
         $this->assertSame('loans', $widget->instance()->activeTab);
-        $this->assertSame(['loans' => 7, 'orders' => 7, 'installments' => 7], $widget->instance()->counts);
+        $this->assertSame(['loans' => 7, 'orders' => 7, 'installments' => 7, 'withdrawals' => 0], $widget->instance()->counts);
+        $this->assertSame(4, substr_count($widget->html(), 'role="tab"'));
         $this->assertCount(5, $widget->instance()->items);
         $this->assertSame(
             array_map(fn ($loan) => $loan->kode, array_slice(array_reverse($loans), 0, 5)),
@@ -178,7 +182,7 @@ class AdminDashboardWidgetsTest extends TestCase
 
         $widget = Livewire::test(AdminActions::class);
         $this->assertSame('orders', $widget->instance()->activeTab);
-        $this->assertSame(['loans' => 0, 'orders' => 1, 'installments' => 0], $widget->instance()->counts);
+        $this->assertSame(['loans' => 0, 'orders' => 1, 'installments' => 0, 'withdrawals' => 0], $widget->instance()->counts);
         $widget->assertDontSee('Lihat semua (1)');
         $widget->call('selectTab', 'loans')->assertSee('Tidak ada pengajuan yang perlu diproses');
         $widget->call('selectTab', 'installments')->assertSee('Tidak ada angsuran yang lewat jatuh tempo');
@@ -195,6 +199,47 @@ class AdminDashboardWidgetsTest extends TestCase
         $empty->assertSee('Tidak ada pengajuan yang perlu diproses');
         $empty->call('selectTab', 'orders')->assertSee('Tidak ada pesanan baru');
         $empty->call('selectTab', 'installments')->assertSee('Tidak ada angsuran yang lewat jatuh tempo');
+    }
+
+    public function test_withdrawal_action_tab_and_navigation_badge_only_count_pending_applications(): void
+    {
+        $member = Anggota::factory()->create();
+        $applications = [];
+        foreach (['disetujui', 'ditolak'] as $status) {
+            $applications[$status] = $member->pengajuanTarikSimpanans()->create([
+                'nominal' => 100000,
+                'status' => $status,
+                'tanggal_pengajuan' => '2026-11-01',
+                'request_token' => Str::random(40),
+            ]);
+        }
+
+        $empty = Livewire::test(AdminActions::class)->call('selectTab', 'withdrawals');
+        $empty->assertSeeHtml('<span>Pengajuan tarik</span>')->assertSee('Tidak ada pengajuan tarik yang menunggu');
+        $this->assertSame(0, $empty->instance()->counts['withdrawals']);
+        $empty->assertSee('Lihat semua (0)');
+        $this->assertSame('0', PengajuanTarikResource::getNavigationBadge());
+
+        $pending = [];
+        foreach ([200000, 300000] as $amount) {
+            $pending[] = $member->pengajuanTarikSimpanans()->create([
+                'nominal' => $amount,
+                'status' => 'menunggu',
+                'tanggal_pengajuan' => '2026-11-02',
+                'request_token' => Str::random(40),
+            ]);
+        }
+
+        $widget = Livewire::test(AdminActions::class);
+        $widget->assertSet('activeTab', 'withdrawals')->assertSet('counts.withdrawals', 2);
+        $this->assertSame([200000, 300000], array_column($widget->instance()->items, 'amount'));
+        $widget->assertSee('Lihat semua (2)')->assertSee('/admin/pengajuan-tarik?tab=menunggu', false);
+        $this->assertSame('2', PengajuanTarikResource::getNavigationBadge());
+
+        $this->get('/admin/pengajuan-tarik?tab=menunggu')->assertOk();
+        Livewire::withQueryParams(['tab' => 'menunggu'])->test(ListPengajuanTariks::class)
+            ->assertCanSeeTableRecords($pending)
+            ->assertCanNotSeeTableRecords(array_values($applications));
     }
 
     public function test_charts_aggregate_twelve_calendar_months_and_zero_fill_missing_months(): void
