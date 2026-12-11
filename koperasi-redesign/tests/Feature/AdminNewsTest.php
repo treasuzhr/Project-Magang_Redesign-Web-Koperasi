@@ -266,6 +266,36 @@ class AdminNewsTest extends TestCase
             ->assertSee(asset($cover), false);
     }
 
+    public function test_editing_an_article_without_replacing_images_keeps_the_cover_and_inline_image_public(): void
+    {
+        $disk = Storage::fake('public');
+        $cover = UploadedFile::fake()->image('sampul.jpg')->storeAs('news', 'sampul.jpg', 'public');
+        $inlineImage = UploadedFile::fake()->image('isi.jpg')->storeAs('berita/isi', 'isi.jpg', 'public');
+        $inlineUrl = $disk->url($inlineImage);
+        $record = app(AdminNews::class)->save($this->input([
+            'is_published' => true,
+            'foto' => $cover,
+            'isi' => '<p>Dokumentasi kegiatan.</p><img src="'.$inlineUrl.'" alt="Foto kegiatan">',
+        ]));
+
+        Livewire::test(EditBerita::class, ['record' => $record->id])
+            ->fillForm(['judul' => 'Berita setelah diedit'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($cover, $record->fresh()->foto);
+        $disk->assertExists([$cover, $inlineImage]);
+
+        auth()->logout();
+        $this->get(route('news.show', ['slug' => $record->slug]))
+            ->assertOk()
+            ->assertSee('Berita setelah diedit')
+            ->assertSee('Dokumentasi kegiatan.')
+            ->assertSeeHtml('src="'.$disk->url($cover).'"')
+            ->assertSeeHtml('src="'.$inlineUrl.'"')
+            ->assertSeeHtml('alt="Foto kegiatan"');
+    }
+
     public function test_cover_validation_and_member_access(): void
     {
         Storage::fake('public');

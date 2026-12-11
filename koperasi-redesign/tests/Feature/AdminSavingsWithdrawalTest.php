@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\AdminSavings;
 use App\AdminSavingsWithdrawal;
 use App\Filament\Resources\PengajuanTariks\Pages\ListPengajuanTariks;
 use App\Filament\Resources\PengajuanTariks\Pages\ViewPengajuanTarik;
 use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
+use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
 use App\Models\Anggota;
 use App\Models\PengajuanTarikSimpanan;
 use App\Models\SimpananTransaksi;
@@ -120,6 +122,38 @@ class AdminSavingsWithdrawalTest extends TestCase
         $this->assertInvalid(fn () => $service->approve($application), 'status');
         $this->assertSame(2, $member->simpananTransaksis()->count());
         $this->assertSame(1, SimpananTransaksi::query()->where('pengajuan_tarik_simpanan_id', $application->id)->count());
+    }
+
+    public function test_correcting_an_approved_withdrawal_restores_balance_without_reopening_the_application(): void
+    {
+        $this->admin();
+        $member = $this->member();
+        $this->deposit($member, 100000);
+        $application = $this->application($member, 25000);
+        app(AdminSavingsWithdrawal::class)->approve($application);
+        $withdrawal = $application->transaksiSimpanan()->sole();
+
+        $this->assertSame(75000, $member->saldoSimpanan('sukarela'));
+
+        Livewire::test(ListSimpananTransaksis::class)
+            ->assertTableActionVisible('correct', $withdrawal)
+            ->callTableAction('correct', $withdrawal, ['keterangan' => 'Koreksi transaksi tarik'])
+            ->assertHasNoTableActionErrors()
+            ->assertTableActionHidden('correct', $withdrawal);
+
+        $reversal = $withdrawal->dikoreksiOleh()->sole();
+        $this->assertSame('setor', $reversal->tipe);
+        $this->assertSame('sukarela', $reversal->jenis);
+        $this->assertSame(25000, $reversal->nominal);
+        $this->assertSame($member->id, $reversal->anggota_id);
+        $this->assertSame($withdrawal->tanggal->toDateString(), $reversal->tanggal->toDateString());
+        $this->assertSame(100000, $member->saldoSimpanan('sukarela'));
+
+        $this->assertInvalid(fn () => app(AdminSavings::class)->correct($withdrawal, 'Koreksi kedua'), 'keterangan');
+        $this->assertSame(3, $member->simpananTransaksis()->count());
+        $this->assertSame(100000, $member->saldoSimpanan('sukarela'));
+        $this->assertSame('disetujui', $application->refresh()->status);
+        $this->assertTrue($application->transaksiSimpanan()->sole()->is($withdrawal));
     }
 
     public function test_approval_with_insufficient_current_balance_rolls_back_without_changes(): void
