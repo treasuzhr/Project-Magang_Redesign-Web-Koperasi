@@ -1,82 +1,62 @@
 # Konteks Proyek — Redesign Web PRIMKOP Pullahta Hankam
 
-Dokumen ringkas tentang implementasi yang ada, keputusan proyek, pekerjaan yang perlu dirapikan, dan hal yang masih menunggu konfirmasi. Jangan menganggap kebijakan yang belum dikonfirmasi sebagai keputusan koperasi.
+Dokumen ini mencatat implementasi yang tersedia, keputusan proyek, dan hal yang masih perlu dikonfirmasi koperasi.
 
 ## Stack dan Struktur
 
-- Backend/admin: PHP `^8.3`, Laravel `^13.17`, Filament `^5.11`, Livewire.
-- Frontend: Blade, Tailwind CSS `^4`, Vite `^8`.
-- Database aplikasi: MySQL; tes PHPUnit memakai SQLite `:memory:` dari `phpunit.xml`.
-- Kode utama: `app/`, `routes/web.php`, `resources/views/`, `resources/js/`, `resources/css/`, `database/migrations/`, `database/seeders/`.
-- Admin berada di `/admin`; halaman publik dan anggota menggunakan route serta view Laravel.
+- Backend memakai PHP `^8.3`, Laravel `^13.17`, Filament `^5.11`, dan Livewire. Frontend memakai Blade, Tailwind CSS `^4` dan Vite `^8`. Panel Filament berada di `/admin`.
+- Konfigurasi contoh aplikasi memakai MySQL. Tes PHPUnit memakai SQLite `:memory:` sesuai `phpunit.xml`. Rute web ada di `routes/web.php`.
 
-## Implementasi dan Keputusan Saat Ini
+## Fitur yang Tersedia
 
-### Produk dan katalog
+### Beranda dan konten publik
 
-- Kategori, produk, atau gambar rokok/tembakau tidak boleh ditampilkan atau ditambahkan kembali. Pencarian kode saat ini tidak menemukan referensi rokok/tembakau/cigarette di konfigurasi katalog, seeder, view, atau kode katalog; aset produk demo yang dirujuk bersifat generik. Dasar keputusan proyek: PP 28/2024 Pasal 434 dan PP 109/2012 Pasal 30 terkait penjualan online produk tembakau.
-- Produk aktif memiliki halaman detail; produk tidak aktif/tidak ditemukan menghasilkan 404. Admin dapat mengisi deskripsi teks biasa hingga 2.000 karakter; halaman publik menampilkan teks dengan aman dan mempertahankan baris baru.
-- Skema produk berisi kategori, nama, harga, status aktif, foto, dan deskripsi. Tidak ada kolom atau mekanisme stok; stok tidak akan dibuat.
-- Referensi kode: `config/product_categories.php`, `config/product_catalog.php`, `database/seeders/CooperativeDemoSeeder.php`, `app/DatabaseProductSource.php`, `app/Filament/Resources/Produks/ProdukResource.php`, `app/Http/Controllers/ProductController.php`, `resources/views/products/show.blade.php`.
+- **Pengurus dinamis.** Admin mengatur kelompok, urutan, periode, dan atasan. Atasan harus berasal dari periode yang sama, dan hubungan pelaporan tidak boleh membentuk siklus. Arsip menonaktifkan semua pengurus pada periode yang dipilih. Halaman Tentang mengambil pengurus aktif dan relasi atasannya dari database. Lihat `app/Models/Pengurus.php`, `app/Filament/Resources/Penguruses/`, `routes/web.php`, dan `resources/views/about/index.blade.php`.
+- **Pengaturan Situs.** Tersedia tiga tab, yaitu **Kontak dan footer**, **Banner beranda**, dan **Tentang**. Pengaturan tersimpan di `SiteSetting` dan dibaca bersama nilai bawaan. Banner mendukung 1–5 gambar dengan urutan yang dapat diatur. Dua gambar atau lebih tampil sebagai slider, satu gambar tampil statis, dan jika tidak ada gambar yang bisa dimuat, beranda memakai gambar bawaan. Lihat `app/Filament/Pages/PengaturanSitus.php`, `app/SiteContent.php`, `resources/views/welcome.blade.php`, dan `resources/js/landing/hero-slider.js`.
+- **Jumlah anggota beranda.** Angka berasal dari anggota berstatus aktif. Di bawah 10 tampil angka tepat, dari 10 sampai 49 dibulatkan ke bawah ke kelipatan 5, dan mulai 50 ke kelipatan 10. Hasil pembulatan memakai akhiran `+`. Lihat `app/AnggotaCount.php`, `app/SiteContent.php`, dan `tests/Feature/SiteContentTest.php`.
+- **Error dan validasi.** Halaman error HTML di luar panel admin memakai templat kustom untuk 403, 404, 419, 429, 500, dan 503 dengan kode status asli. Validasi berbahasa Indonesia memakai locale `id` serta pesan khusus pada sejumlah form. Lihat `bootstrap/app.php`, `resources/views/errors/page.blade.php`, `lang/id/validation.php`, dan `tests/Feature/ErrorPagesAndValidationTest.php`.
 
-### Keranjang, checkout, dan pesanan
+### Katalog, pesanan, dan berita
 
-- Keranjang belanja disimpan di browser melalui `localStorage` (`primkop.cart.v1`), bukan di tabel database. Saat tamu menambah produk, pilihan sementara disimpan di session; setelah login dan kembali ke keranjang, JavaScript menambahkan pilihan itu ke keranjang browser.
-- Tombol **Buat pesanan** mengirim item ke `POST /checkout`. `Checkout::place()` memeriksa produk masih aktif, lalu dalam transaksi database membuat satu baris `pesanans` dan baris terkait di `pesanan_items`. Status awal `baru`; `metode_bayar` bernilai `null`. Tidak ada pemrosesan pembayaran online atau pengiriman pesanan ke WhatsApp di alur checkout.
-- Setelah berhasil, anggota diarahkan ke detail pesanan dan keranjang browser dikosongkan. Tabel pesanan memang tersedia dan admin dapat melihat serta mengubah statusnya di `/admin/pesanan`. Apakah alur pencatatan/pemrosesan tersebut akan dipakai secara operasional belum diputuskan.
-- Referensi kode: `resources/js/modules/cart-store.js`, `resources/js/cart.js`, `app/Http/Controllers/CartController.php`, `app/Checkout.php`, `app/Models/Pesanan.php`, `database/migrations/2026_11_09_022857_create_cooperative_tables.php`, `app/Filament/Resources/Pesanans/`.
+- **Katalog.** Produk aktif memiliki halaman detail. Produk nonaktif atau tidak ditemukan menghasilkan 404. Deskripsi produk berupa teks biasa hingga 2.000 karakter dan tampilan publik mempertahankan baris baru. Lihat `app/Filament/Resources/Produks/ProdukResource.php`, `app/Http/Controllers/ProductController.php`, dan `resources/views/products/show.blade.php`.
+- **Checkout.** Keranjang disimpan di `localStorage` dengan kunci `primkop.cart.v1`. Saat tamu menambah produk, pilihan sementara disimpan di sesi dan dimasukkan ke keranjang setelah masuk. Checkout memeriksa produk aktif dan mencatat pesanan beserta item dalam satu transaksi database. Status awal `baru` dan `metode_bayar` bernilai `null`. Setelah berhasil, anggota diarahkan ke detail dan keranjang dikosongkan. Admin memproses status di `/admin/pesanan`. Lihat `resources/js/modules/cart-store.js`, `resources/js/cart.js`, `app/Http/Controllers/CartController.php`, `app/Checkout.php`, dan `app/Filament/Resources/Pesanans/`.
+- **Berita.** RichEditor menyimpan gambar isi di disk `public` dalam `berita/isi`. Format yang diizinkan JPG, PNG, dan WebP hingga 2 MB. Isi disanitasi, tautan memakai `rel="noopener noreferrer"`, dan teks lama dirender sebagai paragraf aman. Slug dibuat unik saat berita dibuat dan dapat diubah manual. Edit judul tanpa mengganti foto mempertahankan sampul dan gambar isi di detail publik. Tinggi maksimum gambar 320 px di pratinjau editor dan 480 px di isi publik. Lihat `app/AdminNews.php`, `app/DatabaseNewsSource.php`, `app/Filament/Resources/Beritas/`, `resources/css/news-detail.css`, dan `tests/Feature/AdminNewsTest.php`.
 
-### Berita
+### Simpanan, pinjaman, dan laporan
 
-- Admin memakai RichEditor Filament; gambar isi disimpan pada disk `public` di `berita/isi`. Unggahan isi hanya JPG/PNG/WebP, maksimum 2 MB; SVG tidak diizinkan.
-- Isi disanitasi sebelum ditampilkan, dengan elemen dan atribut terbatas; tautan memakai `rel="noopener noreferrer"`. Konten lama berbentuk teks biasa tetap diubah menjadi paragraf aman.
-- Slug dibuat unik dari judul saat berita dibuat. Mengubah judul tidak mengubah slug yang tersimpan; admin tetap dapat mengubah slug secara manual.
-- Pratinjau gambar editor dibatasi tinggi 320 px; gambar isi artikel publik maksimal 480 px dan responsif.
-- Referensi kode: `app/Filament/Resources/Beritas/BeritaResource.php`, `app/AdminNews.php`, `app/DatabaseNewsSource.php`, `resources/views/news/show.blade.php`, `resources/css/filament/admin/theme.css`, `resources/css/news-detail.css`.
+- **Koreksi simpanan.** Admin mencatat transaksi pembalik dengan jenis, nominal, anggota, dan tanggal yang sama serta arah yang berlawanan. Tautan unik `koreksi_dari_id` mengizinkan satu koreksi per transaksi asli. Pembalik tidak dapat dikoreksi dan koreksi yang akan membuat saldo negatif ditolak. Aksi **Ubah catatan** hanya menyunting keterangan. Lihat `app/AdminSavings.php`, `app/Models/SimpananTransaksi.php`, dan `app/Filament/Resources/SimpananTransaksis/`.
+- **Pengajuan tarik sukarela.** Anggota bisa mengajukan penarikan dan melihat statusnya. Saldo tersedia dikurangi nominal pengajuan `menunggu`. Persetujuan admin membuat satu transaksi tarik sukarela yang terhubung melalui `pengajuan_tarik_simpanan_id`. Penolakan tidak membuat transaksi. Koreksi transaksi dari pengajuan yang disetujui mengembalikan saldo, sementara status pengajuan tetap `disetujui`. Lihat `app/Http/Controllers/AnggotaController.php`, `app/AdminSavingsWithdrawal.php`, `app/Models/PengajuanTarikSimpanan.php`, `app/Filament/Resources/PengajuanTariks/`, dan `tests/Feature/AdminSavingsWithdrawalTest.php`.
+- **Perlu tindakan.** Kartu **Pengajuan tarik** menghitung pengajuan berstatus `menunggu` dan membuka daftar Pengajuan Tarik pada tab Menunggu. Badge sidebar Pengajuan Tarik memakai hitungan status yang sama. Lihat `app/AdminOverview.php`, `app/Filament/Widgets/AdminActions.php`, `resources/views/filament/widgets/admin-actions.blade.php`, dan `app/Filament/Resources/PengajuanTariks/PengajuanTarikResource.php`.
+- **Pinjaman flat.** `LoanSimulator` menghitung jasa bulanan dari pokok awal dikalikan tarif per bulan. Pada jadwal pencairan, sisa pembulatan pokok masuk ke angsuran terakhir. Tarif per jenis berasal dari `bunga_persen_per_bulan` di tabel `pinjaman_jenis` dan disalin ke pengajuan. Lihat `app/LoanSimulator.php`, `app/Models/PinjamanJenis.php`, `app/LoanApplication.php`, dan `app/AdminLoans.php`.
+- **CSV.** Admin dapat mengekspor anggota, transaksi simpanan, SHU per anggota, dan pesanan. Impor CSV simpanan dan SHU menampilkan hasil pemeriksaan dalam pratinjau sebelum Konfirmasi. Lihat `app/Http/Controllers/AdminCsvExportController.php`, `routes/web.php`, `app/SavingsCsvImporter.php`, dan `app/ShuCsvImporter.php`.
+- **SHU.** Perhitungan dilakukan di luar aplikasi. Sistem mengimpor hasil per anggota dan tahun dengan templat tetap yang ditentukan oleh `ShuCsvImporter`. Nilai `total_shu` dari file dipertahankan. Selisih maksimal Rp10 dari jumlah SHU komponen diterima dan dicatat sebagai rekonsiliasi internal. Periode draf hanya tersedia di admin. Setelah ditetapkan, daftar tahun dan detail tersedia bagi anggota dan tahun terkunci dari impor ulang. Lihat `app/ShuCsvImporter.php`, `app/Filament/Resources/ShuPeriodes/`, dan `app/MemberOverview.php`.
 
-### SHU
+## Konvensi UI Admin
 
-- Perhitungan SHU dilakukan manual oleh koperasi di luar sistem. Admin mengimpor CSV per anggota per tahun melalui dua tahap: pratinjau, lalu Konfirmasi.
-- Header template tetap: `nip, tahun, simpanan_pokok, simpanan_wajib, shu_simpanan_wajib, simpanan_sukarela, shu_simpanan_sukarela, jumlah_belanja, shu_belanja, jasa_sipa_angg, shu_jasa_sipa_angg, jasa_sipa_sus, shu_jasa_sipa_sus, shu_jasa_umum, total_shu`.
-- Rinciannya mengikuti tujuh komponen: Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela, Jumlah Belanja, Jasa Sipa Angg, Jasa Sipa Sus, dan Jasa Umum. `total_shu` berasal dari file dan disimpan apa adanya; selisih maksimal Rp10 dari jumlah kolom SHU komponen diterima serta dicatat sebagai rekonsiliasi internal.
-- Hasil memakai tabel `shu_anggotas` dan periode `shu_periodes` yang sudah ada. Draf belum terlihat anggota; setelah ditetapkan, hasil terlihat dan tahun terkunci dari impor ulang. Periode tetap dipakai sebagai wadah tahun/status; data parameter yang masih dipakai menyimpan laporan impor dan rincian saldo.
-- Fitur simulasi/Hitung SHU tidak ada di kode saat ini; penghapusannya tercatat dalam riwayat Git. Halaman anggota hanya membaca hasil periode berstatus `ditetapkan`.
-- Referensi kode: `app/ShuCsvImporter.php`, `app/Filament/Resources/ShuPeriodes/`, `app/MemberOverview.php`, `resources/views/filament/shu/`.
+- Tab berbentuk pil. Pada tab yang memiliki ikon, ikon hanya tampil saat tab aktif. Gaya global input dan tombol serta aturan tab ada di `resources/css/filament/admin/theme.css`, yang dimuat oleh `app/Providers/Filament/AdminPanelProvider.php`.
+- Form Produk memakai dua kartu, **Informasi produk** serta **Foto dan status**. Lihat `app/Filament/Resources/Produks/ProdukResource.php` dan `tests/Feature/AdminCatalogTest.php`.
+- Uji perubahan CSS global di semua halaman admin, termasuk tabel Pinjaman pada beberapa lebar layar. Riwayat `theme.css` menunjukkan aturan `table-layout: fixed` dan lebar kolom Pinjaman pernah ditambahkan lalu dicabut (`0985296` dan `c64c3ff`). Kerusakan visual yang dilaporkan saat itu belum diverifikasi dari tes.
 
-### Simpanan
+## Keputusan dan Batas
 
-- Transaksi tidak diedit atau dihapus. Koreksi membuat transaksi pembalik tertaut ke transaksi asli melalui `koreksi_dari_id` yang nullable dan unik.
-- Satu transaksi hanya dapat dikoreksi sekali; transaksi pembalik tidak dapat dikoreksi. Pembuatan koreksi memakai transaksi database dan penguncian baris, serta meminta konfirmasi dengan ringkasan transaksi.
-- Pembalik mengambil anggota, jenis, nominal, dan tanggal transaksi asli. Tabel memberi label status koreksi. Aksi **Ubah catatan** hanya mengubah keterangan, bukan angka atau detail transaksi lainnya.
-- Penarikan biasa tetap dibatasi saldo jenis simpanan. Koreksi yang perlu menarik lebih dari saldo ditolak, sehingga alur ini tidak membuat saldo negatif.
-- Referensi kode: `app/AdminSavings.php`, `app/Models/SimpananTransaksi.php`, `app/Filament/Resources/SimpananTransaksis/SimpananTransaksiResource.php`, migration `2026_12_06_000001_add_correction_link_to_simpanan_transaksis.php`.
+- Admin dapat mengubah status anggota. Fitur hapus anggota dinonaktifkan di `app/Filament/Resources/Anggotas/AnggotaResource.php` dan dicakup oleh `tests/Feature/AdminPanelTest.php`.
+- Stok produk ditunda dan belum ada di skema katalog. Produk rokok atau tembakau dikeluarkan dari katalog dan tidak ditambahkan kembali. Lihat `config/product_catalog.php`, `database/migrations/2026_11_09_022857_create_cooperative_tables.php`, dan `tests/Feature/ProductCatalogTest.php`.
+- Alur proyek menempatkan pembayaran dan pengambilan pesanan di koperasi. Checkout hanya mencatat pesanan dan menampilkan petunjuk pengambilan di Def.MART serta konfirmasi pembayaran saat pengambilan. Jam dan praktik di lokasi belum diverifikasi. Lihat `app/Checkout.php`, `app/Http/Controllers/CartController.php`, dan `resources/views/cart/index.blade.php`.
+- Ketentuan proyek menyamakan besaran Simpanan Pokok untuk semua anggota. Seeder memakai nominal pokok yang sama untuk anggota demo. Besaran resmi dan penerapannya untuk anggota riil belum diverifikasi. Penarikan biasa dan pengajuan tarik hanya tersedia untuk Simpanan Sukarela. Lihat `database/seeders/CooperativeDemoSeeder.php`, `app/AdminSavings.php`, dan `app/AdminSavingsWithdrawal.php`.
 
-## Perlu Dirapikan
+## Menunggu Konfirmasi Koperasi
 
-- Teks checkout masih menyiratkan alur pembayaran/pengambilan yang belum dikonfirmasi:
-  - `app/Checkout.php`: `PAYMENT_NOTICE` berisi “Pembayaran dikonfirmasi saat pengambilan”; `app/Http/Controllers/CartController.php` mengirimkannya ke view.
-  - `resources/views/cart/index.blade.php`: menampilkan pemberitahuan itu serta “Ambil sendiri di Def.MART. Jam kerja: 07:30 sampai 15:00.”; tombolnya bertuliskan “Lanjut pemesanan” dan “Buat pesanan”.
-  - `app/Http/Controllers/CartController.php`: setelah pesanan dibuat, pesan status menyatakan “Silakan ambil di Def.MART setelah status Siap diambil.”
-- Konfirmasi dahulu apakah lokasi, jam, proses pengambilan, serta cara pembayaran tersebut benar. Kode checkout tidak memproses pembayaran; `metode_bayar` pesanan belum diisi.
-- Istilah “Metode pembayaran” pada `resources/views/anggota/pinjaman/ajukan.blade.php` dan aturan terkait di `app/Http/Requests/StoreLoanApplicationRequest.php` merujuk ke pengajuan pinjaman, bukan pembayaran pesanan toko.
+Ketentuan resmi berikut belum diverifikasi.
 
-## Pembagian Kerja
+- **Pinjaman.** Plafon dan tenor maksimal per jenis, tarif jasa flat, serta format resmi potong gaji. Plafon dan tenor di seeder hanya untuk demo. Tarif demo per bulan di `database/seeders/CooperativeDemoSeeder.php` adalah Toko 2%, USP 1%, dan USP Khusus 1%. Konfirmasi pula kebutuhan asuransi dan penggunaan istilah margin murabahah untuk USP Khusus. Portal saat ini menampilkan bagian dokumen akad murabahah di `resources/views/anggota/pinjaman/detail.blade.php`.
+- **Simpanan.** Besaran Simpanan Wajib dan pihak yang menetapkan, aturan tarik sukarela termasuk minimum tarik, batas per periode dan saldo minimum tersisa, serta pencairan saat pensiun, pindah, atau keluar.
+- **Pesanan.** Jam dan prosedur pengambilan, metode pembayaran yang diterima, dan penanda pesanan sudah dibayar di admin.
+- **SHU, pengurus, dan hosting.** Arti komponen “Jasa Sipa Angg” dan “Jasa Sipa Sus”, susunan pengurus terbaru, serta hosting dan deployment.
 
-- Rekan tim menangani tampilan halaman anggota dan pengajuan tarik simpanan sukarela di sisi anggota.
-- Saya menangani backend, panel admin, dan halaman publik. Jangan mengubah tampilan halaman anggota tanpa koordinasi.
+## Aturan Kerja
 
-## Menunggu Konfirmasi Koperasi/Mentor
-
-- Besaran Simpanan Wajib dan pihak yang menetapkannya; aturan penarikan Sukarela; serta pencairan simpanan saat anggota pensiun, pindah, atau keluar.
-- Plafon, tenor, dan jasa pinjaman; format resmi potong gaji.
-- Arti komponen “Jasa Sipa Angg” dan “Jasa Sipa Sus”.
-- Kebijakan koperasi mengenai produk rokok/tembakau, hosting, dan deployment.
-- Bentuk halaman SHU anggota: daftar per tahun lalu detail, atau bentuk lain.
-- Apakah pesanan dari web perlu dicatat dan ditindaklanjuti petugas di admin, serta metode pembayarannya (tunai, potong gaji, atau dicatat petugas). Saat ini kode sudah mencatat pesanan ke database; keputusan operasional tetap menunggu konfirmasi.
-
-## Aturan Pengembangan
-
-- Jangan menyentuh `.env`; jangan login, mengisi captcha, atau mereset password.
-- Jangan menjalankan seeder, `migrate:fresh`, atau `db:wipe` pada database lokal. Setelah `git pull` yang membawa migration baru, jalankan `php artisan migrate` pada database yang dituju; jangan memakai `migrate:fresh` pada data manual.
-- Jalankan tes dengan `php -d memory_limit=512M vendor/bin/phpunit`; `php artisan test` dapat gagal karena batas memori 128 MB. Jalankan `npm run build` untuk perubahan frontend.
-- Jangan commit atau push. Jangan mencantumkan nama atau NIP/NRP anggota asli di dokumentasi maupun data demo.
+- Jalankan tes dengan `php -d memory_limit=512M vendor/bin/phpunit`. Pertahankan cakupan dan kekuatan asersi tes yang ada.
+- Gunakan `npm run dev` saat mengembangkan aset dengan server Vite. Gunakan `npm run build` untuk memperbarui aset terkompilasi saat server Vite tidak dipakai. Jika tampilan belum berubah, periksa apakah halaman masih memakai hasil build lama. Lihat `package.json` dan `vite.config.js`.
+- Jalankan migrasi atau seeder pada database lokal hanya dengan izin. Jangan jalankan `migrate:fresh` atau `db:wipe` pada data manual. Jangan ubah `.env`, login, mengisi captcha, atau mereset kata sandi. Jangan commit atau push tanpa instruksi.
+- Pakai data demo fiktif. Nama maupun NIP/NRP anggota asli tidak boleh dimasukkan ke dokumentasi, tes, atau data demo.
+- Koordinasikan perubahan view dan CSS sisi anggota dengan rekan yang mengerjakannya di branch lain. Lingkup kerja di sini mencakup backend, panel admin, dan halaman publik.
