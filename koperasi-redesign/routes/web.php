@@ -110,6 +110,8 @@ Route::middleware(['auth', 'role:anggota'])->group(function () {
     Route::delete('/anggota/ubah-avatar', [AnggotaController::class, 'deleteAvatar'])->name('anggota.avatar.delete');
 
     Route::get('/anggota/simpanan', [AnggotaController::class, 'savingsRedirect'])->name('anggota.simpanan.index');
+    Route::post('/anggota/simpanan/tarik', [AnggotaController::class, 'submitSavingsWithdrawal'])
+        ->middleware('throttle:savings-withdrawal')->block(10, 10)->name('anggota.simpanan.withdrawal.store');
     Route::get('/anggota/simpanan/{jenis}/{tahun}', [AnggotaController::class, 'savingsDetail'])
         ->whereNumber('tahun')
         ->name('anggota.simpanan.detail');

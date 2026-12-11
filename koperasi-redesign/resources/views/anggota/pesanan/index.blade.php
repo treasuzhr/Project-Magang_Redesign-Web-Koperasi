@@ -5,7 +5,7 @@
     @include('anggota.partials.pesanan-styles')
 
     <div class="member-shell page-width">
-        <x-anggota.sidebar :member="$member" active="pesanan" />
+        <x-anggota.sidebar active="pesanan" />
 
         <div class="member-main member-orders">
             <x-anggota.page-header
@@ -22,6 +22,7 @@
                 :rows="$rows"
                 :paginator="$paginator"
                 empty-text="Belum ada pesanan."
+                :container-min-width="960"
                 stack-mobile
                 table-class="member-orders-table"
             />

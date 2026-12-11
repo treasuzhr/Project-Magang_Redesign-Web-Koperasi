@@ -1,6 +1,211 @@
-@props(['tableId', 'caption', 'columns', 'rows', 'emptyText' => 'Belum ada data.', 'title' => null, 'stackMobile' => false, 'showControls' => true, 'footerRows' => [], 'tableClass' => '', 'paginator' => null])
+@props(['tableId', 'caption', 'columns', 'rows', 'emptyText' => 'Belum ada data.', 'title' => null, 'stackMobile' => false, 'showControls' => true, 'footerRows' => [], 'tableClass' => '', 'paginator' => null, 'containerMinWidth' => null, 'stackLayout' => null])
 
-<section class="member-table-card member-reveal" data-reveal @if ($showControls && $paginator === null) data-member-table="{{ $tableId }}" @endif>
+@if ($containerMinWidth !== null)
+    <style>
+        @container member-table (max-width: {{ (int) $containerMinWidth - 1 }}px) {
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table,
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody,
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tfoot {
+                display: block;
+                width: 100%;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table thead {
+                display: none;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-areas: none;
+                margin-bottom: 12px;
+                padding: 8px;
+                border: 1px solid #e8eee6;
+                border-radius: 20px;
+                background: #fff;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td {
+                display: flex;
+                grid-area: auto;
+                min-width: 0;
+                min-height: 56px;
+                flex-direction: column;
+                align-items: flex-start;
+                justify-content: center;
+                gap: 5px;
+                padding: 10px 12px;
+                border-bottom: 0;
+                overflow-wrap: anywhere;
+                text-align: left;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td::before {
+                color: #64746a;
+                content: attr(data-label);
+                font-size: .72rem;
+                font-weight: 600;
+                line-height: 1.25;
+                text-align: left;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="action"] {
+                grid-column: 1 / -1;
+                align-items: stretch;
+                border-top: 1px solid #edf1eb;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="action"]::before,
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="number"] {
+                display: none;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-empty] {
+                display: block;
+                margin: 0;
+                padding: 0;
+                border: 0;
+                background: transparent;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-empty] td {
+                display: block;
+                min-height: 110px;
+                text-align: center;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tfoot tr {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 12px;
+                border-radius: 16px;
+                background: #edf7dd;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tfoot th {
+                flex: 1;
+                text-align: left;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tfoot td {
+                padding: 0;
+                border: 0;
+            }
+
+            .member-table-card[data-table-container="{{ $tableId }}"] .member-table tfoot td.member-table__footer-empty {
+                display: none;
+            }
+
+            @if ($stackLayout === 'loan-history')
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] {
+                    grid-template-areas:
+                        "application_number status"
+                        "loan_type date"
+                        "total term"
+                        "remaining remaining"
+                        "action action";
+                    gap: 0 8px;
+                    padding: 8px 12px;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td {
+                    display: grid;
+                    align-content: start;
+                    gap: 5px;
+                    padding: 12px 8px;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="number"] {
+                    position: absolute;
+                    width: 1px;
+                    height: 1px;
+                    padding: 0;
+                    overflow: hidden;
+                    clip: rect(0, 0, 0, 0);
+                    clip-path: inset(50%);
+                    white-space: nowrap;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="application_number"] {
+                    grid-area: application_number;
+                    font-weight: 700;
+                    overflow-wrap: anywhere;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="status"] {
+                    grid-area: status;
+                    justify-items: end;
+                    align-content: start;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="status"]::before {
+                    content: none;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="loan_type"] {
+                    grid-area: loan_type;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="date"] {
+                    grid-area: date;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="total"] {
+                    grid-area: total;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="term"] {
+                    grid-area: term;
+                    font-weight: 400;
+                    white-space: normal;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="remaining"] {
+                    grid-area: remaining;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="action"] {
+                    grid-area: action;
+                    align-items: stretch;
+                    padding: 12px 8px 4px;
+                }
+            @endif
+        }
+
+        @if ($stackLayout === 'loan-history')
+            @container member-table (min-width: 640px) and (max-width: {{ (int) $containerMinWidth - 1 }}px) {
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="action"] {
+                    justify-items: end;
+                }
+
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="action"] .member-table-action {
+                    width: auto;
+                }
+            }
+
+            @container member-table (max-width: 639px) {
+                .member-table-card[data-table-container="{{ $tableId }}"] .member-table tbody tr[data-table-row] td[data-column="action"] .member-table-action {
+                    width: 100%;
+                }
+            }
+        @endif
+    </style>
+@endif
+
+<section
+    @class([
+        'member-table-card',
+        'member-reveal',
+        '@container/member-table' => $containerMinWidth !== null,
+        'member-table-card--container-query' => $containerMinWidth !== null,
+    ])
+    data-reveal
+    @if ($containerMinWidth !== null) data-table-container="{{ $tableId }}" data-table-min-width="{{ $containerMinWidth }}" @endif
+    @if ($stackLayout !== null) data-stack-layout="{{ $stackLayout }}" @endif
+    @if ($showControls && $paginator === null) data-member-table="{{ $tableId }}" @endif
+>
     @if ($title !== null)
         <h2 class="member-table-card__title">{{ $title }}</h2>
     @endif
@@ -12,7 +217,7 @@
         @endif
     @endif
     <div class="member-table-wrap{{ $stackMobile ? ' member-form-table-wrap' : '' }}">
-        <table @class(['member-table', 'member-table--stack-mobile' => $stackMobile, $tableClass])>
+        <table @class(['member-table', 'member-table--stack-mobile' => $stackMobile, 'member-table--container-responsive' => $containerMinWidth !== null, $tableClass])>
             <caption class="member-sr-only">{{ $caption }}</caption>
             <thead>
                 <tr>
@@ -29,7 +234,14 @@
                                 $key = $column['key'];
                                 $align = $column['align'] ?? 'left';
                             @endphp
-                            <td class="member-table__{{ $align }}" data-column="{{ $key }}" @if ($stackMobile) data-label="{{ $column['label'] }}" @endif>
+                            <td
+                                @class([
+                                    'member-table__'.$align,
+                                    '@[1000px]/member-table:whitespace-nowrap' => $containerMinWidth !== null && ! empty($column['nowrap']),
+                                ])
+                                data-column="{{ $key }}"
+                                @if ($stackMobile || $containerMinWidth !== null) data-label="{{ $column['label'] }}" @endif
+                            >
                                 @if ($key === 'action')
                                     @if (! empty($row['action_links']))
                                         <div class="member-table-actions">
@@ -56,7 +268,7 @@
                                             @else
                                                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 15.5 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                                             @endif
-                                            <span>{{ $column['action_label'] ?? 'Lihat detail' }}</span>
+                                            <span @class(['@[1000px]/member-table:hidden' => ! empty($column['compact_action'])])>{{ $column['action_label'] ?? 'Lihat detail' }}</span>
                                         </a>
                                     @elseif (! empty($row['action_text']))
                                         <span>{{ $row['action_text'] }}</span>
@@ -74,7 +286,7 @@
                                 @elseif ($key === 'nip')
                                     <x-anggota.masked-id :value="$row[$key]" />
                                 @else
-                                    {{ $row[$key] }}
+                                    {{ $row[$key] }}{{ $column['suffix'] ?? '' }}
                                 @endif
                             </td>
                         @endforeach
@@ -99,7 +311,13 @@
                                         {{ $footerRow['label'] ?? $footerRow[$key] ?? '' }}
                                     </th>
                                 @elseif ($columnIndex >= $labelSpan)
-                                    <td class="member-table__{{ $column['align'] ?? 'left' }}">
+                                    <td
+                                        @class([
+                                            'member-table__'.($column['align'] ?? 'left'),
+                                            'member-table__footer-empty' => empty($footerRow[$key] ?? null),
+                                        ])
+                                        data-column="{{ $key }}"
+                                    >
                                         @if (($column['format'] ?? null) === 'currency' && is_numeric($footerRow[$key] ?? null))
                                             <span class="member-table__amount">Rp {{ number_format((float) $footerRow[$key], 0, ',', '.') }}</span>
                                         @else

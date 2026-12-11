@@ -4,7 +4,7 @@
     @include('anggota.partials.pinjaman-styles')
 
     <div class="member-shell page-width">
-        <x-anggota.sidebar :member="$member" active="pinjaman" />
+        <x-anggota.sidebar active="pinjaman" />
 
         <div class="member-main">
             <x-anggota.page-header eyebrow="Pinjaman" title="Halaman" accent="Pinjaman" />

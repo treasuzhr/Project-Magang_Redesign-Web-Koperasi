@@ -65,9 +65,10 @@ class AdminDashboardWidgetsTest extends TestCase
             }
         }
         $this->assertNotContains('Akun saya', $labels);
-        $this->assertCount(12, $labels);
+        $this->assertCount(13, $labels);
         $this->assertContains('Pengurus', $labels);
         $this->assertContains('Pengaturan Situs', $labels);
+        $this->assertContains('Pengajuan Tarik', $labels);
         $this->assertTrue(Filament::getPanel('admin')->isSidebarCollapsibleOnDesktop());
         $topbar = Livewire::test(AdminTopbar::class)->assertSee('Buka atau tutup sidebar')->assertDontSee('Primkop Admin');
         $topbar->assertSee('Admin Pengujian')->assertSee('Akun saya')->assertSee('Keluar');

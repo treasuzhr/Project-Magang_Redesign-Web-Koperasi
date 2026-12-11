@@ -6,13 +6,17 @@ use App\Http\Requests\StoreLoanApplicationRequest;
 use App\LoanApplication;
 use App\LoanSimulator;
 use App\MemberOverview;
+use App\Models\Anggota;
 use App\Models\Dokumen;
 use App\Models\Pesanan;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
+use App\Models\PengajuanTarikSimpanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -28,17 +32,14 @@ class AnggotaController extends Controller
 {
     private const SAVINGS_TYPES = ['pokok', 'wajib', 'sukarela', 'khusus', 'setor', 'tarik'];
 
-    public function avatarEdit(): View|RedirectResponse
+    public function avatarEdit(Request $request): View
     {
-        $member = [
-            'name' => auth()->user()->name,
-            'nip' => '199008022018021001',
-            'jabatan' => 'Pranata Komputer Pelaksana Lanjutan / Mahir',
-            'avatar_url' => null,
-        ];
+        $anggota = $request->user()->anggota;
+        abort_unless($anggota !== null, 403);
+
         $avatarConfig = config('member-avatar');
 
-        return view('anggota.ubah-avatar', compact('member', 'avatarConfig'));
+        return view('anggota.ubah-avatar', compact('avatarConfig'));
     }
 
     public function uploadAvatar(Request $request): RedirectResponse
@@ -65,16 +66,46 @@ class AnggotaController extends Controller
             return back()->withErrors($validator);
         }
 
+        $anggota = $request->user()->anggota;
+        abort_unless($anggota !== null, 403);
+
+        $avatar = $validator->validated()['avatar'];
+        $oldPath = $anggota->avatar_path;
+        $path = $avatar->store('avatars', 'public');
+        if ($path === false) {
+            return back()->withErrors(['avatar' => 'Foto gagal disimpan. Coba lagi.']);
+        }
+
+        $anggota->avatar_path = $path;
+        $anggota->save();
+
+        if (is_string($oldPath) && str_starts_with($oldPath, 'avatars/')) {
+            Storage::disk('public')->delete($oldPath);
+        }
+
         RateLimiter::clear($limiterKey);
 
-        // TODO: simpan avatar ke data asli
         return redirect()->route('anggota.avatar.edit')->with('status', 'Foto profil berhasil diperbarui.');
     }
 
     public function deleteAvatar(Request $request): RedirectResponse
     {
-        // TODO: hapus avatar dari data asli
-        return redirect()->route('anggota.avatar.edit')->with('status', 'Belum ada foto profil untuk dihapus.');
+        $anggota = $request->user()->anggota;
+        abort_unless($anggota !== null, 403);
+
+        $path = $anggota->avatar_path;
+        if (! $path) {
+            return redirect()->route('anggota.avatar.edit')->with('status', 'Belum ada foto profil untuk dihapus.');
+        }
+
+        $anggota->avatar_path = null;
+        $anggota->save();
+
+        if (str_starts_with($path, 'avatars/')) {
+            Storage::disk('public')->delete($path);
+        }
+
+        return redirect()->route('anggota.avatar.edit')->with('status', 'Foto profil berhasil dihapus.');
     }
 
     public function dashboard(Request $request, MemberOverview $overview): View
@@ -142,7 +173,8 @@ class AnggotaController extends Controller
             'sukarela' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
                 ['key' => 'year', 'label' => 'Tahun'],
-                ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
+                ['key' => 'deposits', 'label' => 'Setoran', 'align' => 'right', 'format' => 'currency'],
+                ['key' => 'withdrawals', 'label' => 'Penarikan', 'align' => 'right', 'format' => 'currency'],
                 ['key' => 'action', 'label' => 'Aksi', 'align' => 'center'],
             ],
             'khusus' => [
@@ -164,10 +196,14 @@ class AnggotaController extends Controller
                 ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
             ],
         ];
+        $emptyText = $jenis === 'sukarela' ? 'Belum ada transaksi simpanan sukarela.' : 'Belum ada data.';
 
-        $paginator = in_array($jenis, ['wajib', 'sukarela', 'khusus', 'setor'], true)
-            ? $overview->savingsYears($anggota, $savingType, $tipe, $tahun, $perPage)
-            : $overview->savingsHistory($anggota, $savingType, $tipe, $tahun, $perPage);
+        $paginator = match ($jenis) {
+            'tarik' => $this->savingsWithdrawalHistory($request, $anggota, $perPage),
+            'sukarela' => $this->savingsVoluntaryYears($anggota, $tipe, $tahun, $perPage),
+            'wajib', 'khusus', 'setor' => $overview->savingsYears($anggota, $savingType, $tipe, $tahun, $perPage),
+            default => $overview->savingsHistory($anggota, $savingType, $tipe, $tahun, $perPage),
+        };
         if (in_array($jenis, ['wajib', 'sukarela', 'setor'], true)) {
             $paginator->through(function (array $row) use ($savingType, $tipe, $perPage): array {
                 $row['action_url'] = route('anggota.simpanan.detail', array_filter([
@@ -185,6 +221,26 @@ class AnggotaController extends Controller
             'active' => $type === $jenis,
         ])->all();
         $balances = $overview->savings($anggota);
+        $withdrawalBalance = $jenis === 'tarik' ? $this->availableWithdrawalBalance($anggota) : null;
+        $savingsSummary = null;
+        if (in_array($jenis, ['pokok', 'wajib', 'sukarela', 'khusus'], true)) {
+            $savingsSummary = [
+                'label' => $jenis === 'sukarela' ? 'Saldo sukarela' : 'Total simpanan '.$jenis,
+                'value' => $balances['summary'][$jenis],
+                'note' => $jenis === 'sukarela'
+                    && $anggota->pengajuanTarikSimpanans()->where('status', 'menunggu')->exists()
+                        ? 'Belum termasuk pengajuan tarik yang menunggu.'
+                        : null,
+            ];
+        }
+        $withdrawalToken = null;
+        if ($jenis === 'tarik') {
+            $withdrawalToken = session()->get('savings_withdrawal_form_token');
+            if (! is_string($withdrawalToken)) {
+                $withdrawalToken = Str::random(40);
+                session()->put('savings_withdrawal_form_token', $withdrawalToken);
+            }
+        }
 
         return view('anggota.simpanan.index', [
             'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => $typeLabels[$jenis],
@@ -193,7 +249,106 @@ class AnggotaController extends Controller
             'subtitle' => $subtitles[$jenis], 'columns' => $columns[$jenis],
             'rows' => $paginator->items(), 'paginator' => $paginator, 'tabs' => $tabs,
             'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
+            'withdrawalBalance' => $withdrawalBalance, 'withdrawalToken' => $withdrawalToken,
+            'savingsSummary' => $savingsSummary, 'emptyText' => $emptyText,
         ]);
+    }
+
+    /** @return LengthAwarePaginator<int, array<string, mixed>> */
+    private function savingsVoluntaryYears(Anggota $anggota, ?string $tipe, ?int $tahun, int $perPage): LengthAwarePaginator
+    {
+        $yearExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? "CAST(strftime('%Y', tanggal) AS INTEGER)" : 'YEAR(tanggal)';
+        $paginator = $anggota->simpananTransaksis()->where('jenis', 'sukarela')
+            ->when($tipe !== null, fn ($query) => $query->where('tipe', $tipe))
+            ->when($tahun !== null, fn ($query) => $query->whereYear('tanggal', $tahun))
+            ->selectRaw($yearExpression.' AS year')
+            ->selectRaw("SUM(CASE WHEN tipe = 'setor' THEN CAST(nominal AS SIGNED) ELSE 0 END) AS deposits")
+            ->selectRaw("SUM(CASE WHEN tipe = 'tarik' THEN CAST(nominal AS SIGNED) ELSE 0 END) AS withdrawals")
+            ->selectRaw('MAX(tanggal) AS latest_date')->groupByRaw($yearExpression)
+            ->orderByDesc('latest_date')->orderByDesc('year')->paginate($perPage)->withQueryString();
+        $first = $paginator->firstItem() ?? 0;
+
+        return $paginator->through(fn ($row, int $index): array => [
+            'number' => $first + $index,
+            'year' => (int) $row->year,
+            'deposits' => (int) $row->deposits > 0 ? (int) $row->deposits : '-',
+            'withdrawals' => (int) $row->withdrawals > 0 ? (int) $row->withdrawals : '-',
+        ]);
+    }
+
+    public function submitSavingsWithdrawal(Request $request): RedirectResponse
+    {
+        $anggota = $request->user()->anggota;
+        abort_unless($anggota !== null, 403);
+
+        $formToken = $request->input('form_token');
+        $existing = is_string($formToken)
+            ? PengajuanTarikSimpanan::query()->where('request_token', $formToken)->first()
+            : null;
+        if ($existing !== null) {
+            abort_unless($existing->anggota_id === $anggota->id, 409);
+            session()->forget('savings_withdrawal_form_token');
+
+            return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
+                ->with('status', 'Pengajuan tarik berhasil dikirim.');
+        }
+
+        $expectedToken = session()->get('savings_withdrawal_form_token');
+        if (! is_string($formToken) || ! is_string($expectedToken) || ! hash_equals($expectedToken, $formToken)) {
+            return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
+                ->withErrors(['jumlah' => 'Form telah digunakan atau kedaluwarsa. Periksa jumlah, lalu kirim kembali.'])
+                ->withInput($request->only('jumlah'));
+        }
+
+        $jumlah = $request->input('jumlah');
+        $normalisasiValid = is_string($jumlah)
+            && preg_match('/^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$/D', $jumlah) === 1;
+        $normalizedAmount = $normalisasiValid ? str_replace('.', '', $jumlah) : $jumlah;
+        $request->merge(['jumlah' => $normalizedAmount]);
+
+        // TODO: Konfirmasi aturan koperasi untuk batas minimum dan saldo minimum; tidak ada aturan ini di repo.
+        try {
+            DB::transaction(function () use ($anggota, $formToken, $normalisasiValid, $normalizedAmount, $request): void {
+                $lockedAnggota = Anggota::query()->lockForUpdate()->findOrFail($anggota->id);
+                if ($lockedAnggota->pengajuanTarikSimpanans()->where('request_token', $formToken)->exists()) {
+                    return;
+                }
+
+                $availableBalance = $this->availableWithdrawalBalance($lockedAnggota);
+                $validator = Validator::make($request->only('jumlah'), [
+                    'jumlah' => ['bail', 'required', 'integer', 'min:1', 'max:'.$availableBalance],
+                ], [
+                    'jumlah.required' => 'Jumlah penarikan wajib diisi.',
+                    'jumlah.integer' => 'Masukkan jumlah bulat tanpa huruf atau angka desimal.',
+                    'jumlah.min' => 'Jumlah penarikan harus lebih dari Rp 0.',
+                    'jumlah.max' => $availableBalance > 0
+                        ? 'Jumlah melebihi saldo tersedia Rp '.number_format($availableBalance, 0, ',', '.').'. Masukkan jumlah yang lebih kecil.'
+                        : 'Saldo tersedia Rp 0. Simpanan sukarela belum mencukupi.',
+                ]);
+                if (! $normalisasiValid) {
+                    $validator->errors()->add('jumlah', 'Masukkan jumlah bulat tanpa huruf atau angka desimal.');
+                }
+                if ($validator->fails()) {
+                    throw ValidationException::withMessages($validator->errors()->toArray());
+                }
+
+                $lockedAnggota->pengajuanTarikSimpanans()->create([
+                    'nominal' => (int) $normalizedAmount,
+                    'status' => 'menunggu',
+                    'tanggal_pengajuan' => today()->toDateString(),
+                    'request_token' => $formToken,
+                ]);
+            });
+        } catch (ValidationException $exception) {
+            return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
+                ->withErrors($exception->errors())->withInput($request->only('jumlah'));
+        }
+
+        session()->forget('savings_withdrawal_form_token');
+
+        return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
+            ->with('status', 'Pengajuan tarik berhasil dikirim.');
     }
 
     public function savingsDetail(Request $request, MemberOverview $overview, string $jenis, int $tahun): View
@@ -205,19 +360,53 @@ class AnggotaController extends Controller
         $anggota->setRelation('user', $request->user());
         $paginator = $overview->savingsHistory($anggota, $jenis, $filters['tipe'] ?? null, $tahun, (int) ($filters['per_page'] ?? 10));
         $balances = $overview->savings($anggota);
+        $detailSummary = null;
+        $emptyText = 'Belum ada data.';
+        $columns = [
+            ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
+            ['key' => 'year', 'label' => 'Tahun'],
+            ['key' => 'month', 'label' => 'Bulan'],
+            ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
+        ];
+        if ($jenis === 'sukarela') {
+            $yearTotals = $anggota->simpananTransaksis()->where('jenis', 'sukarela')->whereYear('tanggal', $tahun)
+                ->selectRaw("COALESCE(SUM(CASE WHEN tipe = 'setor' THEN CAST(nominal AS SIGNED) ELSE 0 END), 0) AS deposits")
+                ->selectRaw("COALESCE(SUM(CASE WHEN tipe = 'tarik' THEN CAST(nominal AS SIGNED) ELSE 0 END), 0) AS withdrawals")
+                ->first();
+            $deposits = (int) $yearTotals->deposits;
+            $withdrawals = (int) $yearTotals->withdrawals;
+            $detailSummary = [
+                'deposits' => $this->formatRupiah($deposits),
+                'withdrawals' => $this->formatRupiah($withdrawals),
+                'net' => $this->formatRupiah($deposits - $withdrawals),
+            ];
+            $emptyText = 'Belum ada transaksi simpanan sukarela.';
+            $paginator->through(fn (array $row): array => $row + [
+                'type_label' => $row['type'] === 'tarik' ? 'Tarik' : 'Setor',
+                'formatted_amount' => $this->formatRupiah($row['amount']),
+            ]);
+            $columns = [
+                ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
+                ['key' => 'month', 'label' => 'Bulan'],
+                ['key' => 'type_label', 'label' => 'Jenis', 'format' => 'badge'],
+                ['key' => 'date', 'label' => 'Tanggal', 'format' => 'date'],
+                ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
+            ];
+        }
 
         return view('anggota.simpanan.detail', [
             'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => ucfirst($jenis),
             'tahun' => $tahun, 'rows' => $paginator->items(), 'paginator' => $paginator,
-            'emptyText' => 'Belum ada data.', 'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
+            'emptyText' => $emptyText, 'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
+            'detailSummary' => $detailSummary,
             'backUrl' => route('anggota.simpanan.tab', array_merge(array_intersect_key($filters, array_flip(['tipe', 'per_page'])), ['jenis' => $jenis, 'tahun' => $tahun])),
-            'columns' => [
-                ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
-                ['key' => 'year', 'label' => 'Tahun'],
-                ['key' => 'month', 'label' => 'Bulan'],
-                ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
-            ],
+            'columns' => $columns,
         ]);
+    }
+
+    private function formatRupiah(int $amount): string
+    {
+        return ($amount < 0 ? '-Rp ' : 'Rp ').number_format(abs($amount), 0, ',', '.');
     }
 
     /** @return array<string, mixed> */
@@ -238,6 +427,31 @@ class AnggotaController extends Controller
         ]);
     }
 
+    /** @return LengthAwarePaginator<int, array<string, mixed>> */
+    private function savingsWithdrawalHistory(Request $request, Anggota $anggota, int $perPage): LengthAwarePaginator
+    {
+        $paginator = $anggota->pengajuanTarikSimpanans()
+            ->orderByDesc('tanggal_pengajuan')->orderByDesc('id')
+            ->paginate($perPage)->withQueryString();
+        $first = $paginator->firstItem() ?? 0;
+
+        return $paginator->through(fn (PengajuanTarikSimpanan $row, int $index): array => [
+            'number' => $first + $index,
+            'nominal' => $row->nominal,
+            'tanggal_pengajuan' => $row->tanggal_pengajuan->toDateString(),
+            'status' => $row->status,
+            'catatan_admin' => $row->catatan_admin,
+        ]);
+    }
+
+    private function availableWithdrawalBalance(Anggota $anggota): int
+    {
+        $pending = $anggota->pengajuanTarikSimpanans()
+            ->where('status', 'menunggu')->sum('nominal');
+
+        return max(0, $anggota->saldoSimpanan('sukarela') - (int) $pending);
+    }
+
     public function shuIndex(Request $request, MemberOverview $overview): View
     {
         $anggota = $request->user()->anggota;
@@ -252,7 +466,7 @@ class AnggotaController extends Controller
         ])->all();
 
         return view('anggota.shu.index', [
-            'member' => $member, 'rows' => $rows, 'chartData' => $history->reverse()->values()->all(),
+            'rows' => $rows, 'chartData' => $history->reverse()->values()->all(),
             'latestShu' => $history->first(),
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
@@ -271,7 +485,7 @@ class AnggotaController extends Controller
         $detail = $overview->shuDetail($anggota, $tahun);
 
         return view('anggota.shu.detail', [
-            'member' => $overview->memberProfile($anggota), 'tahun' => $tahun, 'rows' => $detail['rows'],
+            'tahun' => $tahun, 'rows' => $detail['rows'],
             'totalRows' => [['label' => 'SHU Seluruhnya', 'label_span' => 2, 'class' => 'shu-table-total', 'amount' => '', 'shu' => $detail['total']]],
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
@@ -293,7 +507,6 @@ class AnggotaController extends Controller
         $paginator = $overview->loanList($anggota, 'berjalan', null, (int) ($filters['per_page'] ?? 10));
 
         return view('anggota.pinjaman.index', [
-            'member' => $overview->memberProfile($anggota),
             'activeLoans' => $paginator->items(), 'paginator' => $paginator,
             'columns' => $this->loanColumns(),
         ]);
@@ -312,7 +525,6 @@ class AnggotaController extends Controller
         $currency = fn (int $value): string => 'Rp '.number_format($value, 0, ',', '.');
 
         return view('anggota.pinjaman.ajukan', [
-            'member' => $overview->memberProfile($member),
             'loanTypes' => $kinds->map(fn (PinjamanJenis $kind): array => ['value' => $kind->kode, 'label' => $kind->nama])->all(),
             'loanKindData' => $kinds->keyBy('kode')->map(fn (PinjamanJenis $kind): array => [
                 'bunga_persen_per_bulan' => $kind->bunga_persen_per_bulan, 'plafon_maks' => $kind->plafon_maks,
@@ -354,7 +566,7 @@ class AnggotaController extends Controller
         $paginator = $overview->loanList($anggota, $filters['status'] ?? null, $filters['jenis'] ?? null, (int) ($filters['per_page'] ?? 10));
 
         return view('anggota.pinjaman.riwayat', [
-            'member' => $overview->memberProfile($anggota), 'rows' => $paginator->items(),
+            'rows' => $paginator->items(),
             'paginator' => $paginator, 'columns' => $this->loanColumns(),
         ]);
     }
@@ -363,15 +575,15 @@ class AnggotaController extends Controller
     private function loanColumns(): array
     {
         return [
-            ['key' => 'action', 'label' => 'Detail', 'align' => 'center', 'action_label' => 'Detail'],
+            ['key' => 'action', 'label' => 'Detail', 'align' => 'center', 'action_label' => 'Detail', 'compact_action' => true],
             ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
-            ['key' => 'application_number', 'label' => 'No. pengajuan'],
+            ['key' => 'application_number', 'label' => 'No. pengajuan', 'nowrap' => true],
             ['key' => 'loan_type', 'label' => 'Jenis pinjaman'],
-            ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'currency'],
-            ['key' => 'term', 'label' => 'Tenor'],
-            ['key' => 'remaining', 'label' => 'Sisa', 'align' => 'right', 'format' => 'currency'],
+            ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'currency', 'nowrap' => true],
+            ['key' => 'term', 'label' => 'Tenor', 'align' => 'center', 'suffix' => ' bulan', 'nowrap' => true],
+            ['key' => 'remaining', 'label' => 'Sisa', 'align' => 'right', 'format' => 'currency', 'nowrap' => true],
             ['key' => 'status', 'label' => 'Status pinjaman', 'format' => 'badge'],
-            ['key' => 'date', 'label' => 'Tanggal', 'format' => 'date'],
+            ['key' => 'date', 'label' => 'Tanggal', 'format' => 'date', 'nowrap' => true],
         ];
     }
 
@@ -381,7 +593,7 @@ class AnggotaController extends Controller
         $anggota->setRelation('user', $request->user());
 
         return view('anggota.pinjaman.detail', [
-            'member' => $overview->memberProfile($anggota), 'loan' => $overview->loanDetail($anggota, $id),
+            'loan' => $overview->loanDetail($anggota, $id),
         ]);
     }
 
@@ -407,7 +619,7 @@ class AnggotaController extends Controller
         $paginator = $overview->orderList($anggota, $filters['status'] ?? null, (int) ($filters['per_page'] ?? 10));
 
         return view('anggota.pesanan.index', [
-            'member' => $overview->memberProfile($anggota), 'rows' => $paginator->items(), 'paginator' => $paginator,
+            'rows' => $paginator->items(), 'paginator' => $paginator,
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
                 ['key' => 'date', 'label' => 'Tanggal order'],
@@ -425,7 +637,7 @@ class AnggotaController extends Controller
         $anggota->setRelation('user', $request->user());
 
         return view('anggota.pesanan.detail', [
-            'member' => $overview->memberProfile($anggota), 'order' => $overview->orderDetail($anggota, $id),
+            'order' => $overview->orderDetail($anggota, $id),
         ]);
     }
 
@@ -440,7 +652,7 @@ class AnggotaController extends Controller
         $paginator = $overview->publishedDocuments((int) ($filters['per_page'] ?? 10));
 
         return view('anggota.dokumen.index', [
-            'member' => $overview->memberProfile($anggota), 'rows' => $paginator->items(), 'paginator' => $paginator,
+            'rows' => $paginator->items(), 'paginator' => $paginator,
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
                 ['key' => 'title', 'label' => 'Judul'],
@@ -561,16 +773,5 @@ class AnggotaController extends Controller
             && is_string($document['file_path'])
             && $document['file_path'] !== ''
             && Storage::disk('public')->exists($document['file_path']);
-    }
-
-    private function memberProfile(): array
-    {
-        // TODO: sambungkan ke data asli.
-        return [
-            'name' => auth()->user()->name,
-            'nip' => '199008022018021001',
-            'jabatan' => 'Pranata Komputer Pelaksana Lanjutan / Mahir',
-            'avatar_url' => null,
-        ];
     }
 }

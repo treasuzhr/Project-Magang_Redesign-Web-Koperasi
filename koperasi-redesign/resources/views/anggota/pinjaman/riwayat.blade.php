@@ -4,7 +4,7 @@
     @include('anggota.partials.pinjaman-styles')
 
     <div class="member-shell page-width">
-        <x-anggota.sidebar :member="$member" active="pinjaman" />
+        <x-anggota.sidebar active="pinjaman" />
 
         <div class="member-main">
             <x-anggota.page-header
@@ -30,6 +30,9 @@
                 :rows="$rows"
                 :paginator="$paginator"
                 empty-text="Belum ada riwayat pinjaman."
+                table-class="loan-history-table"
+                :container-min-width="1000"
+                stack-layout="loan-history"
                 stack-mobile
             />
         </div>

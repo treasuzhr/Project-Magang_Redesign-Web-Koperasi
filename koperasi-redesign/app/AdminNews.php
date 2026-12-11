@@ -156,6 +156,9 @@ class AdminNews
             'foto' => ['nullable', 'string', 'max:2048'], 'is_published' => ['required', 'boolean'], 'published_at' => ['nullable', 'date', 'required_if:is_published,1'],
         ])->validate();
         $data['isi'] = ['html' => $this->sanitize($data['isi'])];
+        if ($record !== null && ($data['foto'] ?? null) === null) {
+            unset($data['foto']);
+        }
         $data['published_at'] = $data['is_published'] ? ($data['published_at'] ?? now()) : null;
         unset($data['is_published']);
         if ($record === null) {

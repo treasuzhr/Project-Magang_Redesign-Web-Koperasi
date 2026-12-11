@@ -38,6 +38,11 @@ class Anggota extends Model
         return $this->hasMany(SimpananTransaksi::class, 'anggota_id');
     }
 
+    public function pengajuanTarikSimpanans(): HasMany
+    {
+        return $this->hasMany(PengajuanTarikSimpanan::class, 'anggota_id');
+    }
+
     public function pinjamans(): HasMany
     {
         return $this->hasMany(Pinjaman::class, 'anggota_id');

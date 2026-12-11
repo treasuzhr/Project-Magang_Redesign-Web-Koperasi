@@ -4,12 +4,11 @@
     @include('anggota.partials.avatar-styles')
 
     @php
-        $initials = collect(preg_split('/\s+/', trim($member['name'])))->filter()->take(2)->map(fn ($part) => mb_substr($part, 0, 1))->implode('');
         $avatarError = $errors->first('avatar');
     @endphp
 
     <div class="member-shell page-width">
-        <x-anggota.sidebar :member="$member" active="none" />
+        <x-anggota.sidebar active="none" />
 
         <div class="member-main member-avatar-page">
             <x-anggota.page-header
@@ -27,17 +26,18 @@
                 <section class="member-avatar-card member-avatar-card__identity member-reveal" data-reveal aria-labelledby="avatar-current-title">
                     <h2 class="member-sr-only" id="avatar-current-title">Foto profil</h2>
                     <div class="member-avatar-card__photo">
-                        @if ($member['avatar_url'])
-                            <img src="{{ $member['avatar_url'] }}" alt="Foto profil {{ $member['name'] }}">
+                        @if ($memberProfile['avatar_url'])
+                            <img src="{{ $memberProfile['avatar_url'] }}" alt="Foto profil {{ $memberProfile['name'] }}" onerror="this.onerror=null;this.hidden=true;this.nextElementSibling.hidden=false">
+                            <span data-avatar-fallback hidden aria-label="Inisial {{ $memberProfile['name'] }}">{{ $memberProfile['initials'] }}</span>
                         @else
-                            <span aria-label="Inisial {{ $member['name'] }}">{{ $initials }}</span>
+                            <span aria-label="Inisial {{ $memberProfile['name'] }}">{{ $memberProfile['initials'] }}</span>
                         @endif
                     </div>
-                    <p class="member-avatar-card__name">{{ $member['name'] }}</p>
-                    <p class="member-avatar-card__id"><x-anggota.masked-id :value="$member['nip']" /></p>
-                    <p class="member-avatar-card__state">{{ $member['avatar_url'] ? 'Foto profil saat ini' : 'Belum ada foto profil' }}</p>
+                    <p class="member-avatar-card__name">{{ $memberProfile['name'] }}</p>
+                    <p class="member-avatar-card__id"><x-anggota.masked-id :value="$memberProfile['nip']" /></p>
+                    <p class="member-avatar-card__state">{{ $memberProfile['avatar_url'] ? 'Foto profil saat ini' : 'Belum ada foto profil' }}</p>
 
-                    @if ($member['avatar_url'])
+                    @if ($memberProfile['avatar_url'])
                         <form class="member-avatar-delete" method="POST" action="{{ route('anggota.avatar.delete') }}" data-avatar-delete-form>
                             @csrf
                             @method('DELETE')

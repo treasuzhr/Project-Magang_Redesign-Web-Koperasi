@@ -5,7 +5,7 @@
     @include('anggota.partials.dokumen-styles')
 
     <div class="member-shell page-width">
-        <x-anggota.sidebar :member="$member" active="dokumen" />
+        <x-anggota.sidebar active="dokumen" />
 
         <div class="member-main member-documents">
             <x-anggota.page-header
@@ -26,6 +26,7 @@
                 :rows="$rows"
                 :paginator="$paginator"
                 empty-text="Belum ada dokumen."
+                :container-min-width="780"
                 stack-mobile
                 table-class="member-documents-table"
             />

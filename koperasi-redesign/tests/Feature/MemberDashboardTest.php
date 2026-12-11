@@ -74,8 +74,8 @@ class MemberDashboardTest extends TestCase
             ->assertSee('data-count-value="1350000"', false)->assertSee('Rp 1.350.000')
             ->assertSee('Rp 1.200.000')->assertSee('Rp 50.000')->assertDontSee('8.164.614');
         $this->assertSame([0, 5000000, 0], array_column($response->viewData('stats')['pinjaman'], 'amount'));
-        $this->assertSame($user->nip, $response->viewData('member')['nip']);
-        $this->assertSame('Belum diisi', $response->viewData('member')['jabatan']);
+        $this->assertSame($user->nip, $response->viewData('memberProfile')['nip']);
+        $this->assertSame('Belum diisi', $response->viewData('memberProfile')['jabatan']);
         $direct = DB::table('simpanan_transaksis')->where('anggota_id', $user->anggota->id)
             ->selectRaw("SUM(CASE WHEN tipe = 'setor' THEN nominal ELSE -nominal END) AS total")->value('total');
         $this->assertSame((int) $direct, $response->viewData('totalSimpanan'));

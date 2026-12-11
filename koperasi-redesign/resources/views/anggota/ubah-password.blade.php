@@ -5,7 +5,7 @@
 
     <div class="member-shell page-width {{ auth()->user()->role === 'admin' ? 'account-password--admin' : '' }}">
         @if (auth()->user()->role === 'anggota')
-            <x-anggota.sidebar :member="$member" active="none" />
+            <x-anggota.sidebar active="none" />
         @endif
 
         <div class="member-main member-password">

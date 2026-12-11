@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Berita;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -160,6 +161,15 @@ class NewsArticlePageTest extends TestCase
         $this->assertFileExists(public_path('assets/images/news/keanggotaan-manfaat-kewajiban-2.jpg'));
         $this->get('/berita/rumah-kesejahteraan-dan-gotong-royong')->assertOk()
             ->assertDontSee('src="'.asset('assets/images/news/keanggotaan-manfaat-kewajiban-2.jpg').'"', false);
+    }
+
+    public function test_membership_article_uses_original_cover_when_database_cover_is_empty(): void
+    {
+        Berita::where('slug', 'keanggotaan-manfaat-dan-kewajiban')->update(['foto' => null]);
+
+        $this->get('/berita/keanggotaan-manfaat-dan-kewajiban')
+            ->assertOk()
+            ->assertSee(asset('assets/images/news/berita-2.png'), false);
     }
 
     public function test_missing_or_unsafe_inline_images_are_not_rendered(): void

@@ -40,15 +40,23 @@ class MemberOverview
         return ['summary' => $summary, 'total' => array_sum($summary)];
     }
 
-    /** @return array{name: string, nip: string, jabatan: string, avatar_url: ?string} */
+    /** @return array{name: string, nip: string, jabatan: string, avatar_url: ?string, initials: string} */
     public function memberProfile(Anggota $anggota): array
     {
         $anggota->loadMissing('user');
+        $name = $anggota->nama;
+        $avatarUrl = null;
+        if (is_string($anggota->avatar_path) && Storage::disk('public')->exists($anggota->avatar_path)) {
+            $avatarUrl = url()->query(Storage::disk('public')->url($anggota->avatar_path), [
+                'v' => $anggota->updated_at?->getTimestamp() ?? 0,
+            ]);
+        }
 
         return [
-            'name' => $anggota->nama, 'nip' => $anggota->user->nip,
+            'name' => $name, 'nip' => $anggota->user->nip,
             'jabatan' => $anggota->jabatan ?: 'Belum diisi',
-            'avatar_url' => $anggota->avatar_path ? Storage::disk('public')->url($anggota->avatar_path) : null,
+            'avatar_url' => $avatarUrl,
+            'initials' => collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($part) => mb_substr($part, 0, 1))->implode(''),
         ];
     }
 
@@ -358,11 +366,6 @@ class MemberOverview
         $summary = $savings['summary'];
         $totalSimpanan = $savings['total'];
         $loanSummary = $this->loanSummary($anggota);
-        $member = [
-            'name' => $anggota->nama, 'nip' => $anggota->user->nip,
-            'jabatan' => $anggota->jabatan ?: 'Belum diisi',
-            'avatar_url' => $anggota->avatar_path ? Storage::disk('public')->url($anggota->avatar_path) : null,
-        ];
         $composition = [];
         foreach (['pokok' => '#4a9cc4', 'wajib' => '#2fa37a', 'sukarela' => '#7fad39', 'khusus' => '#f0c23b'] as $jenis => $color) {
             $composition[] = [
@@ -382,6 +385,6 @@ class MemberOverview
             ],
         ];
 
-        return compact('member', 'summary', 'totalSimpanan', 'composition', 'compositionLabel', 'stats');
+        return compact('summary', 'totalSimpanan', 'composition', 'compositionLabel', 'stats');
     }
 }

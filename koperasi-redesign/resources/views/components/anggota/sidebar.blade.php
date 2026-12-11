@@ -1,6 +1,7 @@
-@props(['member', 'active' => null])
+@props(['active' => null])
 
 @php
+    $member = $memberProfile;
     $active ??= request()->routeIs('anggota.dashboard')
         ? 'dashboard'
         : (request()->routeIs('anggota.pesanan.*')
@@ -275,9 +276,10 @@
         <div class="member-profile__details">
             <div class="member-avatar">
                 @if (!empty($member['avatar_url']))
-                    <img class="member-avatar__image" src="{{ $member['avatar_url'] }}" alt="Foto profil {{ $member['name'] }}">
+                    <img class="member-avatar__image" src="{{ $member['avatar_url'] }}" alt="Foto profil {{ $member['name'] }}" onerror="this.onerror=null;this.hidden=true;this.nextElementSibling.hidden=false">
+                    <span data-avatar-fallback hidden aria-label="Inisial {{ $member['name'] }}">{{ $member['initials'] }}</span>
                 @else
-                    <span aria-label="Inisial {{ $member['name'] }}">{{ collect(preg_split('/\s+/', trim($member['name'])))->filter()->take(2)->map(fn ($part) => mb_substr($part, 0, 1))->implode('') }}</span>
+                    <span aria-label="Inisial {{ $member['name'] }}">{{ $member['initials'] }}</span>
                 @endif
             </div>
             <h2>{{ $member['name'] }}</h2>

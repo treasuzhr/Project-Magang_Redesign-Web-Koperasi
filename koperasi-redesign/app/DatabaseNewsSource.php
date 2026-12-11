@@ -14,7 +14,7 @@ class DatabaseNewsSource
     {
         return Berita::query()->whereNotNull('published_at')->where('published_at', '<=', now())->orderByDesc('published_at')->orderBy('id')->get()->map(function (Berita $record): array {
             $original = collect(config('news.articles', []))->map(fn (array $article): array => $article + ['slug' => Str::slug($article['title'])])->firstWhere('slug', $record->slug) ?? [];
-            $image = $this->images->resolve($record->foto);
+            $image = $this->images->resolve($record->foto ?? ($original['image'] ?? null));
             $news = app(AdminNews::class);
             $content = $news->storedContent($record);
             $storedSections = is_array($content) ? ($content['sections'] ?? null) : null;
@@ -35,7 +35,10 @@ class DatabaseNewsSource
             } else {
                 $summary = $excerpt;
             }
-            $article = ['slug' => $record->slug, 'title' => $record->judul, 'excerpt' => $record->ringkasan, 'summary' => $summary, 'datetime' => $record->published_at->toDateString(), 'date' => $record->published_at->locale('id')->translatedFormat('d F Y'), 'image' => $image, 'detail_image' => $image, 'sections' => $sections, 'reading_minutes' => max(1, (int) ceil(preg_match_all('/[\p{L}\p{N}]+/u', strip_tags($text)) / 200))];
+            $detailImage = $record->foto === null || $record->foto === ($original['image'] ?? null)
+                ? $this->images->resolve($original['detail_image'] ?? $original['image'] ?? $record->foto)
+                : $image;
+            $article = ['slug' => $record->slug, 'title' => $record->judul, 'excerpt' => $record->ringkasan, 'summary' => $summary, 'datetime' => $record->published_at->toDateString(), 'date' => $record->published_at->locale('id')->translatedFormat('d F Y'), 'image' => $image, 'detail_image' => $detailImage, 'sections' => $sections, 'reading_minutes' => max(1, (int) ceil(preg_match_all('/[\p{L}\p{N}]+/u', strip_tags($text)) / 200))];
             if ($record->penulis !== null) {
                 $article['author'] = $record->penulis;
                 $authorRole = is_array($content) ? ($content['author_role'] ?? null) : null;
