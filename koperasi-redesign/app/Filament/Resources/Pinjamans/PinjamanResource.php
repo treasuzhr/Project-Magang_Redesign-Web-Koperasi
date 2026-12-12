@@ -67,7 +67,7 @@ class PinjamanResource extends AdminResource
             TextColumn::make('status')->badge()->color(fn (string $state): string => match ($state) {
                 'diajukan' => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
             })->formatStateUsing(fn (string $state): string => ucfirst($state)),
-            TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable(),
+            TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
             SelectFilter::make('status')->options(array_combine(Pinjaman::STATUSES, array_map('ucfirst', Pinjaman::STATUSES))),
             SelectFilter::make('pinjaman_jenis_id')->label('Jenis')->relationship('jenis', 'nama'),

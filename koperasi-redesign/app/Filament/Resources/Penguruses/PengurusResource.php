@@ -130,7 +130,7 @@ class PengurusResource extends AdminResource
                 default => 'Pengurus',
             }),
             TextColumn::make('periode')->label('Periode')->sortable(),
-            TextColumn::make('urutan')->label('Urutan')->sortable(),
+            TextColumn::make('urutan')->label('Urutan')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ToggleColumn::make('aktif')->label('Aktif')->disabled(fn (): bool => ! static::canViewAny()),
         ])->recordActions([
             EditAction::make()->label('Ubah'),
