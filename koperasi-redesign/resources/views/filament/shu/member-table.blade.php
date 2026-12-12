@@ -2,7 +2,7 @@
     <div class="mb-5 grid gap-4 sm:grid-cols-2">
         <label class="text-sm font-medium">
             Tahun
-            <select wire:model.live="filterYear" class="fi-input mt-1 block w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900">
+            <select wire:model.live="filterYear" class="mt-1 block h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-primary-600 dark:border-white/10 dark:bg-gray-900">
                 <option value="">Semua tahun</option>
                 @foreach ($years as $year)
                     <option value="{{ $year }}">{{ $year }}</option>
@@ -11,7 +11,7 @@
         </label>
         <label class="text-sm font-medium">
             Anggota
-            <select wire:model.live="filterMember" class="fi-input mt-1 block w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900">
+            <select wire:model.live="filterMember" class="mt-1 block h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-primary-600 dark:border-white/10 dark:bg-gray-900">
                 <option value="">Semua anggota</option>
                 @foreach ($members as $id => $name)
                     <option value="{{ $id }}">{{ $name }}</option>
@@ -22,7 +22,7 @@
 
     <div class="overflow-x-auto">
         <table class="w-full min-w-[760px] divide-y divide-gray-200 text-sm dark:divide-white/10">
-            <thead>
+            <thead class="bg-gray-50 dark:bg-white/5">
                 <tr class="text-left">
                     <th class="px-3 py-2">Nama</th>
                     <th class="px-3 py-2">NIP</th>

@@ -52,7 +52,7 @@ class ListProduks extends ListRecords
     {
         return [
             CreateAction::make()->label('Tambah produk'),
-            Action::make('importProducts')->label('Impor produk')->schema([
+            Action::make('importProducts')->label('Impor produk')->color('gray')->schema([
                 FileUpload::make('csv')->label('CSV produk')->required()->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')->preventFilePathTampering(),
             ])->action(function (array $data): void {
                 $path = $data['csv'];
@@ -74,10 +74,10 @@ class ListProduks extends ListRecords
                 $result = $this->importResult;
                 Notification::make()->title('Impor produk selesai')->body("Dibuat: {$result['created']}. Diperbarui: {$result['updated']}. Dilewati: {$result['skipped']}. Rincian tersedia pada Hasil impor terakhir.")->success()->persistent()->send();
             }),
-            Action::make('importResult')->label('Hasil impor terakhir')->visible(fn (): bool => $this->importResult !== null)->schema([
+            Action::make('importResult')->label('Hasil impor terakhir')->color('gray')->visible(fn (): bool => $this->importResult !== null)->schema([
                 Textarea::make('report')->label('Ringkasan dan alasan per baris')->default(fn (): string => $this->reportText())->readOnly()->rows(12),
             ])->modalSubmitAction(false)->modalCancelActionLabel('Tutup'),
-            Action::make('template')->label('Unduh templat CSV')->url(fn (): string => route('admin.produk.template')),
+            Action::make('template')->label('Unduh templat CSV')->color('gray')->url(fn (): string => route('admin.produk.template')),
         ];
     }
 

@@ -40,9 +40,9 @@ class ListSimpananTransaksis extends ListRecords
     {
         return [Action::make('record')->label('Catat transaksi')->schema(SimpananTransaksiResource::transactionFields())
             ->action(fn (array $data): SimpananTransaksi => SimpananTransaksiResource::validateAction($this, fn (): SimpananTransaksi => app(AdminSavings::class)->record($data)))->successNotificationTitle('Transaksi dicatat'),
-            Action::make('importSavings')->label('Impor setoran')->url(SimpananTransaksiResource::getUrl('import')),
-            Action::make('template')->label('Unduh templat CSV')->url(fn (): string => route('admin.simpanan.template')),
-            Action::make('export')->label('Ekspor')->url(fn (self $livewire): string => route('admin.export.simpanan', array_filter([
+            Action::make('importSavings')->label('Impor setoran')->color('gray')->url(SimpananTransaksiResource::getUrl('import')),
+            Action::make('template')->label('Unduh templat CSV')->color('gray')->url(fn (): string => route('admin.simpanan.template')),
+            Action::make('export')->label('Ekspor')->color('gray')->url(fn (self $livewire): string => route('admin.export.simpanan', array_filter([
                 'tahun' => $livewire->getTableFilterState('tahun')['value'] ?? null,
                 'jenis' => $livewire->getTableFilterState('jenis')['value'] ?? null,
                 'anggota_id' => $livewire->getTableFilterState('anggota')['anggota_id'] ?? null,

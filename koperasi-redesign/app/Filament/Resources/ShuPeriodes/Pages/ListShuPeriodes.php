@@ -55,10 +55,10 @@ class ListShuPeriodes extends ListRecords
         return [
             Action::make('template')
                 ->label('Unduh Template')
-                ->color('primary')
+                ->color('gray')
                 ->url(fn (): string => route('admin.shu.template')),
-            Action::make('import')->label('Impor SHU per Anggota')->url(ShuPeriodeResource::getUrl('import')),
-            Action::make('export')->label('Ekspor')->url(fn (self $livewire): string => route('admin.export.shu', array_filter([
+            Action::make('import')->label('Impor SHU per Anggota')->color('gray')->url(ShuPeriodeResource::getUrl('import')),
+            Action::make('export')->label('Ekspor')->color('gray')->url(fn (self $livewire): string => route('admin.export.shu', array_filter([
                 'shu_tahun' => $livewire->filterYear ?: null,
                 'shu_anggota' => $livewire->filterMember ?: null,
             ]))),
