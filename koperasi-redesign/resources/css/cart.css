@@ -87,10 +87,12 @@
     .sc-subtotal { grid-column: 2; font-size: 14px; }
     .sc-remove { position: absolute; right: -5px; top: 17px; grid-row: auto; grid-column: auto; }
     .sc-summary { position: static; padding: 24px; }
+    a.sc-primary { color: #14251b; }
     .sc-empty { min-height: 340px; padding-inline: 20px; }
     .sc-empty h2 { font-size: 23px; }
 }
 @media (max-width: 420px) {
     .sc-stepper { margin-left: 0; }
+    .sc-remove { width: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .sc-back span { transition: none; } }

@@ -253,6 +253,8 @@ class ProductCatalogTest extends TestCase
             ->assertSee(asset('images/demo/placeholder.png'), false)
             ->assertDontSee('Sabun Nonaktif Terkait');
 
+        $this->assertMatchesRegularExpression('/<a\b[^>]*\baria-current="page"\s*>Produk<\/a>/', $response->getContent());
+
         $related = $response->viewData('relatedProducts');
         $this->assertCount(4, $related);
         $this->assertFalse($related->contains('id', $product->id));

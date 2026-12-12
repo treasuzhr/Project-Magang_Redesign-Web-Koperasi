@@ -4020,6 +4020,22 @@ html.js .footer-column span {
         box-shadow: 0 12px 28px rgba(24, 38, 10, .12);
     }
 
+    .page-public:not(:has(> .member-portal)) {
+        --mobile-menu-space: min(15rem, calc(100dvh - 5rem));
+    }
+
+    .page-public:not(:has(> .member-portal)) .nav-links {
+        position: absolute;
+        top: 100%;
+        max-height: var(--mobile-menu-space);
+        overflow-y: auto;
+    }
+
+    .page-public:not(:has(> .member-portal)):has(.nav-links.is-open) {
+        padding-block-start: var(--mobile-menu-space);
+        overflow-anchor: none;
+    }
+
     .nav-links.is-open {
         display: flex;
         flex-direction: column;
@@ -6276,7 +6292,7 @@ html.js .service-card.inview .service-card__copy > *:nth-child(4) {
 
     .page-home .hero__actions .button {
         padding-inline: 11px;
-        font-size: 10px;
+        font-size: 12px;
     }
 
     .home-section-intro--news .home-text-link {
@@ -7775,6 +7791,24 @@ html.js .home-join {
 
     .footer-bottom > div { flex-wrap: wrap; gap: 10px 14px; }
     .footer-back-top { margin-left: 0; }
+
+    .page-public:not(:has(> .member-portal)) .site-footer a {
+        display: inline-flex;
+        align-items: center;
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    .page-public:not(:has(> .member-portal)) .footer-bottom :is(a, p) {
+        font-size: 11px;
+    }
+
+    .page-home .landing-news-card__more,
+    main.news-editorial .news-card__more,
+    main.news-detail .news-card__more {
+        align-items: center;
+        min-height: 40px;
+    }
 }
 
 @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -8039,6 +8073,11 @@ html.js .home-join {
 .public-error-page h1 { max-width: 760px; margin: 12px 0 16px; color: var(--home-forest, #193d2b); font: 800 clamp(2rem, 5vw, 3.5rem)/1.12 'DM Sans', sans-serif; letter-spacing: -.035em; }
 .public-error-page > p:not(.section-eyebrow) { max-width: 620px; color: var(--home-muted, #68756c); font-size: 1.05rem; line-height: 1.7; }
 .public-error-page__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+@media (max-width: 859px) {
+    .page-home .hero__actions .button--primary,
+    .public-error-page__actions .button--primary { color: #14251b; }
+    .public-error-page__actions .button--primary { border-radius: 999px; }
+}
 @media (max-width: 600px) {
     .public-error-page { min-height: 60vh; padding-block: 96px 56px; }
     .public-error-page__actions { width: 100%; }

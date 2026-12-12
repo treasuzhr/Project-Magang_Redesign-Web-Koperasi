@@ -244,6 +244,8 @@
     .pc-product-grid.is-list .pc-quantity button { width: 32px; }
 }
 @media (max-width: 639px) {
+    .pc-add { min-height: 40px; }
+
     .pc-product-grid.is-list .pc-card {
         grid-template-columns: 72px minmax(0, 1fr);
         grid-template-rows: auto;
@@ -331,6 +333,14 @@
     .pd-stepper, .pd-cart-link { width: 100%; justify-content: center; }
     .pd-related { margin-top: 44px; padding-top: 32px; }
     .pd-related__header { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+@media (min-width: 640px) and (max-width: 859px) {
+    .pd-media { max-height: min(38vh, 340px); }
+    .pd-media img { object-fit: contain; }
+}
+@media (max-width: 639px) {
+    .pd-breadcrumbs { flex-wrap: wrap; row-gap: 4px; }
+    .pd-breadcrumbs > [aria-current] { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
     .pc-card__tile img, .pd-add-btn { transition: none !important; transform: none !important; }
