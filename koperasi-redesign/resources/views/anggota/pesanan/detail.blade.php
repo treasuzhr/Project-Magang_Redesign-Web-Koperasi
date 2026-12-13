@@ -8,14 +8,16 @@
         <x-anggota.sidebar active="pesanan" />
 
         <div class="member-main member-order-detail">
-            <x-anggota.back-button :href="route('anggota.pesanan.index')" />
-
             <x-anggota.page-header
                 eyebrow="PESANAN"
                 title="Detail"
                 accent="order"
                 :subtitle="'Order tanggal '.$order['date'].'.'"
-            />
+            >
+                <x-slot:actions>
+                    <x-anggota.back-button :href="route('anggota.pesanan.index')" />
+                </x-slot:actions>
+            </x-anggota.page-header>
 
             @if (session('status'))
                 <x-anggota.info-box>{{ session('status') }}</x-anggota.info-box>
@@ -24,7 +26,9 @@
                 <span hidden data-checkout-success></span>
             @endif
 
-            <x-anggota.info-box>Status: {{ $order['status'] }}</x-anggota.info-box>
+            <x-anggota.info-box>
+                Status: @include('anggota.pesanan.status-badge', ['status' => $order['status']])
+            </x-anggota.info-box>
             @if (!empty($order['completed_date']))
                 <x-anggota.info-box>Selesai pada: {{ $order['completed_date'] }}</x-anggota.info-box>
             @endif

@@ -625,7 +625,7 @@ class AnggotaController extends Controller
                 ['key' => 'date', 'label' => 'Tanggal order'],
                 ['key' => 'item_count', 'label' => 'Jumlah barang', 'align' => 'center'],
                 ['key' => 'total', 'label' => 'Total harga', 'align' => 'right', 'format' => 'currency'],
-                ['key' => 'status', 'label' => 'Status', 'format' => 'badge'],
+                ['key' => 'status', 'label' => 'Status', 'format' => 'badge', 'badge_view' => 'anggota.pesanan.status-badge'],
                 ['key' => 'action', 'label' => 'Aksi', 'align' => 'center', 'action_label' => 'Lihat detail'],
             ],
         ]);

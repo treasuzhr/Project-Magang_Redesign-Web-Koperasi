@@ -51,8 +51,42 @@
             min-height: 44px;
         }
 
-        .member-order-detail > .member-back-button {
-            justify-self: start;
+        .member-order-status {
+            display: inline-flex;
+            min-height: 30px;
+            align-items: center;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: #edf1eb;
+            color: #25382d;
+            font-size: .78rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .member-order-status[data-order-status="baru"] {
+            background: #fff3cc;
+            color: #795700;
+        }
+
+        .member-order-status[data-order-status="diproses"] {
+            background: #e8f1fc;
+            color: #234e84;
+        }
+
+        .member-order-status[data-order-status="siap-diambil"] {
+            background: #dff4ef;
+            color: #15594e;
+        }
+
+        .member-order-status[data-order-status="selesai"] {
+            background: #e7f4df;
+            color: #285d2e;
+        }
+
+        .member-order-status[data-order-status="batal"] {
+            background: #fde9e7;
+            color: #9c2d25;
         }
 
         .member-order-items {

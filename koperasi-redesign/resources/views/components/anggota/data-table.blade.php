@@ -280,7 +280,11 @@
                                         -
                                     @endif
                                 @elseif (($column['format'] ?? null) === 'badge')
-                                    <x-anggota.badge>{{ $row[$key] }}</x-anggota.badge>
+                                    @isset($column['badge_view'])
+                                        @include($column['badge_view'], ['status' => $row[$key]])
+                                    @else
+                                        <x-anggota.badge>{{ $row[$key] }}</x-anggota.badge>
+                                    @endisset
                                 @elseif (($column['format'] ?? null) === 'date')
                                     {{ \Illuminate\Support\Carbon::parse($row[$key])->locale('id')->translatedFormat('j F Y') }}
                                 @elseif ($key === 'nip')
