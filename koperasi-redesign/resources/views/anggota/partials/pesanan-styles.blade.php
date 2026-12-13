@@ -9,20 +9,8 @@
             width: 9%;
         }
 
-        .member-orders .member-orders-table th:nth-child(2) {
-            width: 27%;
-        }
-
-        .member-orders .member-orders-table th:nth-child(3) {
-            width: 20%;
-        }
-
-        .member-orders .member-orders-table th:nth-child(4) {
-            width: 24%;
-        }
-
-        .member-orders .member-orders-table th:nth-child(5) {
-            width: 20%;
+        .member-orders .member-orders-table th:last-child {
+            width: 168px;
         }
 
         .member-orders .member-orders-table td[data-column="date"] {
