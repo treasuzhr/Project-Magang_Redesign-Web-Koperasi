@@ -32,14 +32,19 @@
                     <dl><div><dt>Jumlah barang</dt><dd data-summary-count>0</dd></div><div><dt>Subtotal produk</dt><dd data-summary-subtotal>Rp 0</dd></div></dl>
                     <div class="sc-total"><span>Total</span><strong data-cart-total>Rp 0</strong></div>
                     @if ($checkout)
-                        <p>Ambil sendiri di Def.MART. Jam kerja: 07:30 sampai 15:00.</p>
-                        <p>{{ $paymentNotice }}</p>
+                        <div class="sc-checkout-info">
+                            <h3>Pengambilan pesanan</h3>
+                            <p>Pesanan dapat diambil di Def.MART pukul 07.30–15.00.</p>
+                            <p>{{ $paymentNotice }}.</p>
+                        </div>
                         <form method="POST" action="{{ route('checkout.store') }}" data-checkout-form>
                             @csrf
                             <input type="hidden" name="checkout_token" value="{{ $checkoutToken }}">
                             <div data-checkout-items></div>
-                            <label for="checkout-note">Catatan (opsional)</label>
-                            <textarea id="checkout-note" name="catatan" maxlength="1000">{{ is_scalar(old('catatan')) ? old('catatan') : '' }}</textarea>
+                            <div class="sc-checkout-note">
+                                <label for="checkout-note">Catatan pesanan (opsional)</label>
+                                <textarea id="checkout-note" name="catatan" rows="3" maxlength="1000" placeholder="Tulis catatan untuk pesanan Anda">{{ is_scalar(old('catatan')) ? old('catatan') : '' }}</textarea>
+                            </div>
                             <button class="sc-primary" type="submit" data-checkout-submit disabled>Buat pesanan</button>
                         </form>
                     @else

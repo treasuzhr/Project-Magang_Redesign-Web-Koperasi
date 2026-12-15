@@ -12,7 +12,7 @@
 - [ ] Batasi `/admin` ke jaringan internal atau lindungi dengan lapisan tambahan seperti VPN, reverse-proxy access control, atau allowlist IP.
 - [ ] Jadwalkan backup database secara rutin, uji pemulihannya, dan tetapkan secara tertulis siapa yang memegang akses server serta kredensial pemulihan.
 - [ ] Jika login dapat diakses dari internet, pertimbangkan CAPTCHA terkelola yang lebih kuat seperti Cloudflare Turnstile atau hCaptcha.
-- [ ] Tetapkan dan tinjau kebijakan masa sesi produksi: anggota 60 menit idle, admin 30 menit idle, maksimum 8 jam, cookie berakhir saat browser ditutup; cookie secure aktif di production.
+- [ ] Tinjau kebijakan masa sesi produksi. Nilai default idle adalah 120 menit untuk anggota dan 60 menit untuk admin, dengan umur maksimum sesi 8 jam. Secara default cookie berakhir saat browser ditutup dan atribut Secure aktif pada lingkungan produksi.
 
 ## Perlu diperbarui sebelum deployment
 
