@@ -1,6 +1,7 @@
 <x-filament-widgets::widget>
     <div
         class="primkop-action-widget"
+        data-admin-queue-target="dashboard"
         x-data="{
             focusTab(direction) {
                 const tabs = Array.from($el.querySelectorAll('[role=tab]'));

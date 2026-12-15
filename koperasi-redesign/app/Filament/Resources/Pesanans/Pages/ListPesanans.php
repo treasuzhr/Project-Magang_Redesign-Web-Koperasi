@@ -2,23 +2,27 @@
 
 namespace App\Filament\Resources\Pesanans\Pages;
 
+use App\Filament\Concerns\RefreshesAdminQueueTable;
 use App\Filament\Resources\Pesanans\PesananResource;
 use App\Models\Pesanan;
-use Filament\Resources\Pages\ListRecords;
 use Filament\Actions\Action;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
-use Illuminate\Database\Eloquent\Builder;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Database\Eloquent\Builder;
 
 class ListPesanans extends ListRecords
 {
+    use RefreshesAdminQueueTable;
+
     protected static string $resource = PesananResource::class;
 
-    #[\Filament\Support\Components\Attributes\Unexposed]
+    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema->components([

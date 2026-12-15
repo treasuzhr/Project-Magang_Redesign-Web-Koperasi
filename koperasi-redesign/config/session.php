@@ -36,9 +36,9 @@ return [
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', true),
 
-    'idle_timeout_member' => (int) env('SESSION_IDLE_TIMEOUT_MEMBER', 60),
+    'idle_timeout_member' => (int) env('SESSION_IDLE_TIMEOUT_MEMBER', 120),
 
-    'idle_timeout_admin' => (int) env('SESSION_IDLE_TIMEOUT_ADMIN', 30),
+    'idle_timeout_admin' => (int) env('SESSION_IDLE_TIMEOUT_ADMIN', 60),
 
     'absolute_timeout' => (int) env('SESSION_ABSOLUTE_TIMEOUT', 480),
 

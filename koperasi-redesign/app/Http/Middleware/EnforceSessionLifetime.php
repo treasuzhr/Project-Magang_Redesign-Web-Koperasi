@@ -17,6 +17,7 @@ class EnforceSessionLifetime
         }
 
         $now = now()->timestamp;
+        $passive = $user->role === 'admin' && $this->isPassiveAdminRequest($request);
         $startedAt = $request->session()->get('auth_session_started_at');
         $lastActivityAt = $request->session()->get('auth_last_activity_at');
 
@@ -30,8 +31,8 @@ class EnforceSessionLifetime
         }
 
         $idleMinutes = $user->role === 'admin'
-            ? (int) config('session.idle_timeout_admin', 30)
-            : (int) config('session.idle_timeout_member', 60);
+            ? (int) config('session.idle_timeout_admin', 60)
+            : (int) config('session.idle_timeout_member', 120);
         $absoluteMinutes = (int) config('session.absolute_timeout', 480);
         $idleExpired = ($now - (int) $lastActivityAt) >= ($idleMinutes * 60);
         $absoluteExpired = ($now - (int) $startedAt) >= ($absoluteMinutes * 60);
@@ -41,6 +42,10 @@ class EnforceSessionLifetime
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            if ($passive) {
+                return response()->json(['message' => 'Sesi Anda berakhir. Silakan masuk kembali.'], 401);
+            }
 
             if ($request->routeIs('login')) {
                 return redirect()->route('login')
@@ -53,8 +58,42 @@ class EnforceSessionLifetime
                 ->with('status', 'Sesi Anda berakhir. Silakan masuk kembali.');
         }
 
-        $request->session()->put('auth_last_activity_at', $now);
+        if (! $passive) {
+            $request->session()->put('auth_last_activity_at', $now);
+        }
 
         return $next($request);
+    }
+
+    private function isPassiveAdminRequest(Request $request): bool
+    {
+        if ($request->routeIs('admin.queue.session', 'admin.queue.broadcast-auth')) {
+            return true;
+        }
+
+        // A Livewire batch that also saves state or invokes another action is user activity.
+        $components = $request->input('components');
+        if (! $request->routeIs('*livewire.update') || ! is_array($components) || $components === []) {
+            return false;
+        }
+
+        foreach ($components as $component) {
+            if (! is_array($component) || ($component['updates'] ?? null) !== []) {
+                return false;
+            }
+
+            $calls = $component['calls'] ?? [];
+            if (! is_array($calls) || $calls === []) {
+                return false;
+            }
+
+            foreach ($calls as $call) {
+                if (! is_array($call) || ($call['method'] ?? null) !== 'refreshAdminQueue' || ($call['params'] ?? null) !== []) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

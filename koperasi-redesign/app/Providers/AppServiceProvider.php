@@ -27,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        require base_path('routes/channels.php');
+
         view()->composer('components.footer', function ($view): void {
             $view->with('siteContent', app(SiteContent::class)->current());
         });

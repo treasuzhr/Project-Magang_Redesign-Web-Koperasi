@@ -2,12 +2,10 @@
 
 use App\DatabaseNewsSource;
 use App\DatabaseProductSource;
-use App\Models\Pengurus;
-use App\PublicImageUrl;
-use App\SiteContent;
-use App\Http\Controllers\AdminLoanDocumentController;
 use App\Http\Controllers\AdminCsvExportController;
+use App\Http\Controllers\AdminLoanDocumentController;
 use App\Http\Controllers\AdminProductTemplateController;
+use App\Http\Controllers\AdminQueueSessionController;
 use App\Http\Controllers\AdminSavingsTemplateController;
 use App\Http\Controllers\AdminShuTemplateController;
 use App\Http\Controllers\AnggotaController;
@@ -17,6 +15,10 @@ use App\Http\Controllers\LoginCaptchaController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
 use App\Http\Middleware\RequirePasswordChange;
+use App\Models\Pengurus;
+use App\PublicImageUrl;
+use App\SiteContent;
+use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -169,3 +171,8 @@ Route::get('/admin/export/anggota.csv', [AdminCsvExportController::class, 'membe
 Route::get('/admin/export/simpanan.csv', [AdminCsvExportController::class, 'savings'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.simpanan');
 Route::get('/admin/export/shu.csv', [AdminCsvExportController::class, 'shu'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.shu');
 Route::get('/admin/export/pesanan.csv', [AdminCsvExportController::class, 'orders'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.pesanan');
+
+Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])->name('admin.queue.broadcast-auth');
+    Route::get('/admin/antrean/sesi', AdminQueueSessionController::class)->name('admin.queue.session');
+});

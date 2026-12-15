@@ -440,3 +440,41 @@
 .fi-resource-kategori .kategori-image-error-status {
     color: var(--color-danger-600);
 }
+
+.primkop-queue-notices {
+    position: fixed;
+    inset-block-start: 5rem;
+    inset-inline-end: 1rem;
+    z-index: 50;
+    display: grid;
+    gap: .5rem;
+    width: min(20rem, calc(100vw - 2rem));
+    pointer-events: none;
+}
+
+.primkop-queue-notice {
+    display: block;
+    padding: .75rem 1rem;
+    border: 1px solid var(--color-gray-200);
+    border-radius: .75rem;
+    background: white;
+    color: var(--color-gray-950);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+    font-size: .875rem;
+    pointer-events: auto;
+}
+
+.primkop-queue-notice:focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+}
+
+.primkop-queue-notice [data-admin-queue-label] {
+    display: block;
+    font-weight: 600;
+}
+
+.primkop-queue-notice-link {
+    color: var(--color-primary-700);
+    text-decoration: underline;
+}

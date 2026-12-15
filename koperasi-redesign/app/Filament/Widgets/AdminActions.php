@@ -42,6 +42,12 @@ class AdminActions extends Widget
         $this->loadItems();
     }
 
+    public function refreshAdminQueue(): void
+    {
+        $this->counts = app(AdminOverview::class)->actionCounts();
+        $this->loadItems();
+    }
+
     public static function canView(): bool
     {
         return auth()->user()?->role === 'admin';

@@ -2,22 +2,26 @@
 
 namespace App\Filament\Resources\Pinjamans\Pages;
 
+use App\Filament\Concerns\RefreshesAdminQueueTable;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
 use App\Models\Pinjaman;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
-use Illuminate\Database\Eloquent\Builder;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Database\Eloquent\Builder;
 
 class ListPinjamans extends ListRecords
 {
+    use RefreshesAdminQueueTable;
+
     protected static string $resource = PinjamanResource::class;
 
-    #[\Filament\Support\Components\Attributes\Unexposed]
+    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema->components([

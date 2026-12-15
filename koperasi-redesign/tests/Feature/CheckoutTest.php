@@ -133,7 +133,7 @@ class CheckoutTest extends TestCase
 
     public function test_checkout_page_has_csrf_collection_hours_and_neutral_payment_notice(): void
     {
-        $this->get('/checkout')->assertOk()->assertSee('name="_token"', false)->assertSee('07:30 sampai 15:00')
+        $this->get('/checkout')->assertOk()->assertSee('name="_token"', false)->assertSee('pukul 07.30–15.00.')
             ->assertSee(Checkout::PAYMENT_NOTICE)->assertDontSee('name="alamat"', false)->assertDontSee('Ongkos kirim');
     }
 
