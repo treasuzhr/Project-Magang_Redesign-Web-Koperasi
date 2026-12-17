@@ -18,10 +18,14 @@ class PublicImageUrl
             return asset(self::PLACEHOLDER);
         }
 
-        if (str_starts_with($path, 'assets/') || str_starts_with($path, 'images/demo/')) {
-            $encodedPath = implode('/', array_map('rawurlencode', explode('/', $path)));
+        $encodedPath = implode('/', array_map('rawurlencode', explode('/', $path)));
 
+        if (str_starts_with($path, 'assets/') || str_starts_with($path, 'images/demo/')) {
             return asset($encodedPath);
+        }
+
+        if (config('filesystems.disks.public.url') === rtrim((string) config('app.url'), '/').'/storage') {
+            return asset('storage/'.$encodedPath);
         }
 
         return Storage::disk('public')->url($path);

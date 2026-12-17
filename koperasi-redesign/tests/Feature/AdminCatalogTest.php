@@ -20,6 +20,7 @@ use App\Models\Produk;
 use App\Models\User;
 use App\ProductCsvImporter;
 use Database\Seeders\CooperativeDemoSeeder;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,6 +78,7 @@ class AdminCatalogTest extends TestCase
         $this->assertMatchesRegularExpression('#^produk/[0-9a-f-]+\.jpg$#', $product->foto);
         $oldPhoto = $product->foto;
         $edit = Livewire::test(EditProduk::class, ['record' => (string) $product->id])
+            ->assertActionExists('backToProducts', fn (Action $action): bool => $action->getUrl() === ProdukResource::getUrl('index'))
             ->fillForm(['harga' => 0, 'aktif' => false])
             ->set('data.foto', [])
             ->set('data.foto', UploadedFile::fake()->image('pengganti.webp'));
@@ -103,6 +105,14 @@ class AdminCatalogTest extends TestCase
         Livewire::test(CreateProduk::class)
             ->assertSee('Informasi produk')
             ->assertSee('Foto dan status')
+            ->assertSee('Pilih foto produk')
+            ->assertSee('Pilih foto')
+            ->assertSee('JPG, PNG, atau WebP. Maksimal 2 MB.')
+            ->assertSeeHtml("panelAspectRatio: '1:1'")
+            ->assertSeeHtml("imagePreviewHeight: '200'")
+            ->assertSeeHtml('produk-image-layout')
+            ->assertSeeHtml('produk-info-card')
+            ->assertSeeHtml('produk-photo-card')
             ->assertSee('Produk nonaktif tidak tampil di toko.')
             ->assertSee('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.');
     }
@@ -147,7 +157,7 @@ class AdminCatalogTest extends TestCase
             ->assertSeeHtml('kategori-image-upload')
             ->assertSeeHtml('aria-label="Pilih gambar baru"')
             ->assertSeeHtml('kategori-image-live-status')
-            ->assertSeeHtml('livewire-upload-progress')
+            ->assertSeeHtml('FilePond:processfileprogress')
             ->assertSeeHtml('fi-sc-flex')
             ->assertSeeHtml('id="form.foto"')
             ->assertSeeHtml('wire:target="create,data.foto"')
@@ -159,7 +169,9 @@ class AdminCatalogTest extends TestCase
 
         $oldPhoto = $category->foto;
         $edit = Livewire::test(EditKategori::class, ['record' => (string) $category->id]);
-        $edit->assertSeeHtml('wire:target="save,data.foto"')
+        $edit->assertActionExists('backToCategories', fn (Action $action): bool => $action->getUrl() === KategoriResource::getUrl('index'))
+            ->assertActionDoesNotExist('delete')
+            ->assertSeeHtml('wire:target="save,data.foto"')
             ->assertSee('Ganti gambar')
             ->assertSee('Hapus gambar')
             ->assertSeeHtml("document.getElementById('form.foto')")
@@ -391,7 +403,9 @@ class AdminCatalogTest extends TestCase
         $category = $this->category();
 
         Livewire::test(CreateProduk::class)
-            ->assertSee('Disarankan mengunggah foto agar produk lebih menarik.')
+            ->assertSee('JPG, PNG, atau WebP. Maksimal 2 MB.')
+            ->assertSee('produk-image-live-status')
+            ->assertSee('Pengunggahan selesai. Tekan Simpan untuk menyimpan.')
             ->fillForm($this->input($category, 'Produk Tanpa Foto Form'))
             ->call('create')
             ->assertHasNoFormErrors();

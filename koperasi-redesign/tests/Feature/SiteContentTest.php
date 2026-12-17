@@ -38,6 +38,8 @@ class SiteContentTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
 
         Livewire::actingAs($admin)->test(PengaturanSitus::class)
+            ->assertSeeHtml('form="site-settings-form"')
+            ->assertSeeHtml('id="site-settings-form" wire:submit="save"')
             ->set('data.about_history', '<b>Sejarah baru</b>')
             ->set('data.home_about_text', '<script>alert(1)</script>')
             ->set('data.contact_address', 'Alamat kantor baru')
