@@ -15,7 +15,9 @@
                 subtitle="Daftar belanja Anda di Def.MART."
             />
 
+            @fragment('orders-table')
             <x-anggota.data-table
+                realtime-region="orders-table"
                 table-id="orders-table"
                 caption="Data riwayat order"
                 :columns="$columns"
@@ -26,6 +28,7 @@
                 stack-mobile
                 table-class="member-orders-table"
             />
+            @endfragment
         </div>
     </div>
 @endsection

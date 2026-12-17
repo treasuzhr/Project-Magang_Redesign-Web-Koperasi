@@ -103,11 +103,58 @@ class AdminOrdersTest extends TestCase
         $this->admin();
         $one = $this->order();
         $two = $this->order('selesai');
-        Livewire::test(ListPesanans::class)->filterTable('status', 'baru')->assertCanSeeTableRecords([$one])->assertCanNotSeeTableRecords([$two]);
+        Livewire::test(ListPesanans::class)->set('activeTab', 'baru')->assertCanSeeTableRecords([$one])->assertCanNotSeeTableRecords([$two]);
         Livewire::test(ListPesanans::class)->searchTable($one->anggota->nama)->assertCanSeeTableRecords([$one]);
         $this->get('/admin/pesanan/'.$one->id)->assertOk()->assertSee('Barang fiktif');
         $this->assertFalse(PesananResource::canEdit($one));
         $this->assertFalse(PesananResource::canCreate());
+    }
+
+    public function test_new_orders_are_sorted_by_newest_record_first_even_when_backdated(): void
+    {
+        $this->admin();
+        $older = $this->order();
+        $newer = $this->order();
+        $newer->update(['tanggal' => $older->tanggal->copy()->subDay()]);
+
+        Livewire::test(ListPesanans::class)->assertCanSeeTableRecords([$newer, $older], inOrder: true);
+    }
+
+    public function test_order_date_filter_includes_the_full_local_day_and_respects_the_active_tab(): void
+    {
+        $this->admin();
+        $inside = $this->order();
+        $inside->update(['tanggal' => '2025-01-01 17:00:00']);
+        $atEnd = $this->order();
+        $atEnd->update(['tanggal' => '2025-01-02 16:59:59']);
+        $before = $this->order();
+        $before->update(['tanggal' => '2025-01-01 16:59:59']);
+        $after = $this->order();
+        $after->update(['tanggal' => '2025-01-02 17:00:00']);
+        $complete = $this->order('selesai');
+        $complete->update(['tanggal' => '2025-01-02 08:00:00']);
+        $range = ['dari' => '2025-01-02', 'sampai' => '2025-01-02'];
+
+        $table = Livewire::test(ListPesanans::class)->filterTable('tanggal', $range)
+            ->assertCanSeeTableRecords([$inside, $atEnd])
+            ->assertCanNotSeeTableRecords([$before, $after, $complete])
+            ->assertActionHasUrl('export', route('admin.export.pesanan', ['status' => 'baru'] + $range));
+        $this->assertNull($table->instance()->getTable()->getFilter('status'));
+    }
+
+    public function test_order_timestamps_are_displayed_in_jakarta_without_changing_stored_values(): void
+    {
+        $this->admin();
+        $order = $this->order('selesai');
+        $order->update(['tanggal' => '2026-02-01 20:30:00', 'selesai_pada' => '2026-02-02 02:15:00']);
+
+        $this->get('/admin/pesanan?tab=selesai')->assertOk()->assertSee('02 Feb 2026 03:30');
+        $this->get('/admin/pesanan/'.$order->id)->assertOk()
+            ->assertSee('02 Feb 2026 03:30')
+            ->assertSee('02 Feb 2026 09:15');
+
+        $this->assertSame('2026-02-01 20:30:00', $order->refresh()->getRawOriginal('tanggal'));
+        $this->assertSame('2026-02-02 02:15:00', $order->getRawOriginal('selesai_pada'));
     }
 
     public function test_members_and_guests_cannot_access_order_administration(): void

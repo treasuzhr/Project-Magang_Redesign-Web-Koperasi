@@ -26,6 +26,7 @@ use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
 use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
 use App\Filament\Widgets\AdminStats;
 use App\Http\Middleware\EnforceSessionLifetime;
+use App\Http\Middleware\PreventPrivatePageCaching;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\SetAdminLocale;
@@ -86,6 +87,7 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListSimpananTransaksis::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListPinjamans::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListPesanans::class)
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListPengajuanTariks::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListProduks::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListBeritas::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListDokumens::class)
@@ -128,6 +130,7 @@ class AdminPanelProvider extends PanelProvider
                 SetAdminLocale::class,
             ], isPersistent: true)
             ->middleware([
+                PreventPrivatePageCaching::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,

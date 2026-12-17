@@ -1,4 +1,4 @@
-@props(['tableId', 'caption', 'columns', 'rows', 'emptyText' => 'Belum ada data.', 'title' => null, 'stackMobile' => false, 'showControls' => true, 'footerRows' => [], 'tableClass' => '', 'paginator' => null, 'containerMinWidth' => null, 'stackLayout' => null])
+@props(['tableId', 'caption', 'columns', 'rows', 'emptyText' => 'Belum ada data.', 'title' => null, 'stackMobile' => false, 'showControls' => true, 'footerRows' => [], 'tableClass' => '', 'paginator' => null, 'containerMinWidth' => null, 'stackLayout' => null, 'realtimeRegion' => null])
 
 @if ($containerMinWidth !== null)
     <style>
@@ -202,6 +202,7 @@
         'member-table-card--container-query' => $containerMinWidth !== null,
     ])
     data-reveal
+    @if ($realtimeRegion !== null) data-member-region="{{ $realtimeRegion }}" @endif
     @if ($containerMinWidth !== null) data-table-container="{{ $tableId }}" data-table-min-width="{{ $containerMinWidth }}" @endif
     @if ($stackLayout !== null) data-stack-layout="{{ $stackLayout }}" @endif
     @if ($showControls && $paginator === null) data-member-table="{{ $tableId }}" @endif

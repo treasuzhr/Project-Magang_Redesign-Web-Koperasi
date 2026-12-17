@@ -75,6 +75,9 @@ class MemberDocumentsTest extends TestCase
             ->assertHeader('Content-Disposition', 'inline; filename=contoh.pdf');
         $this->get(route('anggota.dokumen.download', ['id' => $doc->id]))
             ->assertDownload('contoh.pdf')
+            ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertHeader('Pragma', 'no-cache')
+            ->assertHeader('Expires', 'Fri, 01 Jan 1990 00:00:00 GMT')
             ->assertHeader('Content-Type', 'application/pdf')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Content-Disposition', 'attachment; filename=contoh.pdf');

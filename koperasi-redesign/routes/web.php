@@ -2,7 +2,7 @@
 
 use App\DatabaseNewsSource;
 use App\DatabaseProductSource;
-use App\Http\Controllers\AdminCsvExportController;
+use App\Http\Controllers\AdminXlsxExportController;
 use App\Http\Controllers\AdminLoanDocumentController;
 use App\Http\Controllers\AdminProductTemplateController;
 use App\Http\Controllers\AdminQueueSessionController;
@@ -14,6 +14,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\LoginCaptchaController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
+use App\Http\Middleware\PreventPrivatePageCaching;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Models\Pengurus;
 use App\PublicImageUrl;
@@ -98,12 +99,15 @@ Route::get('/login/captcha', LoginCaptchaController::class)
     ->middleware('throttle:60,1')->name('login.captcha');
 Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
 
-Route::middleware('auth')->group(function () {
+Route::middleware([PreventPrivatePageCaching::class, 'auth'])->group(function () {
     Route::get('/ganti-password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::post('/ganti-password', [PasswordController::class, 'update'])->name('password.update');
 });
 
-Route::middleware(['auth', 'role:anggota'])->group(function () {
+Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:anggota'])->group(function () {
+    Route::post('/anggota/broadcasting/auth', [BroadcastController::class, 'authenticate'])->name('anggota.realtime.auth');
+    Route::get('/anggota/realtime/sesi', AdminQueueSessionController::class)->name('anggota.realtime.session');
+
     Route::get('/anggota', [AnggotaController::class, 'dashboard'])->name('anggota.dashboard');
     Route::get('/anggota/ubah-password', [PasswordController::class, 'edit'])->name('anggota.password.edit');
     Route::post('/anggota/ubah-password', [PasswordController::class, 'update'])->name('anggota.password.update');
@@ -155,24 +159,22 @@ Route::middleware(['auth', 'role:anggota'])->group(function () {
 Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
 Route::post('/keranjang/tambah', [CartController::class, 'addForGuest'])->middleware('throttle:30,1')->name('cart.add-for-guest');
 Route::get('/keranjang/produk', [CartController::class, 'products'])->middleware('throttle:120,1')->name('cart.products');
-Route::get('/checkout', [CartController::class, 'showCheckout'])->name('checkout.show');
+Route::get('/checkout', [CartController::class, 'showCheckout'])->middleware(PreventPrivatePageCaching::class)->name('checkout.show');
 Route::post('/checkout', [CartController::class, 'store'])
-    ->middleware(['auth', 'role:anggota', 'throttle:checkout'])->block(10, 10)->name('checkout.store');
+    ->middleware([PreventPrivatePageCaching::class, 'auth', 'role:anggota', 'throttle:checkout'])->block(10, 10)->name('checkout.store');
 
-Route::get('/admin/pinjaman/{pinjaman}/akad', AdminLoanDocumentController::class)
-    ->middleware(['auth', 'role:admin', RequirePasswordChange::class])->whereNumber('pinjaman')->name('admin.pinjaman.akad');
+Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin', RequirePasswordChange::class])->group(function () {
+    Route::get('/admin/pinjaman/{pinjaman}/akad', AdminLoanDocumentController::class)->whereNumber('pinjaman')->name('admin.pinjaman.akad');
+    Route::get('/admin/produk-template.csv', AdminProductTemplateController::class)->name('admin.produk.template');
+    Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)->name('admin.simpanan.template');
+    Route::get('/admin/shu-template.csv', AdminShuTemplateController::class)->name('admin.shu.template');
+    Route::get('/admin/export/anggota.xlsx', [AdminXlsxExportController::class, 'members'])->name('admin.export.anggota');
+    Route::get('/admin/export/simpanan.xlsx', [AdminXlsxExportController::class, 'savings'])->name('admin.export.simpanan');
+    Route::get('/admin/export/shu.xlsx', [AdminXlsxExportController::class, 'shu'])->name('admin.export.shu');
+    Route::get('/admin/export/pesanan.xlsx', [AdminXlsxExportController::class, 'orders'])->name('admin.export.pesanan');
+});
 
-Route::get('/admin/produk-template.csv', AdminProductTemplateController::class)
-    ->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.produk.template');
-
-Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.simpanan.template');
-Route::get('/admin/shu-template.csv', AdminShuTemplateController::class)->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.shu.template');
-Route::get('/admin/export/anggota.csv', [AdminCsvExportController::class, 'members'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.anggota');
-Route::get('/admin/export/simpanan.csv', [AdminCsvExportController::class, 'savings'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.simpanan');
-Route::get('/admin/export/shu.csv', [AdminCsvExportController::class, 'shu'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.shu');
-Route::get('/admin/export/pesanan.csv', [AdminCsvExportController::class, 'orders'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.pesanan');
-
-Route::middleware(['auth', 'role:admin'])->group(function () {
+Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin'])->group(function () {
     Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])->name('admin.queue.broadcast-auth');
     Route::get('/admin/antrean/sesi', AdminQueueSessionController::class)->name('admin.queue.session');
 });

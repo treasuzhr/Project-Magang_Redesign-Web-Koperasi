@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Events\MemberDataChanged;
 use App\Models\Pesanan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,6 +20,7 @@ class AdminOrders
                 throw ValidationException::withMessages(['status' => 'Perubahan status pesanan tidak diizinkan atau status sudah berubah.']);
             }
             $order->update(['status' => $target] + ($target === 'selesai' ? ['selesai_pada' => now()] : []));
+            event(new MemberDataChanged($order->anggota_id, 'order.'.$target, $order->id));
         });
 
         return $record->refresh();

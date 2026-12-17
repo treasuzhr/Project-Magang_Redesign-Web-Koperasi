@@ -17,11 +17,14 @@
             <x-anggota.tabs :tabs="$tabs" />
 
             @if ($savingsSummary !== null)
+                @fragment('savings-summary')
                 <x-anggota.savings-summary
+                    data-member-region="savings-summary"
                     :label="$savingsSummary['label']"
                     :value="$savingsSummary['value']"
                     :note="$savingsSummary['note']"
                 />
+                @endfragment
             @endif
 
             @if ($jenis === 'tarik')
@@ -38,7 +41,9 @@
                     </style>
                 @endif
 
+                @fragment('savings-table')
                 <x-anggota.data-table
+                    realtime-region="savings-table"
                     table-id="savings-table"
                     :caption="'Riwayat simpanan '.$jenisLabel"
                     :columns="$columns"
@@ -47,6 +52,7 @@
                     :empty-text="$emptyText"
                     :container-min-width="780"
                 />
+                @endfragment
             @endif
         </div>
     </div>

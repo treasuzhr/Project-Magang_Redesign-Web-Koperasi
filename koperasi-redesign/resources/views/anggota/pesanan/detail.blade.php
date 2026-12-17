@@ -26,12 +26,16 @@
                 <span hidden data-checkout-success></span>
             @endif
 
-            <x-anggota.info-box>
+            @fragment('order-status')
+            <x-anggota.info-box data-member-region="order-status">
                 Status: @include('anggota.pesanan.status-badge', ['status' => $order['status']])
             </x-anggota.info-box>
             @if (!empty($order['completed_date']))
-                <x-anggota.info-box>Selesai pada: {{ $order['completed_date'] }}</x-anggota.info-box>
+                <x-anggota.info-box data-member-region="order-completed">Selesai pada: {{ $order['completed_date'] }}</x-anggota.info-box>
+            @else
+                <template data-member-region="order-completed"></template>
             @endif
+            @endfragment
 
             @if ($order['items'] !== [])
                 <section class="member-table-card member-reveal" data-reveal aria-labelledby="order-items-title">

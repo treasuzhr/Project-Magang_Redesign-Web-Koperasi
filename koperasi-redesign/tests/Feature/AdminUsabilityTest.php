@@ -35,9 +35,9 @@ class AdminUsabilityTest extends TestCase
         Filament::bootCurrentPanel();
     }
 
-    public function test_queue_tabs_counts_filters_and_oldest_first(): void
+    public function test_queue_tabs_counts_filters_and_newest_first(): void
     {
-        foreach ([[ListPinjamans::class, Pinjaman::class, 'diajukan', 'tanggal_pengajuan'], [ListPesanans::class, Pesanan::class, 'baru', 'tanggal']] as [$page,$model,$default,$date]) {
+        foreach ([[ListPinjamans::class, Pinjaman::class, 'diajukan'], [ListPesanans::class, Pesanan::class, 'baru']] as [$page, $model, $default]) {
             $component = Livewire::test($page);
             $this->assertSame($default, $component->get('activeTab'));
             foreach ($component->instance()->getTabs() as $key => $tab) {
@@ -50,7 +50,7 @@ class AdminUsabilityTest extends TestCase
                 $this->assertEqualsCanonicalizing($query->pluck('id')->all(), $component->instance()->getFilteredTableQuery()->pluck('id')->all());
             }
             $component->set('activeTab', $default);
-            $this->assertSame($model::where('status', $default)->orderBy($date)->orderBy('id')->pluck('id')->all(), $component->instance()->getFilteredSortedTableQuery()->pluck('id')->all());
+            $this->assertSame($model::where('status', $default)->orderByDesc('id')->pluck('id')->all(), $component->instance()->getFilteredSortedTableQuery()->pluck('id')->all());
         }
         $this->assertSame((string) Pinjaman::whereStatus('diajukan')->count(), PinjamanResource::getNavigationBadge());
         $this->assertSame((string) Pesanan::whereStatus('baru')->count(), PesananResource::getNavigationBadge());
@@ -71,10 +71,10 @@ class AdminUsabilityTest extends TestCase
             $this->assertEqualsCanonicalizing($query->pluck('id')->all(), $c->instance()->getFilteredTableQuery()->pluck('id')->all());
             $this->assertEquals($query->count(), $c->instance()->getTabs()[$tab]->getBadge());
         }
-        $c = Livewire::test(ListProduks::class)->set('activeTab', 'semua');
-        $action = $c->instance()->getTable()->getAction('delete')->record($product);
-        $this->assertTrue($action->isDisabled());
-        $this->assertSame('Sudah dipakai di pesanan, nonaktifkan saja', $action->getTooltip());
+        $ordered = Produk::whereHas('pesananItems')->firstOrFail();
+        Livewire::test(ListProduks::class)->set('activeTab', 'semua')->searchTable($ordered->nama)
+            ->assertTableActionHidden('delete', $ordered)
+            ->assertSee('Pernah dipesan. Nonaktifkan produk lewat kolom Aktif.');
         $c = Livewire::test(ListKategoris::class);
         $category = $target->fresh()->loadCount('produks');
         $action = $c->instance()->getTable()->getAction('delete')->record($category);

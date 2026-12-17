@@ -99,7 +99,7 @@
     </style>
 @endonce
 
-<section class="member-savings-summary" data-reveal aria-label="Ringkasan simpanan">
+<section {{ $attributes->class(['member-savings-summary']) }} data-reveal aria-label="Ringkasan simpanan">
     <div class="member-savings-summary__content">
         <span class="member-savings-summary__label">{{ $label }}</span>
         <strong class="member-savings-summary__value">{{ $value < 0 ? '-Rp ' : 'Rp ' }}<span @if ($value >= 0) data-count-up="{{ $value }}" @endif>{{ number_format(abs($value), 0, ',', '.') }}</span></strong>

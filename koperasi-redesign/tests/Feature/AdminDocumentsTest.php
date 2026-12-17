@@ -59,6 +59,24 @@ class AdminDocumentsTest extends TestCase
         return Dokumen::where('judul', $title)->firstOrFail();
     }
 
+    public function test_documents_filter_by_creation_date_and_published_status(): void
+    {
+        $draft = $this->create($this->pdf(), 'Draf hari ini');
+        $published = $this->create($this->pdf(), 'Terbit hari ini');
+        $published->update(['published' => true]);
+        $oldDraft = $this->create($this->pdf(), 'Draf sebelumnya');
+        $oldDraft->forceFill(['created_at' => now()->subDays(2)])->save();
+        $day = now(config('filament.admin_timezone'))->toDateString();
+
+        Livewire::test(ListDokumens::class)->set('activeTab', 'semua')
+            ->filterTable('created_at', ['dari' => $day, 'sampai' => $day])
+            ->assertCanSeeTableRecords([$draft, $published])
+            ->assertCanNotSeeTableRecords([$oldDraft])
+            ->filterTable('published', false)
+            ->assertCanSeeTableRecords([$draft])
+            ->assertCanNotSeeTableRecords([$published, $oldDraft]);
+    }
+
     public function test_upload_accepts_pdf_docx_xlsx_only_on_private_disk(): void
     {
         foreach ([$this->pdf(), $this->office('docx'), $this->office('xlsx')] as $i => $file) {
@@ -84,6 +102,26 @@ class AdminDocumentsTest extends TestCase
             $this->assertArrayHasKey('file_path', $exception->errors());
         }
         $this->assertSame(0, Dokumen::count());
+    }
+
+    public function test_an_upload_error_is_cleared_by_a_successful_document_upload(): void
+    {
+        $form = Livewire::test(CreateDokumen::class)
+            ->assertSee('Ukuran maksimum 10 MB per berkas.')
+            ->assertSeeHtml('Format berkas tidak sesuai')
+            ->assertSeeHtml('Berkas terlalu besar')
+            ->fillForm(['judul' => 'Unggah ulang', 'tahun' => 2026, 'published' => false]);
+
+        $form->call('_uploadErrored', 'data.file_path.failed', json_encode([
+            'errors' => ['files.0' => ['Berkas terlalu besar.']],
+        ]), false)->assertHasErrors('data.file_path.failed')->assertSee('Berkas terlalu besar.');
+
+        $form->set('data.file_path.retry', $this->pdf())
+            ->assertHasNoErrors()
+            ->assertDontSee('Berkas terlalu besar.')
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $this->assertDatabaseHas('dokumens', ['judul' => 'Unggah ulang']);
     }
 
     public function test_replace_and_delete_clean_old_files_and_keep_other_documents(): void

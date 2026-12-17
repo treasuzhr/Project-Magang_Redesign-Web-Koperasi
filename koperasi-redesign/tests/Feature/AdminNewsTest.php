@@ -10,6 +10,7 @@ use App\Filament\Resources\Beritas\Pages\ListBeritas;
 use App\Models\Anggota;
 use App\Models\Berita;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\RichEditor;
 use Filament\Schemas\Schema;
@@ -37,6 +38,45 @@ class AdminNewsTest extends TestCase
     private function input(array $extra = []): array
     {
         return $extra + ['judul' => 'Berita pengujian', 'slug' => 'berita-pengujian', 'ringkasan' => 'Ringkasan pengujian.', 'isi' => '<h2>Pengumuman</h2><p>Isi pengujian.</p>', 'is_published' => false, 'published_at' => now()->subDay()->format('Y-m-d H:i:s')];
+    }
+
+    public function test_news_list_filters_creation_date_and_distinguishes_scheduled_from_published(): void
+    {
+        $day = '2026-01-10';
+        $this->travelTo(CarbonImmutable::parse($day.' 10:00:00', 'UTC'));
+        $draft = app(AdminNews::class)->save($this->input());
+        $scheduled = app(AdminNews::class)->save($this->input(['slug' => 'terjadwal', 'is_published' => true, 'published_at' => now()->addDay()]));
+        $published = app(AdminNews::class)->save($this->input(['slug' => 'terbit', 'is_published' => true]));
+        $older = app(AdminNews::class)->save($this->input(['slug' => 'terjadwal-lama', 'is_published' => true, 'published_at' => now()->addDay()]));
+        $older->forceFill(['created_at' => now()->subDay()])->save();
+
+        Livewire::test(ListBeritas::class)->set('activeTab', 'semua')
+            ->filterTable('created_at', ['dari' => $day, 'sampai' => $day])
+            ->assertCanSeeTableRecords([$draft, $scheduled, $published])
+            ->assertCanNotSeeTableRecords([$older])
+            ->filterTable('status', 'terjadwal')
+            ->assertCanSeeTableRecords([$scheduled])
+            ->assertCanNotSeeTableRecords([$draft, $published, $older]);
+    }
+
+    public function test_news_draft_on_create_and_edit_is_scoped_and_cleared_only_after_a_successful_save(): void
+    {
+        $prefix = 'primkop.admin.berita.v1.'.auth()->id().'.';
+        $create = Livewire::test(CreateBerita::class)
+            ->assertSeeHtml('data-news-draft="'.$prefix.'baru"')
+            ->assertSee('Pulihkan draf')
+            ->call('create')->assertHasFormErrors(['judul'])
+            ->assertNotDispatched('berita-draft-saved');
+        $create->fillForm($this->input())->call('create')->assertHasNoFormErrors()->assertDispatched('berita-draft-saved');
+
+        $record = Berita::sole();
+        $edit = Livewire::test(EditBerita::class, ['record' => $record->id])
+            ->assertSeeHtml('data-news-draft="'.$prefix.$record->id.'"')
+            ->fillForm(['ringkasan' => ''])
+            ->call('save')->assertHasFormErrors(['ringkasan'])
+            ->assertNotDispatched('berita-draft-saved');
+        $edit->fillForm(['ringkasan' => 'Ringkasan diperbarui.'])
+            ->call('save')->assertHasNoFormErrors()->assertDispatched('berita-draft-saved');
     }
 
     public function test_crud_and_unique_slug_using_existing_columns(): void
@@ -93,6 +133,33 @@ class AdminNewsTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertSame('laporan-pagi-3', $record->fresh()->slug);
+    }
+
+    public function test_admin_news_uses_jakarta_wall_time_without_shifting_stored_timestamps(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-01-31 20:30:00', 'UTC'));
+
+        Livewire::test(CreateBerita::class)
+            ->assertSet('data.published_at', '2026-02-01 03:30:00')
+            ->fillForm($this->input(['is_published' => true]))
+            ->set('data.published_at', '2026-02-01 09:15:00')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $record = Berita::firstOrFail();
+        $this->assertSame('2026-02-01 02:15:00', $record->getRawOriginal('published_at'));
+        $this->get('/admin/berita')->assertOk()->assertSee('01 Feb 2026 09:15');
+        $this->get('/berita/'.$record->slug)->assertNotFound();
+
+        Livewire::test(EditBerita::class, ['record' => $record->id])
+            ->assertSet('data.published_at', '2026-02-01 09:15:00')
+            ->fillForm(['judul' => 'Berita dengan jam tayang yang sama'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('2026-02-01 02:15:00', $record->refresh()->getRawOriginal('published_at'));
+        $this->assertSame('UTC', config('app.timezone'));
+        $this->travelBack();
     }
 
     public function test_draft_and_scheduled_articles_stay_private_on_all_public_pages(): void

@@ -6,7 +6,6 @@ use App\Filament\Resources\Anggotas\Pages\ListAnggotas;
 use App\Filament\Resources\Pesanans\Pages\ListPesanans;
 use App\Filament\Resources\ShuPeriodes\Pages\ListShuPeriodes;
 use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
-use App\Http\Controllers\AdminCsvExportController;
 use App\Models\Anggota;
 use App\Models\Pesanan;
 use App\Models\ShuAnggota;
@@ -14,15 +13,17 @@ use App\Models\ShuPeriode;
 use App\Models\SimpananTransaksi;
 use App\Models\User;
 use App\ShuCsvImporter;
+use DateTimeInterface;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
+use ZipArchive;
 
-class AdminCsvExportTest extends TestCase
+class AdminXlsxExportTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -35,13 +36,13 @@ class AdminCsvExportTest extends TestCase
         Filament::bootCurrentPanel();
     }
 
-    public function test_exports_are_admin_only_and_download_with_utf8_bom_and_date_in_filename(): void
+    public function test_exports_are_admin_only_and_download_as_xlsx_with_date_in_filename(): void
     {
         $routes = [
-            'admin.export.anggota' => 'anggota-'.now()->format('Y-m-d').'.csv',
-            'admin.export.simpanan' => 'transaksi-simpanan-'.now()->format('Y-m-d').'.csv',
-            'admin.export.shu' => 'shu-per-anggota-'.now()->format('Y-m-d').'.csv',
-            'admin.export.pesanan' => 'pesanan-'.now()->format('Y-m-d').'.csv',
+            'admin.export.anggota' => 'anggota-'.now()->format('Y-m-d').'.xlsx',
+            'admin.export.simpanan' => 'transaksi-simpanan-'.now()->format('Y-m-d').'.xlsx',
+            'admin.export.shu' => 'shu-per-anggota-'.now()->format('Y-m-d').'.xlsx',
+            'admin.export.pesanan' => 'pesanan-'.now()->format('Y-m-d').'.xlsx',
         ];
 
         foreach ($routes as $route => $filename) {
@@ -56,7 +57,8 @@ class AdminCsvExportTest extends TestCase
 
         $this->actingAs(User::factory()->create(['role' => 'admin', 'must_change_password' => false]));
         foreach ($routes as $route => $filename) {
-            $this->get(route($route))->assertDownload($filename);
+            $this->get(route($route))->assertDownload($filename)
+                ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         }
     }
 
@@ -64,16 +66,30 @@ class AdminCsvExportTest extends TestCase
     {
         $this->admin();
         $member = $this->member('EXPORT-001', ['nama' => 'Anggota Uji Ekspor', 'nomor_anggota' => 'DEMO-100001']);
-        $csv = $this->csvContent('members');
+        $rows = $this->exportRows('anggota');
 
         $this->assertSame(
             ['nip', 'nama', 'nomor_anggota', 'pangkat_golongan', 'jabatan', 'tanggal_masuk', 'tanggal_keluar', 'status'],
-            $this->parseCsv($csv)[0],
+            $rows[0],
         );
-        $this->assertStringContainsString('EXPORT-001', $csv);
-        $this->assertStringContainsString($member->nama, $csv);
-        $this->assertStringNotContainsString('password', strtolower($csv));
-        $this->assertStringNotContainsString('remember_token', strtolower($csv));
+        $this->assertSame('EXPORT-001', $rows[1][0]);
+        $this->assertSame($member->nama, $rows[1][1]);
+        $this->assertStringNotContainsString('password', strtolower(json_encode($rows)));
+        $this->assertStringNotContainsString('remember_token', strtolower(json_encode($rows)));
+    }
+
+    public function test_workbook_formats_headers_widths_and_dates_and_keeps_text_literal(): void
+    {
+        $this->admin();
+        $name = '=SUM(1,2)';
+        $this->member('0001234567', ['nama' => $name, 'tanggal_masuk' => '2025-01-03']);
+
+        $rows = $this->exportRows('anggota', checkStyles: true);
+
+        $this->assertSame('0001234567', $rows[1][0]);
+        $this->assertSame($name, $rows[1][1]);
+        $this->assertInstanceOf(DateTimeInterface::class, $rows[1][5]);
+        $this->assertSame('2025-01-03', $rows[1][5]->format('Y-m-d'));
     }
 
     public function test_savings_export_uses_active_filters_and_includes_corrections_as_report_rows(): void
@@ -110,19 +126,20 @@ class AdminCsvExportTest extends TestCase
             'anggota_id' => $member->id,
         ]));
 
-        $csv = $this->csvContent('savings', [
+        $rows = $this->exportRows('simpanan', [
             'tahun' => 2025,
             'jenis' => 'wajib',
             'anggota_id' => $member->id,
         ]);
-        $rows = $this->parseCsv($csv);
         $this->assertSame(['nip', 'nama', 'jenis', 'tipe', 'jumlah', 'tanggal', 'keterangan'], $rows[0]);
         $this->assertCount(3, $rows);
         $this->assertSame('EXPORT-SIMP-1', $rows[1][0]);
         $this->assertSame('setor', $rows[1][3]);
         $this->assertSame('koreksi', $rows[2][3]);
-        $this->assertStringNotContainsString('Anggota lain', $csv);
-        $this->assertStringNotContainsString('Tahun lain', $csv);
+        $this->assertInstanceOf(DateTimeInterface::class, $rows[1][5]);
+        $this->assertSame('2025-01-03', $rows[1][5]->format('Y-m-d'));
+        $this->assertStringNotContainsString('Anggota lain', json_encode($rows));
+        $this->assertStringNotContainsString('Tahun lain', json_encode($rows));
     }
 
     public function test_shu_export_matches_import_header_keeps_filters_and_round_trips(): void
@@ -142,14 +159,20 @@ class AdminCsvExportTest extends TestCase
                 'shu_anggota' => $member->id,
             ]));
 
-        $csv = $this->csvContent('shu', ['shu_tahun' => 2037, 'shu_anggota' => $member->id]);
-        $rows = $this->parseCsv($csv);
+        $rows = $this->exportRows('shu', ['shu_tahun' => 2037, 'shu_anggota' => $member->id]);
         $this->assertSame(ShuCsvImporter::HEADERS, $rows[0]);
         $this->assertCount(2, $rows);
         $this->assertSame('EXPORT-SHU-1', $rows[1][0]);
-        $this->assertSame('2037', $rows[1][1]);
-        $this->assertSame('13833', $rows[1][14]);
-        $this->assertSame("\xEF\xBB\xBF", substr($csv, 0, 3));
+        $this->assertSame(2037, $rows[1][1]);
+        $this->assertSame(13833, $rows[1][14]);
+
+        $stream = fopen('php://temp', 'r+');
+        foreach ($rows as $row) {
+            fputcsv($stream, $row, ',', '"', '');
+        }
+        rewind($stream);
+        $csv = stream_get_contents($stream);
+        fclose($stream);
 
         Livewire::test(\App\Filament\Resources\ShuPeriodes\Pages\ImportShuAnggota::class)
             ->set('data.csv', UploadedFile::fake()->createWithContent('export-shu.csv', $csv))
@@ -174,8 +197,15 @@ class AdminCsvExportTest extends TestCase
         Livewire::test(ListPesanans::class)->set('activeTab', 'semua')
             ->assertActionHasUrl('export', route('admin.export.pesanan'));
 
-        $rows = $this->parseCsv($this->csvContent('orders'));
+        $member->pesanans()->create([
+            'kode' => 'ORD-EXPORT-LUAR', 'status' => 'baru', 'total' => 1000, 'tanggal' => '2025-03-04 17:00:00',
+        ]);
+
+        $rows = $this->exportRows('pesanan', ['status' => 'baru', 'dari' => '2025-03-04', 'sampai' => '2025-03-04']);
+        $this->assertCount(2, $rows);
         $this->assertSame(['nomor', 'anggota', 'tanggal', 'item', 'status'], $rows[0]);
+        $this->assertInstanceOf(DateTimeInterface::class, $rows[1][2]);
+        $rows[1][2] = $rows[1][2]->format('Y-m-d H:i:s');
         $this->assertSame(['ORD-EXPORT-1', $member->nama, '2025-03-04 10:30:00', 'Barang Fiktif x 2', 'baru'], $rows[1]);
     }
 
@@ -194,33 +224,31 @@ class AdminCsvExportTest extends TestCase
         ]);
     }
 
-    private function csvContent(string $type, array $query = []): string
+    private function exportRows(string $type, array $query = [], bool $checkStyles = false): array
     {
-        $request = Request::create('/admin/export/'.$type.'.csv', 'GET', $query);
-        $controller = app(AdminCsvExportController::class);
-        $response = match ($type) {
-            'members' => $controller->members($request),
-            'savings' => $controller->savings($request),
-            'shu' => $controller->shu($request),
-            'orders' => $controller->orders($request),
-        };
-        ob_start();
-        $response->getCallback()();
-        $content = ob_get_clean();
-
-        return $content;
-    }
-
-    private function parseCsv(string $content): array
-    {
-        $stream = fopen('php://temp', 'r+');
-        fwrite($stream, substr($content, 3));
-        rewind($stream);
+        $response = $this->get(route('admin.export.'.$type, $query))->assertOk();
+        $path = tempnam(sys_get_temp_dir(), 'admin-xlsx-');
+        file_put_contents($path, $response->streamedContent());
+        $reader = new Reader;
         $rows = [];
-        while (($row = fgetcsv($stream, 0, ',', '"', '')) !== false) {
-            $rows[] = $row;
+        try {
+            $reader->open($path);
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $rows[] = $row->toArray();
+                }
+            }
+            if ($checkStyles) {
+                $zip = new ZipArchive;
+                $this->assertTrue($zip->open($path));
+                $this->assertStringContainsString('<b/>', $zip->getFromName('xl/styles.xml'));
+                $this->assertMatchesRegularExpression('/<col\b[^>]+width="(1[4-9]|[2-9][0-9])(?:\.\d+)?"/', $zip->getFromName('xl/worksheets/sheet1.xml'));
+                $zip->close();
+            }
+        } finally {
+            $reader->close();
+            unlink($path);
         }
-        fclose($stream);
 
         return $rows;
     }

@@ -996,6 +996,22 @@
         const refreshCaptchaButton = document.getElementById('refreshCaptcha');
         const loginAlert = document.querySelector('[data-login-alert]');
         const loginForm = document.getElementById('loginForm');
+        const loginUrl = new URL(window.location.href);
+
+        if (loginUrl.searchParams.get('primkop_session') === 'ended') {
+            const status = document.querySelector('.login-summary[role="status"]') ?? document.createElement('p');
+            status.className = 'login-summary';
+            status.setAttribute('role', 'status');
+            status.textContent = 'Sesi Anda berakhir atau berganti. Silakan masuk kembali.';
+            if (!status.isConnected) loginForm.before(status);
+            try {
+                sessionStorage.removeItem('primkop.background-session-notice');
+            } catch {
+                // The notice is already visible.
+            }
+            loginUrl.searchParams.delete('primkop_session');
+            history.replaceState(history.state, '', loginUrl);
+        }
 
         async function refreshCaptcha(shouldFocus = true) {
             refreshCaptchaButton.disabled = true;

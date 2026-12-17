@@ -20,6 +20,7 @@ use App\Models\Produk;
 use App\Models\User;
 use App\ProductCsvImporter;
 use Database\Seeders\CooperativeDemoSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,7 +67,7 @@ class AdminCatalogTest extends TestCase
         return ['nama' => $name, 'kategori_id' => $category->id, 'harga' => 1000, 'aktif' => true];
     }
 
-    public function test_create_edit_product_zero_price_photo_and_no_delete(): void
+    public function test_create_edit_and_confirm_delete_an_unordered_product(): void
     {
         Storage::fake('public');
         $this->admin();
@@ -87,13 +88,57 @@ class AdminCatalogTest extends TestCase
         Storage::disk('public')->assertExists($product->foto);
         $this->assertSame(0, $product->fresh()->harga);
         $this->assertFalse($product->fresh()->aktif);
-        $this->assertFalse(ProdukResource::canDelete($product));
+        $this->assertTrue(ProdukResource::canDelete($product));
         $this->assertFalse(ProdukResource::canDeleteAny());
-        Livewire::test(ListProduks::class)->assertTableActionDisabled('delete');
-        $this->assertDatabaseHas('produks', ['id' => $product->id]);
         $replacementPhoto = $product->foto;
-        $product->delete();
+        $table = Livewire::test(ListProduks::class)->set('activeTab', 'nonaktif')
+            ->assertTableActionVisible('delete', $product)
+            ->mountTableAction('delete', $product)
+            ->assertActionMounted(TestAction::make('delete')->table($product))
+            ->assertMountedActionModalSee('Produk ini akan dihapus dari katalog.');
+        $this->assertModelExists($product);
+
+        $table->call('callMountedAction')->assertHasNoTableActionErrors();
+        $this->assertModelMissing($product);
         Storage::disk('public')->assertMissing($replacementPhoto);
+    }
+
+    public function test_ordered_product_cannot_be_deleted_and_its_order_items_keep_the_product_link(): void
+    {
+        $this->admin();
+        $product = Produk::create($this->input($this->category()));
+        $member = Anggota::factory()->create();
+        $order = $member->pesanans()->create(['kode' => 'ORD-PRODUK-UJI', 'status' => 'batal', 'total' => 1000, 'tanggal' => now()]);
+        $item = $order->items()->create(['produk_id' => $product->id, 'nama' => $product->nama, 'harga' => 1000, 'qty' => 1, 'subtotal' => 1000]);
+        $before = $item->fresh()->getAttributes();
+
+        Livewire::test(ListProduks::class)->assertTableActionHidden('delete', $product)
+            ->assertSee('Pernah dipesan. Nonaktifkan produk lewat kolom Aktif.')
+            ->mountTableAction('delete', $product)
+            ->assertActionNotMounted(TestAction::make('delete')->table($product));
+
+        $this->assertFalse(ProdukResource::canDelete($product));
+        $this->assertFalse(app(AdminCatalog::class)->deleteProduct($product));
+        $this->assertModelExists($product);
+        $this->assertSame($before, $item->fresh()->getAttributes());
+    }
+
+    public function test_product_list_shows_ascending_sort_and_first_click_reverses_it(): void
+    {
+        $this->admin();
+        $category = $this->category();
+        $last = Produk::create($this->input($category, 'Z Produk Uji'));
+        $first = Produk::create($this->input($category, 'A Produk Uji'));
+
+        $list = Livewire::test(ListProduks::class)
+            ->assertSet('activeTab', 'aktif')
+            ->assertCanSeeTableRecords([$first, $last], inOrder: true)
+            ->assertSeeHtml('aria-sort="ascending"');
+        $this->assertSame(['semua', 'aktif', 'nonaktif'], array_keys($list->instance()->getCachedTabs()));
+
+        $list->call('sortTable', 'nama')
+            ->assertCanSeeTableRecords([$last, $first], inOrder: true)
+            ->assertSeeHtml('aria-sort="descending"');
     }
 
     public function test_product_form_groups_details_and_photo_status_in_sections(): void
@@ -314,7 +359,9 @@ class AdminCatalogTest extends TestCase
         $result = $component->get('importResult');
         $this->assertSame([1, 0, 1], [$result['created'], $result['updated'], $result['skipped']]);
         $this->assertSame(3, $result['errors'][0]['row']);
-        $component->mountAction('importResult')->assertActionDataSet(['report' => "Dibuat: 1\nDiperbarui: 0\nDilewati: 1\nBaris 3: Harga tidak boleh negatif."]);
+        $component->mountAction('importResult')
+            ->assertMountedActionModalSee(['Dibuat: 1', 'Diperbarui: 0', 'Dilewati: 1', 'Baris yang dilewati'])
+            ->assertMountedActionModalSeeHtml('<li>Baris 3: Harga tidak boleh negatif.</li>');
         $this->assertSame([], Storage::disk('local')->allFiles('admin-imports'));
         $this->get(route('admin.produk.template'))->assertDownload('templat-produk.csv')->assertStreamedContent("\xEF\xBB\xBFnama,harga,kategori\n");
         $invalid = UploadedFile::fake()->createWithContent('salah.csv', "nama,jumlah\nBarang,1\n");

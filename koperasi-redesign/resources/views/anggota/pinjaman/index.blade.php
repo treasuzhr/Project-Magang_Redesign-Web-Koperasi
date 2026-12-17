@@ -33,7 +33,8 @@
                 </a>
             </div>
 
-            <section class="loan-panel loan-panel--active member-reveal" data-reveal>
+            @fragment('active-loans')
+            <section class="loan-panel loan-panel--active member-reveal" data-member-region="active-loans" data-reveal>
                 <h2 class="loan-panel__title">Pinjaman aktif</h2>
                 @if ($activeLoans === [])
                     <x-anggota.info-box>Anda belum memiliki pinjaman aktif.</x-anggota.info-box>
@@ -41,6 +42,7 @@
                     <x-anggota.data-table table-id="active-loans-table" caption="Pinjaman aktif anggota" :columns="$columns" :rows="$activeLoans" :paginator="$paginator" stack-mobile />
                 @endif
             </section>
+            @endfragment
         </div>
     </div>
 @endsection

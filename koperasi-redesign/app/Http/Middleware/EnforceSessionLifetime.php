@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\MemberRealtime;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,11 +18,17 @@ class EnforceSessionLifetime
         }
 
         $now = now()->timestamp;
-        $passive = $user->role === 'admin' && $this->isPassiveAdminRequest($request);
+        $passiveMember = $user->role === 'anggota'
+            && ($request->routeIs('anggota.realtime.auth', 'anggota.realtime.session') || MemberRealtime::isDataRequest($request));
+        $passive = $passiveMember || ($user->role === 'admin' && $this->isPassiveAdminRequest($request));
         $startedAt = $request->session()->get('auth_session_started_at');
         $lastActivityAt = $request->session()->get('auth_last_activity_at');
 
         if (! is_numeric($startedAt) || ! is_numeric($lastActivityAt)) {
+            if ($passiveMember) {
+                return response()->json(['message' => 'Sesi Anda berakhir. Silakan masuk kembali.'], 401);
+            }
+
             $request->session()->put([
                 'auth_session_started_at' => $now,
                 'auth_last_activity_at' => $now,
@@ -60,6 +67,9 @@ class EnforceSessionLifetime
 
         if (! $passive) {
             $request->session()->put('auth_last_activity_at', $now);
+        }
+        if ($passiveMember) {
+            $request->session()->reflash();
         }
 
         return $next($request);

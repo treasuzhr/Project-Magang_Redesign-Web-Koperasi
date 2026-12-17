@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Events\MemberDataChanged;
 use App\Models\Anggota;
 use App\Models\PengajuanTarikSimpanan;
 use App\Models\SimpananTransaksi;
@@ -67,6 +68,7 @@ class AdminSavingsWithdrawal
                 'diproses_oleh' => auth()->id(),
                 'diproses_pada' => now(),
             ]);
+            event(new MemberDataChanged($application->anggota_id, 'withdrawal.disetujui', $application->id));
         }, 3);
 
         return $record->refresh();
@@ -91,6 +93,7 @@ class AdminSavingsWithdrawal
                 'diproses_oleh' => auth()->id(),
                 'diproses_pada' => now(),
             ]);
+            event(new MemberDataChanged($application->anggota_id, 'withdrawal.ditolak', $application->id));
         }, 3);
 
         return $record->refresh();

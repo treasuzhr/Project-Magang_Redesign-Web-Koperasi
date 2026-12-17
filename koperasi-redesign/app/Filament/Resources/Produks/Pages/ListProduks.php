@@ -8,12 +8,12 @@ use App\ProductCsvImporter;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +27,19 @@ class ListProduks extends ListRecords
 
     public ?array $importResult = null;
 
-    #[\Filament\Support\Components\Attributes\Unexposed]
+    #[Unexposed]
+    public function getTableSortColumn(): ?string
+    {
+        return parent::getTableSortColumn() ?? 'nama';
+    }
+
+    #[Unexposed]
+    public function getTableSortDirection(): ?string
+    {
+        return parent::getTableSortDirection() ?? 'asc';
+    }
+
+    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema->components([
@@ -42,10 +54,15 @@ class ListProduks extends ListRecords
         $counts = Produk::query()->selectRaw('aktif, COUNT(*) AS total')->groupBy('aktif')->pluck('total', 'aktif');
 
         return [
+            'semua' => Tab::make('Semua')->icon(Heroicon::OutlinedQueueList)->badge($counts->sum()),
             'aktif' => Tab::make('Aktif')->icon(Heroicon::OutlinedCube)->badge($counts[1] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', true)),
             'nonaktif' => Tab::make('Nonaktif')->icon(Heroicon::OutlinedArchiveBox)->badge($counts[0] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', false)),
-            'semua' => Tab::make('Semua')->icon(Heroicon::OutlinedQueueList)->badge($counts->sum()),
         ];
+    }
+
+    public function getDefaultActiveTab(): string
+    {
+        return 'aktif';
     }
 
     protected function getHeaderActions(): array
@@ -74,24 +91,10 @@ class ListProduks extends ListRecords
                 $result = $this->importResult;
                 Notification::make()->title('Impor produk selesai')->body("Dibuat: {$result['created']}. Diperbarui: {$result['updated']}. Dilewati: {$result['skipped']}. Rincian tersedia pada Hasil impor terakhir.")->success()->persistent()->send();
             }),
-            Action::make('importResult')->label('Hasil impor terakhir')->color('gray')->visible(fn (): bool => $this->importResult !== null)->schema([
-                Textarea::make('report')->label('Ringkasan dan alasan per baris')->default(fn (): string => $this->reportText())->readOnly()->rows(12),
-            ])->modalSubmitAction(false)->modalCancelActionLabel('Tutup'),
+            Action::make('importResult')->label('Hasil impor terakhir')->color('gray')->visible(fn (): bool => $this->importResult !== null)
+                ->modalContent(fn () => view('filament.admin.product-import-result', ['result' => $this->importResult]))
+                ->modalSubmitAction(false)->modalCancelActionLabel('Tutup'),
             Action::make('template')->label('Unduh templat CSV')->color('gray')->url(fn (): string => route('admin.produk.template')),
         ];
-    }
-
-    private function reportText(): string
-    {
-        if ($this->importResult === null) {
-            return '';
-        }
-        $result = $this->importResult;
-        $lines = ["Dibuat: {$result['created']}", "Diperbarui: {$result['updated']}", "Dilewati: {$result['skipped']}"];
-        foreach ($result['errors'] as $error) {
-            $lines[] = "Baris {$error['row']}: {$error['reason']}";
-        }
-
-        return implode("\n", $lines);
     }
 }

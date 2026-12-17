@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Events\MemberDataChanged;
 use App\Models\Anggota;
 use App\Models\SimpananTransaksi;
 use Illuminate\Database\QueryException;
@@ -92,7 +93,11 @@ class AdminSavings
                 throw ValidationException::withMessages(['nominal' => 'Jumlah penarikan melebihi saldo jenis simpanan ini.']);
             }
 
-            return SimpananTransaksi::create($data + ['sumber' => 'manual']);
+            $transaction = SimpananTransaksi::create($data + ['sumber' => 'manual']);
+            $type = $transaction->koreksi_dari_id === null ? 'savings.dicatat' : 'savings.dikoreksi';
+            event(new MemberDataChanged($member->id, $type, $transaction->id));
+
+            return $transaction;
         });
     }
 }

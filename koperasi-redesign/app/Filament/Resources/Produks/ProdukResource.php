@@ -12,9 +12,9 @@ use App\Models\Kategori;
 use App\Models\Produk;
 use App\PublicImageUrl;
 use BackedEnum;
-use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -61,6 +61,16 @@ class ProdukResource extends AdminResource
         return static::canViewAny();
     }
 
+    public static function canDelete(Model $record): bool
+    {
+        return static::canViewAny() && ! static::hasOrders($record);
+    }
+
+    private static function hasOrders(Produk $record): bool
+    {
+        return $record->pesanan_items_exists ?? $record->pesananItems()->exists();
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
@@ -95,7 +105,9 @@ class ProdukResource extends AdminResource
     {
         return $table->columns([
             ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Produk $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44),
-            TextColumn::make('nama')->label('Nama')->searchable()->sortable(), SelectColumn::make('kategori_id')->label('Kategori')->options(fn (): array => Kategori::query()->orderBy('nama')->pluck('nama', 'id')->all())->selectablePlaceholder(false)->rules(['required', 'integer', 'exists:kategoris,id'])->disabled(fn (): bool => ! static::canViewAny())->updateStateUsing(function (Produk $record, mixed $state): mixed {
+            TextColumn::make('nama')->label('Nama')->searchable()->sortable()
+                ->description(fn (Produk $record): ?string => static::hasOrders($record) ? 'Pernah dipesan. Nonaktifkan produk lewat kolom Aktif.' : null),
+            SelectColumn::make('kategori_id')->label('Kategori')->options(fn (): array => Kategori::query()->orderBy('nama')->pluck('nama', 'id')->all())->selectablePlaceholder(false)->rules(['required', 'integer', 'exists:kategoris,id'])->disabled(fn (): bool => ! static::canViewAny())->updateStateUsing(function (Produk $record, mixed $state): mixed {
                 app(AdminCatalog::class)->moveProducts([$record->id], $state);
                 Notification::make()->title('Kategori diperbarui')->success()->send();
 
@@ -110,7 +122,12 @@ class ProdukResource extends AdminResource
                 ->query(fn (Builder $query): Builder => $query->where(fn (Builder $q): Builder => $q->whereNull('foto')->orWhere('foto', ''))),
         ])->recordActions([
             EditAction::make()->label('Ubah'),
-            ActionGroup::make([Action::make('delete')->label('Hapus')->color('danger')->disabled()->tooltip('Sudah dipakai di pesanan, nonaktifkan saja')])
+            ActionGroup::make([
+                DeleteAction::make()->label('Hapus')->authorize(fn (Produk $record): bool => static::canDelete($record))
+                    ->modalDescription('Produk ini akan dihapus dari katalog.')
+                    ->failureNotificationTitle('Produk gagal dihapus. Jika sudah dipesan, nonaktifkan lewat kolom Aktif.')
+                    ->using(fn (Produk $record): bool => app(AdminCatalog::class)->deleteProduct($record)),
+            ])
                 ->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
         ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')
             ->selectCurrentPageOnly(false)->toolbarActions([BulkAction::make('moveCategory')->label('Pindahkan kategori')->schema([
@@ -120,12 +137,12 @@ class ProdukResource extends AdminResource
                 Notification::make()->title('Kategori diperbarui')->success()->send();
             })->deselectRecordsAfterCompletion()])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada produk yang sesuai')
             ->emptyStateDescription('Coba ubah pencarian atau filter kategori. Anda dapat menambahkan produk jika katalog masih kosong.')
-            ->defaultSort('nama');
+            ->defaultSort('nama', 'asc');
     }
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('kategori');
+        return parent::getEloquentQuery()->with('kategori')->withExists('pesananItems');
     }
 
     public static function getPages(): array

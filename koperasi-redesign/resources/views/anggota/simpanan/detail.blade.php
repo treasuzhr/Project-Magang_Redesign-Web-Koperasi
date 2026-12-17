@@ -160,7 +160,8 @@
                         }
                     }
                 </style>
-                <section class="member-table-card member-reveal voluntary-detail" data-reveal aria-labelledby="voluntary-detail-title" aria-label="Detail simpanan sukarela tahun {{ $tahun }}">
+                @fragment('savings-detail')
+                <section class="member-table-card member-reveal voluntary-detail" data-member-region="savings-detail" data-reveal aria-labelledby="voluntary-detail-title" aria-label="Detail simpanan sukarela tahun {{ $tahun }}">
                     <h2 id="voluntary-detail-title" class="member-table-card__title">Detail data</h2>
                     <div class="voluntary-detail__summary" aria-label="Ringkasan simpanan sukarela tahun {{ $tahun }}">
                         <div class="voluntary-detail__summary-item">
@@ -220,9 +221,12 @@
                     </div>
                     <x-anggota.server-table-controls table-id="savings-detail-table" :paginator="$paginator" position="bottom" />
                 </section>
+                @endfragment
             @else
+                @fragment('savings-detail')
                 <x-anggota.data-table
                     table-id="savings-detail-table"
+                    realtime-region="savings-detail"
                     :caption="'Detail simpanan '.$jenisLabel.' tahun '.$tahun"
                     title="Detail data"
                     :columns="$columns"
@@ -231,6 +235,7 @@
                     :empty-text="$emptyText"
                     :container-min-width="780"
                 />
+                @endfragment
             @endif
         </div>
     </div>

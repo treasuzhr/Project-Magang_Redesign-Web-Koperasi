@@ -7,6 +7,7 @@ use App\Http\Requests\StoreLoanApplicationRequest;
 use App\LoanApplication;
 use App\LoanSimulator;
 use App\MemberOverview;
+use App\MemberRealtime;
 use App\Models\Anggota;
 use App\Models\Dokumen;
 use App\Models\PengajuanTarikSimpanan;
@@ -16,6 +17,7 @@ use App\Models\PinjamanJenis;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -109,13 +111,13 @@ class AnggotaController extends Controller
         return redirect()->route('anggota.avatar.edit')->with('status', 'Foto profil berhasil dihapus.');
     }
 
-    public function dashboard(Request $request, MemberOverview $overview): View
+    public function dashboard(Request $request, MemberOverview $overview): View|Response
     {
         $anggota = $request->user()->anggota;
         abort_unless($anggota !== null, 403);
         $anggota->setRelation('user', $request->user());
 
-        return view('anggota.dashboard', $overview->dashboard($anggota));
+        return MemberRealtime::view(view('anggota.dashboard', $overview->dashboard($anggota)));
     }
 
     public function savingsRedirect(Request $request): RedirectResponse
@@ -125,7 +127,7 @@ class AnggotaController extends Controller
         return redirect()->route('anggota.simpanan.tab', array_merge($filters, ['jenis' => $filters['jenis'] ?? 'pokok']));
     }
 
-    public function savingsIndex(Request $request, MemberOverview $overview, string $jenis): View
+    public function savingsIndex(Request $request, MemberOverview $overview, string $jenis): View|Response
     {
         abort_unless(in_array($jenis, self::SAVINGS_TYPES, true), 404);
         $filters = $this->savingsFilters($request);
@@ -235,7 +237,7 @@ class AnggotaController extends Controller
             ];
         }
         $withdrawalToken = null;
-        if ($jenis === 'tarik') {
+        if ($jenis === 'tarik' && ! MemberRealtime::isDataRequest($request)) {
             $withdrawalToken = session()->get('savings_withdrawal_form_token');
             if (! is_string($withdrawalToken)) {
                 $withdrawalToken = Str::random(40);
@@ -243,7 +245,7 @@ class AnggotaController extends Controller
             }
         }
 
-        return view('anggota.simpanan.index', [
+        return MemberRealtime::view(view('anggota.simpanan.index', [
             'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => $typeLabels[$jenis],
             'headingPrefix' => in_array($jenis, ['setor', 'tarik'], true) ? ucfirst($jenis) : 'Simpanan',
             'headingAccent' => in_array($jenis, ['setor', 'tarik'], true) ? 'sukarela' : $typeLabels[$jenis],
@@ -252,7 +254,7 @@ class AnggotaController extends Controller
             'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
             'withdrawalBalance' => $withdrawalBalance, 'withdrawalToken' => $withdrawalToken,
             'savingsSummary' => $savingsSummary, 'emptyText' => $emptyText,
-        ]);
+        ]));
     }
 
     /** @return LengthAwarePaginator<int, array<string, mixed>> */
@@ -354,7 +356,7 @@ class AnggotaController extends Controller
             ->with('status', 'Pengajuan tarik berhasil dikirim.');
     }
 
-    public function savingsDetail(Request $request, MemberOverview $overview, string $jenis, int $tahun): View
+    public function savingsDetail(Request $request, MemberOverview $overview, string $jenis, int $tahun): View|Response
     {
         abort_unless(in_array($jenis, ['wajib', 'sukarela'], true) && $tahun >= 1900 && $tahun <= 9999, 404);
         $filters = $this->savingsFilters($request);
@@ -397,14 +399,14 @@ class AnggotaController extends Controller
             ];
         }
 
-        return view('anggota.simpanan.detail', [
+        return MemberRealtime::view(view('anggota.simpanan.detail', [
             'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => ucfirst($jenis),
             'tahun' => $tahun, 'rows' => $paginator->items(), 'paginator' => $paginator,
             'emptyText' => $emptyText, 'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
             'detailSummary' => $detailSummary,
             'backUrl' => route('anggota.simpanan.tab', array_merge(array_intersect_key($filters, array_flip(['tipe', 'per_page'])), ['jenis' => $jenis, 'tahun' => $tahun])),
             'columns' => $columns,
-        ]);
+        ]));
     }
 
     private function formatRupiah(int $amount): string
@@ -499,7 +501,7 @@ class AnggotaController extends Controller
         ]);
     }
 
-    public function loanIndex(Request $request, MemberOverview $overview): View
+    public function loanIndex(Request $request, MemberOverview $overview): View|Response
     {
         $anggota = $request->user()->anggota;
         $anggota->setRelation('user', $request->user());
@@ -509,10 +511,10 @@ class AnggotaController extends Controller
         ]);
         $paginator = $overview->loanList($anggota, 'berjalan', null, (int) ($filters['per_page'] ?? 10));
 
-        return view('anggota.pinjaman.index', [
+        return MemberRealtime::view(view('anggota.pinjaman.index', [
             'activeLoans' => $paginator->items(), 'paginator' => $paginator,
             'columns' => $this->loanColumns(),
-        ]);
+        ]));
     }
 
     public function loanApplication(Request $request, MemberOverview $overview, LoanSimulator $simulator): View
@@ -556,7 +558,7 @@ class AnggotaController extends Controller
         return redirect()->route('anggota.pinjaman.riwayat')->with('status', 'Pengajuan pinjaman Anda berhasil dikirim.');
     }
 
-    public function loanHistory(Request $request, MemberOverview $overview): View
+    public function loanHistory(Request $request, MemberOverview $overview): View|Response
     {
         $filters = $request->validate([
             'status' => ['nullable', 'string', Rule::in(Pinjaman::STATUSES)],
@@ -568,10 +570,10 @@ class AnggotaController extends Controller
         $anggota->setRelation('user', $request->user());
         $paginator = $overview->loanList($anggota, $filters['status'] ?? null, $filters['jenis'] ?? null, (int) ($filters['per_page'] ?? 10));
 
-        return view('anggota.pinjaman.riwayat', [
+        return MemberRealtime::view(view('anggota.pinjaman.riwayat', [
             'rows' => $paginator->items(),
             'paginator' => $paginator, 'columns' => $this->loanColumns(),
-        ]);
+        ]));
     }
 
     /** @return array<int, array<string, string>> */
@@ -590,14 +592,14 @@ class AnggotaController extends Controller
         ];
     }
 
-    public function loanDetail(Request $request, MemberOverview $overview, int $id): View
+    public function loanDetail(Request $request, MemberOverview $overview, int $id): View|Response
     {
         $anggota = $request->user()->anggota;
         $anggota->setRelation('user', $request->user());
 
-        return view('anggota.pinjaman.detail', [
+        return MemberRealtime::view(view('anggota.pinjaman.detail', [
             'loan' => $overview->loanDetail($anggota, $id),
-        ]);
+        ]));
     }
 
     public function loanAkad(Request $request, int $id): StreamedResponse
@@ -610,7 +612,7 @@ class AnggotaController extends Controller
         return Storage::disk('local')->download($path);
     }
 
-    public function orderIndex(Request $request, MemberOverview $overview): View
+    public function orderIndex(Request $request, MemberOverview $overview): View|Response
     {
         $filters = $request->validate([
             'status' => ['nullable', 'string', Rule::in(Pesanan::STATUSES)],
@@ -621,7 +623,7 @@ class AnggotaController extends Controller
         $anggota->setRelation('user', $request->user());
         $paginator = $overview->orderList($anggota, $filters['status'] ?? null, (int) ($filters['per_page'] ?? 10));
 
-        return view('anggota.pesanan.index', [
+        return MemberRealtime::view(view('anggota.pesanan.index', [
             'rows' => $paginator->items(), 'paginator' => $paginator,
             'columns' => [
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
@@ -631,17 +633,17 @@ class AnggotaController extends Controller
                 ['key' => 'status', 'label' => 'Status', 'format' => 'badge', 'badge_view' => 'anggota.pesanan.status-badge'],
                 ['key' => 'action', 'label' => 'Aksi', 'align' => 'center', 'action_label' => 'Lihat detail'],
             ],
-        ]);
+        ]));
     }
 
-    public function orderDetail(Request $request, MemberOverview $overview, int $id): View
+    public function orderDetail(Request $request, MemberOverview $overview, int $id): View|Response
     {
         $anggota = $request->user()->anggota;
         $anggota->setRelation('user', $request->user());
 
-        return view('anggota.pesanan.detail', [
+        return MemberRealtime::view(view('anggota.pesanan.detail', [
             'order' => $overview->orderDetail($anggota, $id),
-        ]);
+        ]));
     }
 
     public function documentIndex(Request $request, MemberOverview $overview): View

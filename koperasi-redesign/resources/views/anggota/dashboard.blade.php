@@ -715,7 +715,8 @@
                 </div>
             </header>
 
-            <section class="member-summary member-card" aria-label="Total simpanan anggota">
+            @fragment('dashboard-savings')
+            <section class="member-summary member-card" data-member-region="dashboard-savings" aria-label="Total simpanan anggota">
                 <div class="member-summary__inner">
                     <span class="member-summary__label">Total simpanan</span>
                     <strong class="member-summary__amount" data-count-value="{{ $totalSimpanan }}">Rp {{ number_format($totalSimpanan, 0, ',', '.') }}</strong>
@@ -738,9 +739,11 @@
                     <a class="member-summary__link" href="{{ route('anggota.simpanan.tab', ['jenis' => 'pokok']) }}">Lihat simpanan</a>
                 </div>
             </section>
+            @endfragment
 
             <section class="member-stats" aria-label="Ringkasan statistik anggota">
-                <div class="member-stats__group">
+                @fragment('dashboard-savings-stats')
+                <div class="member-stats__group" data-member-region="dashboard-savings-stats">
                     <h2 class="member-stats__group-title">Simpanan</h2>
                     <div class="member-stats__grid">
                         @foreach ($stats['simpanan'] as $item)
@@ -756,6 +759,7 @@
                         @endforeach
                     </div>
                 </div>
+                @endfragment
 
                 <div class="member-stats__group">
                     <h2 class="member-stats__group-title">Pinjaman</h2>
@@ -775,7 +779,8 @@
                 </div>
             </section>
 
-            <section class="member-breakdown member-card" aria-label="Komposisi simpanan">
+            @fragment('dashboard-savings-breakdown')
+            <section class="member-breakdown member-card" data-member-region="dashboard-savings-breakdown" aria-label="Komposisi simpanan">
                 <h2 class="member-breakdown__title">Komposisi simpanan</h2>
                 <div class="member-breakdown__donut">
                     <div class="member-donut" role="img" aria-label="{{ $compositionLabel }}">
@@ -822,6 +827,7 @@
                     @endforeach
                 </div>
             </section>
+            @endfragment
         </div>
     </div>
 
