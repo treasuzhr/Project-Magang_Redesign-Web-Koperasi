@@ -10,9 +10,17 @@
                 : route('news.index');
         @endphp
 
-        <section class="hero home-hero" id="beranda" aria-labelledby="hero-title">
+        <section class="hero home-hero" id="beranda" aria-labelledby="hero-title" @if ($heroImages->count() > 1) data-hero-slider data-hero-interval="6000" @endif>
             <div class="hero__image" aria-hidden="true">
-                <img src="{{ asset('assets/images/hero/hero-utama.jpg') }}" alt="">
+                @foreach ($heroImages as $imageUrl)
+                    <img
+                        class="hero__slide {{ $loop->first ? 'is-active' : '' }}"
+                        src="{{ $imageUrl }}"
+                        alt=""
+                        data-hero-slide
+                        @if ($loop->first) fetchpriority="high" decoding="async" @else loading="lazy" decoding="async" @endif
+                    >
+                @endforeach
             </div>
             <div class="hero__content page-width">
                 <p class="eyebrow-pill"><span></span> Koperasi Pusdatin Kemhan · Berdiri sejak 1989</p>
@@ -25,6 +33,19 @@
                     <a class="button button--secondary" href="{{ route('about') }}">Tentang Primkop</a>
                 </div>
             </div>
+            @if ($heroImages->count() > 1)
+                <div class="hero__slider-controls" role="group" aria-label="Pilih gambar banner">
+                    @foreach ($heroImages as $imageUrl)
+                        <button
+                            type="button"
+                            class="hero__slider-dot {{ $loop->first ? 'is-active' : '' }}"
+                            aria-label="Tampilkan gambar {{ $loop->iteration }}"
+                            aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
+                            data-hero-slide-to="{{ $loop->index }}"
+                        ></button>
+                    @endforeach
+                </div>
+            @endif
         </section>
 
         <section class="home-facts" id="kilas" aria-label="Sekilas Primkop">
@@ -34,8 +55,8 @@
                     <span class="home-stat__label">Tahun berdiri</span>
                 </div>
                 <div class="home-stat">
-                    <strong class="home-stat__value" aria-label="160 lebih"><span data-member-count aria-hidden="true">160</span><span aria-hidden="true">+</span></strong>
-                    <span class="home-stat__label">anggota aktif per 31 Desember 2024</span>
+                    <strong class="home-stat__value" aria-label="{{ $memberCount }}"><span data-member-count aria-hidden="true">{{ rtrim($memberCount, '+') }}</span>@if (str_ends_with($memberCount, '+'))<span aria-hidden="true">+</span>@endif</strong>
+                    <span class="home-stat__label">anggota aktif</span>
                 </div>
             </div>
         </section>
@@ -146,15 +167,14 @@
         <section class="home-about" aria-labelledby="home-about-title">
             <div class="home-about__inner page-width home-reveal">
                 <div class="home-about__visual" data-about-visual>
-                    <img src="{{ asset('assets/images/news/berita-2.png') }}" alt="Papan nama Def.MART, unit toko Primkop Pullahta Hankam" loading="lazy">
+                    <img src="{{ $aboutImageUrl }}" alt="Papan nama Def.MART, unit toko Primkop Pullahta Hankam" loading="lazy">
                     <span class="home-about__caption">Unit toko · Def.MART</span>
                 </div>
                 <div class="home-about__copy" data-about-copy>
                     <p class="section-eyebrow home-about__stagger">Tentang Primkop</p>
-                    <h2 id="home-about-title" class="home-about__stagger">Tumbuh bersama<br><span>kebutuhan anggota.</span></h2>
+                    <h2 id="home-about-title" class="home-about__stagger">{{ $siteContent['home_about_title'] }}<br><span>{{ $siteContent['home_about_accent'] }}</span></h2>
                     <p class="home-about__stagger">
-                        Berdiri pada 23 Januari 1989, Primkop Pullahta Hankam melayani anggota aktif di lingkungan Pusdatin Kemhan.
-                        Unit tokonya, Def.MART, menyediakan kebutuhan kantor dan kebutuhan harian.
+                        {{ $siteContent['home_about_text'] }}
                     </p>
                     <a class="button button--primary home-about__stagger" href="{{ route('about') }}">Kenali Primkop lebih dekat</a>
                 </div>

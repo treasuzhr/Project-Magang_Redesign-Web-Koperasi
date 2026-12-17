@@ -1,6 +1,7 @@
 <x-filament-widgets::widget>
     <div
         class="primkop-action-widget"
+        data-admin-queue-target="dashboard"
         x-data="{
             focusTab(direction) {
                 const tabs = Array.from($el.querySelectorAll('[role=tab]'));
@@ -35,6 +36,7 @@
                             @keydown.home.prevent="focusBoundary(false)"
                             @keydown.end.prevent="focusBoundary(true)"
                         >
+                            <x-filament::icon :icon="$tab['icon']" />
                             <span>{{ $tab['label'] }}</span>
                             <span class="primkop-tab-count primkop-action-tab-count">{{ number_format($counts[$key], 0, ',', '.') }}</span>
                         </button>
@@ -68,7 +70,7 @@
                     </ul>
                 @endif
 
-                @if ($counts[$activeTab] > count($items))
+                @if (($tabs[$activeTab]['always_show_all'] ?? false) || $counts[$activeTab] > count($items))
                     <a class="primkop-action-all" href="{{ $tabs[$activeTab]['all_url'] }}">
                         Lihat semua ({{ number_format($counts[$activeTab], 0, ',', '.') }})
                     </a>

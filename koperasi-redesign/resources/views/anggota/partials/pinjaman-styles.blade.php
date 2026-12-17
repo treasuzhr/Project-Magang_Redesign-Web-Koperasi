@@ -359,6 +359,16 @@
             opacity: .7;
         }
 
+        @media (min-width: 1024px) {
+            .loan-form-submit {
+                grid-column: 1;
+            }
+
+            .loan-form-submit .loan-primary-button {
+                color: #15241c;
+            }
+        }
+
         .member-badge {
             display: inline-flex;
             min-height: 30px;

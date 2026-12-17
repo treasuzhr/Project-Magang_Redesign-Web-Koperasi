@@ -2,16 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\AdminQueueCreated;
 use App\Http\Requests\StoreLoanApplicationRequest;
 use App\LoanApplication;
 use App\LoanSimulator;
 use App\MemberOverview;
 use App\Models\Anggota;
 use App\Models\Dokumen;
+use App\Models\PengajuanTarikSimpanan;
 use App\Models\Pesanan;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
-use App\Models\PengajuanTarikSimpanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -333,12 +334,14 @@ class AnggotaController extends Controller
                     throw ValidationException::withMessages($validator->errors()->toArray());
                 }
 
-                $lockedAnggota->pengajuanTarikSimpanans()->create([
+                $withdrawal = $lockedAnggota->pengajuanTarikSimpanans()->create([
                     'nominal' => (int) $normalizedAmount,
                     'status' => 'menunggu',
                     'tanggal_pengajuan' => today()->toDateString(),
                     'request_token' => $formToken,
                 ]);
+
+                event(new AdminQueueCreated('withdrawals', $withdrawal->id));
             });
         } catch (ValidationException $exception) {
             return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
@@ -625,7 +628,7 @@ class AnggotaController extends Controller
                 ['key' => 'date', 'label' => 'Tanggal order'],
                 ['key' => 'item_count', 'label' => 'Jumlah barang', 'align' => 'center'],
                 ['key' => 'total', 'label' => 'Total harga', 'align' => 'right', 'format' => 'currency'],
-                ['key' => 'status', 'label' => 'Status', 'format' => 'badge'],
+                ['key' => 'status', 'label' => 'Status', 'format' => 'badge', 'badge_view' => 'anggota.pesanan.status-badge'],
                 ['key' => 'action', 'label' => 'Aksi', 'align' => 'center', 'action_label' => 'Lihat detail'],
             ],
         ]);

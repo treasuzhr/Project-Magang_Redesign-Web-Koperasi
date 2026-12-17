@@ -47,7 +47,9 @@ class AngsuransRelationManager extends RelationManager
             TextColumn::make('total')->alignEnd()->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
             TextColumn::make('status')->badge()->formatStateUsing(fn (Angsuran $record): string => $record->status === 'lunas' ? 'Lunas' : ($record->jatuh_tempo->lt(today()) ? 'Tunggak' : 'Belum')),
             TextColumn::make('tanggal_bayar')->label('Tanggal bayar')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->placeholder('-'),
-        ])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada jadwal angsuran')->defaultSort('angsuran_ke')->recordActions([
+        ])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada jadwal angsuran')
+            ->emptyStateDescription('Jadwal akan tersedia setelah pengajuan pinjaman disetujui.')
+            ->defaultSort('angsuran_ke')->recordActions([
             Action::make('markPaid')->label('Tandai lunas')->schema($dateField)
                 ->visible(fn (Angsuran $record): bool => $record->status !== 'lunas' && $this->getOwnerRecord()->status === 'berjalan')
                 ->action(function (Angsuran $record, array $data): void {

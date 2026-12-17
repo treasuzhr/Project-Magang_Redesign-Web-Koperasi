@@ -2,9 +2,12 @@
 
 use App\DatabaseNewsSource;
 use App\DatabaseProductSource;
+use App\Http\Controllers\AdminCsvExportController;
 use App\Http\Controllers\AdminLoanDocumentController;
 use App\Http\Controllers\AdminProductTemplateController;
+use App\Http\Controllers\AdminQueueSessionController;
 use App\Http\Controllers\AdminSavingsTemplateController;
+use App\Http\Controllers\AdminShuTemplateController;
 use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
@@ -12,17 +15,36 @@ use App\Http\Controllers\LoginCaptchaController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
 use App\Http\Middleware\RequirePasswordChange;
+use App\Models\Pengurus;
+use App\PublicImageUrl;
+use App\SiteContent;
+use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
 
 $newsArticles = static fn (): Collection => app(DatabaseNewsSource::class)->articles();
 
-Route::get('/', function (DatabaseProductSource $source) use ($newsArticles) {
+Route::get('/', function (DatabaseProductSource $source, SiteContent $content, PublicImageUrl $imageUrl) use ($newsArticles) {
     $categories = $source->categories();
     $news = $newsArticles()->all();
+    $siteContent = $content->current();
+    $heroImages = collect($siteContent['hero_images'])
+        ->filter(fn (mixed $path): bool => is_string($path) && $imageUrl->exists($path))
+        ->map(fn (string $path): string => $imageUrl->resolve($path))
+        ->values();
+    if ($heroImages->isEmpty()) {
+        $heroImages->push($imageUrl->resolve(config('site_content.defaults.hero_image')));
+    }
 
-    return view('welcome', compact('categories', 'news'));
+    return view('welcome', [
+        'categories' => $categories,
+        'news' => $news,
+        'siteContent' => $siteContent,
+        'memberCount' => $content->memberCountLabel(),
+        'aboutImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['about_image']),
+        'heroImages' => $heroImages,
+    ]);
 })->name('home');
 
 Route::get('/berita', function () use ($newsArticles) {
@@ -52,17 +74,23 @@ Route::get('/berita/{slug}', function (string $slug) use ($newsArticles) {
     return view('news.show', compact('article', 'related'));
 })->name('news.show');
 
-Route::get('/tentang-kami', function () {
+Route::get('/tentang-kami', function (SiteContent $content) {
+    $people = Pengurus::query()->where('aktif', true)->with('atasan')->orderBy('urutan')->orderBy('id')->get();
+    $siteContent = $content->current();
+
     return view('about.index', [
-        'organization' => config('organization'),
+        'people' => $people,
+        'siteContent' => $siteContent,
+        'aboutImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['about_image']),
     ]);
 })->name('about');
 
 Route::redirect('/tentang', '/tentang-kami');
 
-Route::view('/kontak', 'contact.index')->name('contact');
+Route::get('/kontak', fn (SiteContent $content) => view('contact.index', ['siteContent' => $content->current()]))->name('contact');
 
-Route::get('/produk', ProductController::class)->name('products.index');
+Route::get('/produk', [ProductController::class, 'index'])->name('products.index');
+Route::get('/produk/{product}', [ProductController::class, 'show'])->name('products.show');
 
 Route::get('/login', [AuthController::class, 'create'])->name('login');
 Route::post('/login', [AuthController::class, 'store'])->name('login.submit');
@@ -138,3 +166,13 @@ Route::get('/admin/produk-template.csv', AdminProductTemplateController::class)
     ->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.produk.template');
 
 Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.simpanan.template');
+Route::get('/admin/shu-template.csv', AdminShuTemplateController::class)->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.shu.template');
+Route::get('/admin/export/anggota.csv', [AdminCsvExportController::class, 'members'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.anggota');
+Route::get('/admin/export/simpanan.csv', [AdminCsvExportController::class, 'savings'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.simpanan');
+Route::get('/admin/export/shu.csv', [AdminCsvExportController::class, 'shu'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.shu');
+Route::get('/admin/export/pesanan.csv', [AdminCsvExportController::class, 'orders'])->middleware(['auth', 'role:admin', RequirePasswordChange::class])->name('admin.export.pesanan');
+
+Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])->name('admin.queue.broadcast-auth');
+    Route::get('/admin/antrean/sesi', AdminQueueSessionController::class)->name('admin.queue.session');
+});

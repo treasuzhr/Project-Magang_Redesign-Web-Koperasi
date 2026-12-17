@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\DatabaseProductSource;
 use App\MemberOverview;
 use App\ProductSource;
+use App\SiteContent;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,6 +27,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        require base_path('routes/channels.php');
+
+        view()->composer('components.footer', function ($view): void {
+            $view->with('siteContent', app(SiteContent::class)->current());
+        });
         view()->composer(['anggota.dashboard', 'anggota.ubah-avatar', 'components.anggota.sidebar'], function (View $view): void {
             $user = request()->user();
             $anggota = $user?->anggota;
@@ -36,7 +42,6 @@ class AppServiceProvider extends ServiceProvider
             $anggota->setRelation('user', $user);
             $view->with('memberProfile', app(MemberOverview::class)->memberProfile($anggota));
         });
-
         RateLimiter::for('checkout', fn (Request $request) => Limit::perMinute(10)->by('checkout:'.$request->user()->id));
         RateLimiter::for('loan-application', fn (Request $request) => Limit::perMinute(10)->by('loan-application:'.$request->user()->id)
             ->response(fn () => response('Terlalu banyak percobaan pengajuan. Coba lagi dalam satu menit.', 429))

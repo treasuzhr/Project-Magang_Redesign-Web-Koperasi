@@ -5,26 +5,29 @@ namespace App\Providers\Filament;
 use App\Filament\AdminTopbar;
 use App\Filament\Pages\AkunSaya;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\PengaturanSitus;
 use App\Filament\Resources\Anggotas\AnggotaResource;
 use App\Filament\Resources\Beritas\BeritaResource;
+use App\Filament\Resources\Beritas\Pages\ListBeritas;
 use App\Filament\Resources\Dokumens\DokumenResource;
+use App\Filament\Resources\Dokumens\Pages\ListDokumens;
 use App\Filament\Resources\Kategoris\KategoriResource;
-use App\Filament\Resources\Pesanans\PesananResource;
-use App\Filament\Resources\Pinjamans\PinjamanResource;
+use App\Filament\Resources\PengajuanTariks\Pages\ListPengajuanTariks;
 use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
+use App\Filament\Resources\Penguruses\PengurusResource;
+use App\Filament\Resources\Pesanans\Pages\ListPesanans;
+use App\Filament\Resources\Pesanans\PesananResource;
+use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
+use App\Filament\Resources\Pinjamans\PinjamanResource;
+use App\Filament\Resources\Produks\Pages\ListProduks;
 use App\Filament\Resources\Produks\ProdukResource;
 use App\Filament\Resources\ShuPeriodes\ShuPeriodeResource;
-use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
 use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
-use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
-use App\Filament\Resources\Pesanans\Pages\ListPesanans;
-use App\Filament\Resources\Produks\Pages\ListProduks;
-use App\Filament\Resources\Beritas\Pages\ListBeritas;
-use App\Filament\Resources\Dokumens\Pages\ListDokumens;
+use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
 use App\Filament\Widgets\AdminStats;
+use App\Http\Middleware\EnforceSessionLifetime;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireRole;
-use App\Http\Middleware\EnforceSessionLifetime;
 use App\Http\Middleware\SetAdminLocale;
 use App\Http\Responses\AdminLogoutResponse;
 use Filament\Actions\Action;
@@ -73,6 +76,12 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('16rem')
             ->collapsedSidebarWidth('4.5rem')
             ->topbarLivewireComponent(AdminTopbar::class)
+            // The queue script uses Filament's Echo factory after checking Reverb availability.
+            ->broadcasting(false)
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => auth()->user()?->role === 'admin' ? view('filament.admin.queue-script') : '')
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.queue-target', ['type' => 'orders']), ListPesanans::class)
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.queue-target', ['type' => 'loans']), ListPinjamans::class)
+            ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.queue-target', ['type' => 'withdrawals']), ListPengajuanTariks::class)
             ->renderHook(PanelsRenderHook::SIDEBAR_LOGO_AFTER, fn () => view('filament.admin.brand-compact'))
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListSimpananTransaksis::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListPinjamans::class)
@@ -97,6 +106,8 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Konten')->collapsible(false)->items([
                     ...(BeritaResource::canAccess() ? BeritaResource::getNavigationItems() : []),
                     ...(DokumenResource::canAccess() ? DokumenResource::getNavigationItems() : []),
+                    ...(PengurusResource::canAccess() ? PengurusResource::getNavigationItems() : []),
+                    ...(PengaturanSitus::canAccess() ? PengaturanSitus::getNavigationItems() : []),
                 ]),
             ]))
             ->viteTheme('resources/css/filament/admin/theme.css')

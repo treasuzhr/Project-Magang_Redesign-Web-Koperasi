@@ -25,6 +25,8 @@ class SimpananTransaksisRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return $table->columns(SimpananTransaksiResource::columns())->recordActions([])->toolbarActions([])->defaultSort('tanggal', 'desc')->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada transaksi simpanan');
+        return $table->columns(SimpananTransaksiResource::columns())->recordActions([])->toolbarActions([])->defaultSort('tanggal', 'desc')->defaultPaginationPageOption(25)
+            ->emptyStateHeading('Belum ada transaksi simpanan')
+            ->emptyStateDescription('Transaksi simpanan anggota akan muncul di sini setelah dicatat.');
     }
 }

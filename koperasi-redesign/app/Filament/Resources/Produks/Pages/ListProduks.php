@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 
 class ListProduks extends ListRecords
@@ -41,9 +42,9 @@ class ListProduks extends ListRecords
         $counts = Produk::query()->selectRaw('aktif, COUNT(*) AS total')->groupBy('aktif')->pluck('total', 'aktif');
 
         return [
-            'aktif' => Tab::make('Aktif')->badge($counts[1] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', true)),
-            'nonaktif' => Tab::make('Nonaktif')->badge($counts[0] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', false)),
-            'semua' => Tab::make('Semua')->badge($counts->sum()),
+            'aktif' => Tab::make('Aktif')->icon(Heroicon::OutlinedCube)->badge($counts[1] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', true)),
+            'nonaktif' => Tab::make('Nonaktif')->icon(Heroicon::OutlinedArchiveBox)->badge($counts[0] ?? 0)->modifyQueryUsing(fn (Builder $query) => $query->where('aktif', false)),
+            'semua' => Tab::make('Semua')->icon(Heroicon::OutlinedQueueList)->badge($counts->sum()),
         ];
     }
 
@@ -51,7 +52,7 @@ class ListProduks extends ListRecords
     {
         return [
             CreateAction::make()->label('Tambah produk'),
-            Action::make('importProducts')->label('Impor produk')->schema([
+            Action::make('importProducts')->label('Impor produk')->color('gray')->schema([
                 FileUpload::make('csv')->label('CSV produk')->required()->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')->preventFilePathTampering(),
             ])->action(function (array $data): void {
                 $path = $data['csv'];
@@ -73,10 +74,10 @@ class ListProduks extends ListRecords
                 $result = $this->importResult;
                 Notification::make()->title('Impor produk selesai')->body("Dibuat: {$result['created']}. Diperbarui: {$result['updated']}. Dilewati: {$result['skipped']}. Rincian tersedia pada Hasil impor terakhir.")->success()->persistent()->send();
             }),
-            Action::make('importResult')->label('Hasil impor terakhir')->visible(fn (): bool => $this->importResult !== null)->schema([
+            Action::make('importResult')->label('Hasil impor terakhir')->color('gray')->visible(fn (): bool => $this->importResult !== null)->schema([
                 Textarea::make('report')->label('Ringkasan dan alasan per baris')->default(fn (): string => $this->reportText())->readOnly()->rows(12),
             ])->modalSubmitAction(false)->modalCancelActionLabel('Tutup'),
-            Action::make('template')->label('Unduh templat CSV')->url(fn (): string => route('admin.produk.template')),
+            Action::make('template')->label('Unduh templat CSV')->color('gray')->url(fn (): string => route('admin.produk.template')),
         ];
     }
 

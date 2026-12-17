@@ -5,20 +5,30 @@ namespace App;
 use App\Models\Anggota;
 use App\Models\SimpananTransaksi;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use JsonException;
 
 class SavingsCsvImporter
 {
-    public const CHUNK_SIZE = 100;
+    public const PREVIEW_TTL_MINUTES = 30;
 
-    public function import(string $path): array
+    private const HEADERS = ['nip', 'jenis', 'jumlah', 'tanggal', 'keterangan'];
+
+    public function preview(string $path): array
     {
         abort_unless(auth()->user()?->role === 'admin', 403);
+
         if (! is_file($path) || ! is_readable($path)) {
             throw ValidationException::withMessages(['csv' => 'File CSV tidak dapat dibaca.']);
         }
+
         $stream = fopen($path, 'rb');
-        $result = ['created' => 0, 'skipped' => 0, 'errors' => []];
+        if ($stream === false) {
+            throw ValidationException::withMessages(['csv' => 'File CSV tidak dapat dibuka.']);
+        }
+
         try {
             $header = fgetcsv($stream, 0, ',', '"', '');
             if ($header === false) {
@@ -26,10 +36,13 @@ class SavingsCsvImporter
             }
             $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0] ?? '');
             $header = array_map(fn (?string $value): string => strtolower(trim($value ?? '')), $header);
-            if (count($header) !== 5 || count(array_unique($header)) !== 5 || array_diff(['nip', 'jenis', 'jumlah', 'tanggal', 'keterangan'], $header)) {
+            if (count($header) !== count(self::HEADERS) || count(array_unique($header)) !== count(self::HEADERS) || array_diff(self::HEADERS, $header)) {
                 throw ValidationException::withMessages(['csv' => 'Kolom CSV harus nip, jenis, jumlah, tanggal, keterangan.']);
             }
-            $batch = [];
+
+            $rows = [];
+            $errors = [];
+            $seen = [];
             $line = 1;
             while (($values = fgetcsv($stream, 0, ',', '"', '')) !== false) {
                 $line++;
@@ -39,64 +52,231 @@ class SavingsCsvImporter
                 if ($values === [null]) {
                     continue;
                 }
-                $data = count($values) === 5 && mb_check_encoding(implode('', $values), 'UTF-8') ? array_combine($header, array_map('trim', $values)) : null;
+
+                $data = count($values) === count(self::HEADERS) && mb_check_encoding(implode('', $values), 'UTF-8')
+                    ? array_combine($header, array_map('trim', $values))
+                    : null;
                 if ($data !== null && str_starts_with($data['keterangan'], 'CONTOH')) {
                     continue;
                 }
-                $batch[] = ['row' => $line, 'data' => $data];
-                if (count($batch) === self::CHUNK_SIZE) {
-                    $this->chunk($batch, $result);
-                    $batch = [];
-                }
-            }
-            if ($batch !== []) {
-                $this->chunk($batch, $result);
-            }
 
-            return $result;
-        } finally {
-            fclose($stream);
-        }
-    }
-
-    private function chunk(array $rows, array &$result): void
-    {
-        $chunk = DB::transaction(function () use ($rows): array {
-            $counts = ['created' => 0, 'skipped' => 0, 'errors' => []];
-            foreach ($rows as $row) {
-                $data = $row['data'];
-                $reason = null;
-                if ($data === null) {
-                    $reason = 'Jumlah kolom atau encoding tidak sesuai.';
-                } else {
-                    $member = Anggota::whereHas('user', fn ($query) => $query->where('nip', $data['nip'])->where('role', 'anggota'))->lockForUpdate()->first();
+                $reason = $data === null ? 'Jumlah kolom atau encoding tidak sesuai.' : null;
+                $member = null;
+                $validated = null;
+                if ($reason === null) {
+                    $member = Anggota::query()->with('user')
+                        ->whereHas('user', fn ($query) => $query->where('nip', $data['nip'])->where('role', 'anggota'))
+                        ->first();
                     if ($member === null) {
                         $reason = 'NIP/NRP tidak dikenal.';
                     } else {
                         try {
-                            $validated = app(AdminSavings::class)->validate(['anggota_id' => $member->id, 'jenis' => $data['jenis'], 'tipe' => 'setor', 'nominal' => $data['jumlah'], 'tanggal' => $data['tanggal'], 'keterangan' => $data['keterangan']]);
-                            $duplicate = $member->simpananTransaksis()->where('jenis', $validated['jenis'])->where('nominal', $validated['nominal'])->whereDate('tanggal', $validated['tanggal'])->exists();
+                            $validated = app(AdminSavings::class)->validate([
+                                'anggota_id' => $member->id,
+                                'jenis' => $data['jenis'],
+                                'tipe' => 'setor',
+                                'nominal' => $data['jumlah'],
+                                'tanggal' => $data['tanggal'],
+                                'keterangan' => $data['keterangan'],
+                            ]);
+                            $duplicateKey = implode('|', [$member->id, $validated['jenis'], $validated['nominal'], $validated['tanggal']]);
+                            $duplicate = isset($seen[$duplicateKey]) || $member->simpananTransaksis()
+                                ->where('jenis', $validated['jenis'])
+                                ->where('nominal', $validated['nominal'])
+                                ->whereDate('tanggal', $validated['tanggal'])
+                                ->exists();
                             if ($duplicate) {
                                 $reason = 'sudah ada';
                             } else {
-                                SimpananTransaksi::create($validated + ['sumber' => 'potong_gaji']);
-                                $counts['created']++;
+                                $seen[$duplicateKey] = true;
                             }
                         } catch (ValidationException $exception) {
                             $reason = implode('; ', $exception->validator->errors()->all());
                         }
                     }
                 }
+
                 if ($reason !== null) {
-                    $counts['skipped']++;
-                    $counts['errors'][] = ['row' => $row['row'], 'reason' => $reason];
+                    $errors[] = ['row' => $line, 'reason' => $reason];
+                    $rows[] = [
+                        'row' => $line,
+                        'nip' => $data['nip'] ?? '',
+                        'member_name' => $member?->nama,
+                        'kind' => 'error',
+                        'reason' => $reason,
+                        'data' => $data,
+                    ];
+                    continue;
                 }
+
+                $rows[] = [
+                    'row' => $line,
+                    'nip' => $member->user->nip,
+                    'member_name' => $member->nama,
+                    'kind' => 'valid',
+                    'reason' => null,
+                    'data' => [
+                        'anggota_id' => $member->id,
+                        'nip' => $member->user->nip,
+                        'jenis' => $validated['jenis'],
+                        'nominal' => $validated['nominal'],
+                        'tanggal' => $validated['tanggal'],
+                        'keterangan' => $validated['keterangan'],
+                    ],
+                ];
             }
 
-            return $counts;
-        });
-        $result['created'] += $chunk['created'];
-        $result['skipped'] += $chunk['skipped'];
-        $result['errors'] = array_merge($result['errors'], $chunk['errors']);
+            $valid = array_values(array_filter($rows, fn (array $row): bool => $row['kind'] === 'valid'));
+
+            return [
+                'rows' => $rows,
+                'valid' => $valid,
+                'errors' => $errors,
+                'counts' => ['valid' => count($valid), 'errors' => count($errors)],
+            ];
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    public function storePreview(array $preview): string
+    {
+        $this->clearPendingPreview();
+        $token = Str::random(48);
+        $path = $this->previewPath($token);
+
+        try {
+            Storage::disk('local')->put($path, json_encode($preview, JSON_THROW_ON_ERROR));
+        } catch (JsonException $exception) {
+            throw new \RuntimeException('Pratinjau impor tidak dapat disimpan.', previous: $exception);
+        }
+
+        session()->put('savings_import_preview', ['token' => $token, 'created_at' => now()->timestamp]);
+
+        return $token;
+    }
+
+    public function pendingPreview(?string $token): ?array
+    {
+        if (! $this->isPendingToken($token)) {
+            return null;
+        }
+
+        $pending = session()->get('savings_import_preview');
+        if ($pending === null || now()->timestamp - $pending['created_at'] > self::PREVIEW_TTL_MINUTES * 60) {
+            $this->clearPendingPreview();
+
+            return null;
+        }
+
+        $path = $this->previewPath($token);
+        if (! Storage::disk('local')->exists($path)) {
+            $this->clearPendingPreview();
+
+            return null;
+        }
+
+        return json_decode(Storage::disk('local')->get($path), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function cancel(string $token): void
+    {
+        abort_unless(auth()->user()?->role === 'admin', 403);
+
+        if ($this->isPendingToken($token)) {
+            Storage::disk('local')->delete($this->previewPath($token));
+        }
+
+        $this->forgetPendingPreview($token);
+    }
+
+    public function confirm(string $token): array
+    {
+        abort_unless(auth()->user()?->role === 'admin', 403);
+
+        $preview = $this->pendingPreview($token);
+        if ($preview === null) {
+            throw ValidationException::withMessages(['preview' => 'Pratinjau impor sudah kedaluwarsa atau sudah digunakan. Unggah file kembali.']);
+        }
+        if ($preview['valid'] === []) {
+            throw ValidationException::withMessages(['preview' => 'Tidak ada baris valid untuk diimpor.']);
+        }
+
+        $sourcePath = $this->previewPath($token);
+        $claimPath = $sourcePath.'.processing';
+        if (! Storage::disk('local')->move($sourcePath, $claimPath)) {
+            $this->forgetPendingPreview($token);
+            throw ValidationException::withMessages(['preview' => 'Pratinjau impor sudah digunakan. Unggah file kembali.']);
+        }
+        $this->forgetPendingPreview($token);
+
+        try {
+            return DB::transaction(function () use ($preview): array {
+                $count = 0;
+                $seen = [];
+
+                foreach ($preview['valid'] as $row) {
+                    $data = $row['data'];
+                    $member = Anggota::query()->with('user')->lockForUpdate()->find($data['anggota_id']);
+                    if ($member === null || $member->user?->nip !== $data['nip'] || $member->user?->role !== 'anggota') {
+                        throw ValidationException::withMessages(['preview' => 'Data anggota berubah sejak pratinjau. Unggah file kembali.']);
+                    }
+
+                    $duplicateKey = implode('|', [$member->id, $data['jenis'], $data['nominal'], $data['tanggal']]);
+                    $duplicate = isset($seen[$duplicateKey]) || $member->simpananTransaksis()
+                        ->where('jenis', $data['jenis'])
+                        ->where('nominal', $data['nominal'])
+                        ->whereDate('tanggal', $data['tanggal'])
+                        ->exists();
+                    if ($duplicate) {
+                        throw ValidationException::withMessages(['preview' => 'Data transaksi berubah sejak pratinjau (baris '.$row['row'].' sudah ada). Unggah file kembali.']);
+                    }
+                    $seen[$duplicateKey] = true;
+
+                    SimpananTransaksi::create([
+                        'anggota_id' => $member->id,
+                        'jenis' => $data['jenis'],
+                        'tipe' => 'setor',
+                        'nominal' => $data['nominal'],
+                        'tanggal' => $data['tanggal'],
+                        'keterangan' => $data['keterangan'],
+                        'sumber' => 'potong_gaji',
+                    ]);
+                    $count++;
+                }
+
+                return ['created' => $count, 'skipped' => count($preview['errors']), 'errors' => $preview['errors']];
+            });
+        } finally {
+            Storage::disk('local')->delete($claimPath);
+        }
+    }
+
+    private function isPendingToken(?string $token): bool
+    {
+        return is_string($token)
+            && preg_match('/\A[a-zA-Z0-9]{48}\z/', $token) === 1
+            && session()->get('savings_import_preview.token') === $token;
+    }
+
+    private function previewPath(string $token): string
+    {
+        return 'admin-imports/savings-preview-'.$token.'.json';
+    }
+
+    private function forgetPendingPreview(string $token): void
+    {
+        if (session()->get('savings_import_preview.token') === $token) {
+            session()->forget('savings_import_preview');
+        }
+    }
+
+    private function clearPendingPreview(): void
+    {
+        $pending = session()->get('savings_import_preview');
+        if (is_array($pending) && isset($pending['token']) && $this->isPendingToken($pending['token'])) {
+            Storage::disk('local')->delete($this->previewPath($pending['token']));
+        }
+        session()->forget('savings_import_preview');
     }
 }

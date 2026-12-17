@@ -3,8 +3,9 @@
     @php
         $tileAngle = 90 + (hexdec(substr(hash('sha256', (string) $product['id']), 0, 4)) % 181);
         $initials = collect(preg_split('/\s+/u', trim($product['display_name'])))->take(2)->map(fn ($word) => mb_substr($word, 0, 1))->implode('');
+        $productUrl = $product['url'] ?? route('products.show', $product['slug'] ?? $product['id']);
     @endphp
-    <div class="pc-card__tile" style="--tile-angle: {{ $tileAngle }}deg">
+    <a class="pc-card__tile" href="{{ $productUrl }}" style="--tile-angle: {{ $tileAngle }}deg" aria-label="Lihat detail {{ $product['display_name'] }}">
         @if (!empty($product['image']))
             <img src="{{ $product['image'] }}" alt="{{ $product['display_name'] }}" loading="lazy" width="400" height="300">
         @else
@@ -12,10 +13,10 @@
             <x-catalog-icon :name="$product['category'] ?? 'bag'" class="pc-card__illustration" />
         @endif
         @if ($product['category_label'])<span class="pc-card__badge">{{ $product['category_label'] }}</span>@endif
-    </div>
+    </a>
     <div class="pc-card__body">
         <div class="pc-card__identity">
-            <h3 title="{{ $product['display_name'] }}">{{ $product['display_name'] }}</h3>
+            <h3 title="{{ $product['display_name'] }}"><a class="pc-card__title-link" href="{{ $productUrl }}">{{ $product['display_name'] }}</a></h3>
             @if ($product['category_label'])<p class="pc-card__category">{{ $product['category_label'] }}</p>@endif
         </div>
         <div class="pc-card__purchase">

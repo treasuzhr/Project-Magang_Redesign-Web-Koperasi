@@ -4,6 +4,7 @@ namespace App;
 
 use App\Models\Anggota;
 use App\Models\SimpananTransaksi;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -38,8 +39,48 @@ class AdminSavings
         abort_unless(auth()->user()?->role === 'admin', 403);
         $data = Validator::make(['keterangan' => trim($reason)], ['keterangan' => ['required', 'string', 'max:1800']], ['keterangan.required' => 'Alasan koreksi wajib diisi.'])->validate();
 
-        // Koreksi pencatatan bukan penarikan anggota; tetap harus lolos pemeriksaan saldo.
-        return $this->persist(['anggota_id' => $original->anggota_id, 'jenis' => $original->jenis, 'tipe' => $original->tipe === 'setor' ? 'tarik' : 'setor', 'nominal' => $original->nominal, 'tanggal' => today()->toDateString(), 'keterangan' => 'Koreksi transaksi #'.$original->id.': '.$data['keterangan']]);
+        try {
+            return DB::transaction(function () use ($original, $data): SimpananTransaksi {
+                $original = SimpananTransaksi::query()->lockForUpdate()->findOrFail($original->getKey());
+
+                if ($original->koreksi_dari_id !== null) {
+                    throw ValidationException::withMessages(['keterangan' => 'Transaksi pembalik tidak dapat dikoreksi. Perbaiki dengan memasukkan ulang transaksi yang benar sebagai transaksi baru.']);
+                }
+
+                if ($original->dikoreksiOleh()->exists()) {
+                    throw ValidationException::withMessages(['keterangan' => 'Transaksi ini sudah dikoreksi. Perbaiki dengan memasukkan ulang transaksi yang benar sebagai transaksi baru.']);
+                }
+
+                return $this->persist([
+                    'anggota_id' => $original->anggota_id,
+                    'jenis' => $original->jenis,
+                    'tipe' => $original->tipe === 'setor' ? 'tarik' : 'setor',
+                    'nominal' => $original->nominal,
+                    'tanggal' => $original->tanggal->toDateString(),
+                    'keterangan' => 'Koreksi transaksi #'.$original->id.': '.$data['keterangan'],
+                    'koreksi_dari_id' => $original->id,
+                ]);
+            });
+        } catch (QueryException $exception) {
+            if (! str_contains($exception->getMessage(), 'koreksi_dari_id')) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['keterangan' => 'Transaksi ini sudah dikoreksi. Perbaiki dengan memasukkan ulang transaksi yang benar sebagai transaksi baru.']);
+        }
+    }
+
+    public function updateNote(SimpananTransaksi $transaction, ?string $note): SimpananTransaksi
+    {
+        abort_unless(auth()->user()?->role === 'admin', 403);
+        $data = Validator::make(['keterangan' => $note], ['keterangan' => ['nullable', 'string', 'max:2000']])->validate();
+
+        return DB::transaction(function () use ($transaction, $data): SimpananTransaksi {
+            $transaction = SimpananTransaksi::query()->lockForUpdate()->findOrFail($transaction->getKey());
+            $transaction->update(['keterangan' => $data['keterangan']]);
+
+            return $transaction;
+        });
     }
 
     private function persist(array $data): SimpananTransaksi

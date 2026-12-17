@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PengajuanTariks\Pages;
 
+use App\Filament\Concerns\RefreshesAdminQueueTable;
 use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
 use App\Models\PengajuanTarikSimpanan;
 use Filament\Resources\Pages\ListRecords;
@@ -9,14 +10,17 @@ use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 
 class ListPengajuanTariks extends ListRecords
 {
+    use RefreshesAdminQueueTable;
+
     protected static string $resource = PengajuanTarikResource::class;
 
-    #[\Filament\Support\Components\Attributes\Unexposed]
+    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema->components([

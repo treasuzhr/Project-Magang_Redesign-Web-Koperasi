@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Events\AdminQueueCreated;
 use App\Models\Anggota;
 use App\Models\Pesanan;
 use App\Models\Produk;
@@ -40,6 +41,8 @@ class Checkout
                 $order->items()->create(['produk_id' => $product->id, 'nama' => $product->nama, 'harga' => $product->harga,
                     'qty' => (int) $item['qty'], 'subtotal' => $product->harga * (int) $item['qty']]);
             }
+
+            event(new AdminQueueCreated('orders', $order->id));
 
             return $order;
         }, 3);

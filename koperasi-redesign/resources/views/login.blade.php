@@ -881,6 +881,15 @@
             .login-return {
                 left: 20px;
             }
+
+            .captcha-box {
+                grid-template-columns: minmax(0, 1fr) 40px;
+                row-gap: 4px;
+            }
+
+            .captcha-code {
+                grid-column: 1 / -1;
+            }
         }
 
         @media (prefers-reduced-motion: reduce) {

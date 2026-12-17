@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Events\AdminQueueCreated;
 use App\Models\Anggota;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
@@ -33,13 +34,17 @@ class LoanApplication
             // Recalculate on submit; estimates are not stored and do not create installments.
             $this->simulator->calculate((int) $data['loan_total'], (int) $data['loan_term'], $kind->bunga_persen_per_bulan);
 
-            return $member->pinjamans()->create([
+            $loan = $member->pinjamans()->create([
                 'pinjaman_jenis_id' => $kind->id, 'kode' => 'PIN-'.Str::ulid(),
                 'jumlah' => (int) $data['loan_total'], 'tenor_bulan' => (int) $data['loan_term'],
                 'bunga_persen_per_bulan' => $kind->bunga_persen_per_bulan,
                 'metode_bayar' => $data['payment_method'], 'status' => 'diajukan',
                 'tanggal_pengajuan' => today()->toDateString(),
             ]);
+
+            event(new AdminQueueCreated('loans', $loan->id));
+
+            return $loan;
         }, 3);
     }
 }

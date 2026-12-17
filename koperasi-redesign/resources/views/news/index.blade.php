@@ -21,7 +21,7 @@
                 </div>
             </section>
         @else
-            <div class="page-width"><h1>Berita</h1><p>Belum ada berita.</p></div>
+            <div class="page-width news-list-empty"><h1>Berita</h1><p>Belum ada berita yang dipublikasikan. Silakan kembali lagi nanti.</p><a class="button button--primary" href="{{ route('home') }}">Kembali ke beranda</a></div>
         @endif
 
         @if ($articles->isNotEmpty())
@@ -39,6 +39,11 @@
                         @if ($articles->hasMorePages())<a href="{{ $articles->nextPageUrl() }}#news-list">Berikutnya</a>@else<span aria-disabled="true">Berikutnya</span>@endif
                     </nav>
                 @endif
+            </section>
+        @elseif ($featured)
+            <section class="news-listing page-width news-list-empty" id="news-list">
+                <h2>Belum ada berita lainnya</h2>
+                <p>Silakan kembali lagi nanti untuk membaca kabar terbaru.</p>
             </section>
         @endif
     </main>

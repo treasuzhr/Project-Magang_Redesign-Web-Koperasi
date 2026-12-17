@@ -91,7 +91,8 @@ class NewsPageTest extends TestCase
     {
         config(['news.articles' => []]);
         $this->seedNewsArticles(config('news.articles'));
-        $this->get('/berita')->assertOk()->assertSee('Belum ada berita.')->assertDontSee('data-news-hero', false);
+        $this->get('/berita')->assertOk()->assertSee('Belum ada berita yang dipublikasikan. Silakan kembali lagi nanti.')
+            ->assertDontSee('data-news-hero', false);
         $this->from('/berita')->get('/berita?page=0')->assertRedirect('/berita')->assertSessionHasErrors('page');
     }
 

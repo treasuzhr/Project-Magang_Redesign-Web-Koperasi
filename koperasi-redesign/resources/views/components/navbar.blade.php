@@ -11,8 +11,8 @@
                 href="{{ route('home') }}#beranda" @if (request()->routeIs('home')) aria-current="page" @endif>Beranda</a>
             <a class="nav-link {{ request()->routeIs('about') ? 'nav-link--active' : '' }}"
                 href="{{ route('about') }}" @if (request()->routeIs('about')) aria-current="page" @endif>Tentang</a>
-            <a class="nav-link {{ request()->routeIs('products.index') ? 'nav-link--active' : '' }}"
-                href="{{ route('products.index') }}" @if (request()->routeIs('products.index')) aria-current="page" @endif>Produk</a>
+            <a class="nav-link {{ request()->routeIs('products.*') ? 'nav-link--active' : '' }}"
+                href="{{ route('products.index') }}" @if (request()->routeIs('products.*')) aria-current="page" @endif>Produk</a>
             <a class="nav-link {{ request()->routeIs('news.*') ? 'nav-link--active' : '' }}"
                 href="{{ route('news.index') }}" @if (request()->routeIs('news.*')) aria-current="page" @endif>Berita</a>
             <a class="nav-link {{ request()->routeIs('contact') ? 'nav-link--active' : '' }}"

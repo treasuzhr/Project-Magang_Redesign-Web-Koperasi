@@ -19,7 +19,9 @@ use App\Models\PinjamanJenis;
 use App\Models\Produk;
 use App\Models\User;
 use App\ProductCsvImporter;
+use App\PublicImageUrl;
 use Database\Seeders\CooperativeDemoSeeder;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +29,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -77,6 +80,7 @@ class AdminCatalogTest extends TestCase
         $this->assertMatchesRegularExpression('#^produk/[0-9a-f-]+\.jpg$#', $product->foto);
         $oldPhoto = $product->foto;
         $edit = Livewire::test(EditProduk::class, ['record' => (string) $product->id])
+            ->assertActionExists('backToProducts', fn (Action $action): bool => $action->getUrl() === ProdukResource::getUrl('index'))
             ->fillForm(['harga' => 0, 'aktif' => false])
             ->set('data.foto', [])
             ->set('data.foto', UploadedFile::fake()->image('pengganti.webp'));
@@ -94,6 +98,25 @@ class AdminCatalogTest extends TestCase
         $replacementPhoto = $product->foto;
         $product->delete();
         Storage::disk('public')->assertMissing($replacementPhoto);
+    }
+
+    public function test_product_form_groups_details_and_photo_status_in_sections(): void
+    {
+        $this->admin();
+
+        Livewire::test(CreateProduk::class)
+            ->assertSee('Informasi produk')
+            ->assertSee('Foto dan status')
+            ->assertSee('Pilih foto produk')
+            ->assertSee('Pilih foto')
+            ->assertSee('JPG, PNG, atau WebP. Maksimal 2 MB.')
+            ->assertSeeHtml("panelAspectRatio: '1:1'")
+            ->assertSeeHtml("imagePreviewHeight: '200'")
+            ->assertSeeHtml('produk-image-layout')
+            ->assertSeeHtml('produk-info-card')
+            ->assertSeeHtml('produk-photo-card')
+            ->assertSee('Produk nonaktif tidak tampil di toko.')
+            ->assertSee('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.');
     }
 
     public function test_negative_fractional_and_nonnumeric_prices_are_rejected(): void
@@ -136,7 +159,7 @@ class AdminCatalogTest extends TestCase
             ->assertSeeHtml('kategori-image-upload')
             ->assertSeeHtml('aria-label="Pilih gambar baru"')
             ->assertSeeHtml('kategori-image-live-status')
-            ->assertSeeHtml('livewire-upload-progress')
+            ->assertSeeHtml('FilePond:processfileprogress')
             ->assertSeeHtml('fi-sc-flex')
             ->assertSeeHtml('id="form.foto"')
             ->assertSeeHtml('wire:target="create,data.foto"')
@@ -148,7 +171,9 @@ class AdminCatalogTest extends TestCase
 
         $oldPhoto = $category->foto;
         $edit = Livewire::test(EditKategori::class, ['record' => (string) $category->id]);
-        $edit->assertSeeHtml('wire:target="save,data.foto"')
+        $edit->assertActionExists('backToCategories', fn (Action $action): bool => $action->getUrl() === KategoriResource::getUrl('index'))
+            ->assertActionDoesNotExist('delete')
+            ->assertSeeHtml('wire:target="save,data.foto"')
             ->assertSee('Ganti gambar')
             ->assertSee('Hapus gambar')
             ->assertSeeHtml("document.getElementById('form.foto')")
@@ -192,6 +217,19 @@ class AdminCatalogTest extends TestCase
 
         $category->delete();
         Storage::disk('public')->assertMissing($newPhoto);
+    }
+
+    public function test_uploaded_image_preview_uses_the_admin_origin_for_the_default_storage_url(): void
+    {
+        config(['app.url' => 'http://localhost:8000']);
+        URL::useOrigin('http://127.0.0.1:8000');
+        Storage::fake('public', ['url' => 'http://localhost:8000/storage']);
+
+        $path = UploadedFile::fake()->image('kategori.jpg')->storeAs('kategori', 'kategori.jpg', 'public');
+        $images = app(PublicImageUrl::class);
+
+        $this->assertSame('http://localhost:8000/storage/kategori/kategori.jpg', $images->resolve($path));
+        $this->assertSame('http://127.0.0.1:8000/storage/kategori/kategori.jpg', $images->uploadedFile($path)['url']);
     }
 
     public function test_category_image_rejects_svg_and_files_over_two_megabytes(): void
@@ -372,5 +410,56 @@ class AdminCatalogTest extends TestCase
         $this->get('/anggota/pinjaman/'.$second->anggota->pinjamans()->where('status', 'berjalan')->firstOrFail()->id)->assertOk();
         $this->get('/anggota/pinjaman/'.$loan->id)->assertNotFound();
         $this->get('/anggota/pesanan/'.$order->id)->assertNotFound();
+    }
+
+    public function test_product_form_photo_helper_text_and_without_photo_filter(): void
+    {
+        $this->admin();
+        $category = $this->category();
+
+        Livewire::test(CreateProduk::class)
+            ->assertSee('JPG, PNG, atau WebP. Maksimal 2 MB.')
+            ->assertSee('produk-image-live-status')
+            ->assertSee('Pengunggahan selesai. Tekan Simpan untuk menyimpan.')
+            ->fillForm($this->input($category, 'Produk Tanpa Foto Form'))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $withoutPhotoNull = Produk::where('nama', 'Produk Tanpa Foto Form')->firstOrFail();
+        $withoutPhotoEmpty = Produk::create(['nama' => 'Produk Foto Kosong', 'kategori_id' => $category->id, 'harga' => 2000, 'aktif' => true, 'foto' => '']);
+        $withPhoto = Produk::create(['nama' => 'Produk Dengan Foto', 'kategori_id' => $category->id, 'harga' => 3000, 'aktif' => true, 'foto' => 'produk/contoh.jpg']);
+
+        Livewire::test(ListProduks::class)
+            ->set('activeTab', 'semua')
+            ->filterTable('tanpa_foto')
+            ->assertCanSeeTableRecords([$withoutPhotoNull, $withoutPhotoEmpty])
+            ->assertCanNotSeeTableRecords([$withPhoto]);
+    }
+
+    public function test_product_description_is_optional_and_saved_from_admin_form(): void
+    {
+        $this->admin();
+        $category = $this->category();
+        $description = "Produk demo.\nUntuk kebutuhan harian.";
+
+        Livewire::test(CreateProduk::class)
+            ->assertSee('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.')
+            ->fillForm(array_replace($this->input($category, 'Produk Dengan Deskripsi'), ['deskripsi' => $description]))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $product = Produk::where('nama', 'Produk Dengan Deskripsi')->firstOrFail();
+        $this->assertSame($description, $product->deskripsi);
+
+        Livewire::test(EditProduk::class, ['record' => (string) $product->id])
+            ->fillForm(['deskripsi' => str_repeat('a', 2001)])
+            ->call('save')
+            ->assertHasFormErrors(['deskripsi']);
+
+        Livewire::test(CreateProduk::class)
+            ->fillForm($this->input($category, 'Produk Tanpa Deskripsi'))
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $this->assertNull(Produk::where('nama', 'Produk Tanpa Deskripsi')->firstOrFail()->deskripsi);
     }
 }

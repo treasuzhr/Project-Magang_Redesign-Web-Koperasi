@@ -4020,6 +4020,22 @@ html.js .footer-column span {
         box-shadow: 0 12px 28px rgba(24, 38, 10, .12);
     }
 
+    .page-public:not(:has(> .member-portal)) {
+        --mobile-menu-space: min(15rem, calc(100dvh - 5rem));
+    }
+
+    .page-public:not(:has(> .member-portal)) .nav-links {
+        position: absolute;
+        top: 100%;
+        max-height: var(--mobile-menu-space);
+        overflow-y: auto;
+    }
+
+    .page-public:not(:has(> .member-portal)):has(.nav-links.is-open) {
+        padding-block-start: var(--mobile-menu-space);
+        overflow-anchor: none;
+    }
+
     .nav-links.is-open {
         display: flex;
         flex-direction: column;
@@ -6276,7 +6292,7 @@ html.js .service-card.inview .service-card__copy > *:nth-child(4) {
 
     .page-home .hero__actions .button {
         padding-inline: 11px;
-        font-size: 10px;
+        font-size: 12px;
     }
 
     .home-section-intro--news .home-text-link {
@@ -6403,6 +6419,49 @@ html.js .home-facts.is-visible .home-facts__inner > p > span {
     pointer-events: none;
 }
 
+.home-hero .hero__image img.hero__slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 1.2s ease-in-out;
+    will-change: opacity;
+}
+
+.home-hero .hero__image img.hero__slide.is-active {
+    opacity: 1;
+}
+
+.hero__slider-controls {
+    position: absolute;
+    z-index: 3;
+    right: max(32px, calc((100vw - 1200px) / 2));
+    bottom: 30px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.hero__slider-dot {
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 1px solid rgba(37, 61, 22, .72);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .76);
+    cursor: pointer;
+    transition: background-color .2s ease, transform .2s ease;
+}
+
+.hero__slider-dot.is-active {
+    background: #4c7a10;
+    transform: scale(1.25);
+}
+
+.hero__slider-dot:focus-visible {
+    outline: 3px solid #4c7a10;
+    outline-offset: 4px;
+}
+
 .page-home .hero__image::after {
     z-index: 1;
     background-size: 130% 100%, 100% 100%;
@@ -6414,6 +6473,20 @@ html.js .page-home .hero__image::after {
     animation: none;
     transform: none;
 } }
+
+@media (prefers-reduced-motion: reduce) {
+    .home-hero .hero__image img.hero__slide,
+    .hero__slider-dot {
+        transition: none;
+    }
+}
+
+@media (max-width: 720px) {
+    .hero__slider-controls {
+        right: 22px;
+        bottom: 20px;
+    }
+}
 
 @media (prefers-reduced-motion: no-preference){
 
@@ -7718,6 +7791,24 @@ html.js .home-join {
 
     .footer-bottom > div { flex-wrap: wrap; gap: 10px 14px; }
     .footer-back-top { margin-left: 0; }
+
+    .page-public:not(:has(> .member-portal)) .site-footer a {
+        display: inline-flex;
+        align-items: center;
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    .page-public:not(:has(> .member-portal)) .footer-bottom :is(a, p) {
+        font-size: 11px;
+    }
+
+    .page-home .landing-news-card__more,
+    main.news-editorial .news-card__more,
+    main.news-detail .news-card__more {
+        align-items: center;
+        min-height: 40px;
+    }
 }
 
 @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -7978,6 +8069,20 @@ html.js .home-join {
 .account-page { padding-block: 140px 96px; min-height: 65vh; }
 .account-page h1 { margin-bottom: 24px; }
 .account-page p { margin-bottom: 24px; }
+.public-error-page { display: flex; min-height: 65vh; flex-direction: column; align-items: flex-start; justify-content: center; padding-block: 120px 80px; }
+.public-error-page h1 { max-width: 760px; margin: 12px 0 16px; color: var(--home-forest, #193d2b); font: 800 clamp(2rem, 5vw, 3.5rem)/1.12 'DM Sans', sans-serif; letter-spacing: -.035em; }
+.public-error-page > p:not(.section-eyebrow) { max-width: 620px; color: var(--home-muted, #68756c); font-size: 1.05rem; line-height: 1.7; }
+.public-error-page__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+@media (max-width: 859px) {
+    .page-home .hero__actions .button--primary,
+    .public-error-page__actions .button--primary { color: #14251b; }
+    .public-error-page__actions .button--primary { border-radius: 999px; }
+}
+@media (max-width: 600px) {
+    .public-error-page { min-height: 60vh; padding-block: 96px 56px; }
+    .public-error-page__actions { width: 100%; }
+    .public-error-page__actions .button { width: 100%; justify-content: center; }
+}
 .member-portal .member-shell.account-password--admin { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
 .nav-user { position: relative; color: var(--forest, #183d2b); }
 .nav-user summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }

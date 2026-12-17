@@ -3,12 +3,13 @@ const memberCount = strip?.querySelector('[data-member-count]');
 
 if (strip && memberCount) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const target = Number.parseInt(memberCount.textContent, 10);
     let frame = 0;
     let started = false;
     let observer;
     const finish = () => {
         cancelAnimationFrame(frame);
-        memberCount.textContent = '160';
+        memberCount.textContent = String(target);
         strip.classList.add('stats-visible');
         observer?.disconnect();
     };
@@ -22,7 +23,7 @@ if (strip && memberCount) {
         memberCount.textContent = '0';
         const tick = now => {
             const progress = Math.min(1, (now - start) / 1200);
-            memberCount.textContent = String(Math.round(160 * (1 - (1 - progress) ** 3)));
+            memberCount.textContent = String(Math.round(target * (1 - (1 - progress) ** 3)));
             if (progress < 1) frame = requestAnimationFrame(tick);
             else finish();
         };

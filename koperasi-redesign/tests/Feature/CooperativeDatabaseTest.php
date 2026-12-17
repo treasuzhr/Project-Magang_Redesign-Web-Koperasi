@@ -39,7 +39,8 @@ class CooperativeDatabaseTest extends TestCase
         $this->seedDemo();
         $this->assertSame(21, User::count());
         $this->assertSame(20, Anggota::count());
-        $this->assertSame(9, Kategori::count());
+        $this->assertSame(8, Kategori::count());
+        $this->assertDatabaseMissing('kategoris', ['slug' => 'rokok']);
         $this->assertSame(15, Produk::count());
         $this->assertSame(3, Berita::count());
         $this->assertSame(5, Dokumen::count());

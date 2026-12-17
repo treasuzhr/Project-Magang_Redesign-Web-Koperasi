@@ -67,14 +67,120 @@
 .primkop-action-section .fi-section-header-content { container-type: inline-size; align-items: center; flex-wrap: wrap; gap: 12px; }
 .primkop-action-section .fi-section-header-text-ctn { flex: 0 0 auto; }
 .primkop-action-section .fi-section-header-after-ctn { min-width: 0; flex: 1 1 auto; }
-.primkop-tabs { display: flex; width: max-content; max-width: 100%; height: 36px; align-items: center; gap: 2px; margin: 0; padding: 3px; overflow-x: auto; border: 0; border-radius: 9999px; background: #EAF2E2; box-shadow: none; scrollbar-width: none; }
-.primkop-tabs::-webkit-scrollbar { height: 0; }
-.primkop-tab { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 5px 11px; border: 0; border-radius: 9999px; background: transparent; color: #56675C; font-size: 13px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.primkop-tab:not(.is-active):hover { color: #0E3B2B; background: #DDEACD; }
-.primkop-tab:focus-visible { outline: 2px solid #86B239; outline-offset: 1px; }
-.primkop-tab.is-active { background: #0E3B2B; color: #fff; }
-.primkop-tab-count { display: inline-grid; min-width: 20px; height: 20px; place-items: center; padding-inline: 5px; border-radius: 9999px; background: #D8E6CB; color: #0E3B2B; font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; }
-.primkop-tab.is-active .primkop-tab-count { background: rgb(255 255 255 / 20%); color: #fff; }
+.fi-body .fi-tabs,
+.primkop-tabs {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.fi-body .fi-tabs.fi-vertical { align-items: flex-start; }
+.fi-body .fi-tabs-item,
+.primkop-tab {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 32px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 9999px;
+    background: #EEF3E6;
+    color: #315A25;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+.fi-body .fi-tabs-item:hover,
+.fi-body .fi-tabs-item:focus-visible,
+.primkop-tab:not(.is-active):hover {
+    background: #DCE8CF;
+    color: #23491E;
+}
+.fi-body .fi-tabs-item:focus-visible,
+.primkop-tab:focus-visible {
+    outline: 3px solid #4C7A10;
+    outline-offset: 2px;
+}
+.fi-body .fi-tabs-item.fi-active,
+.primkop-tab.is-active {
+    background: #123D2A;
+    color: #fff;
+}
+.fi-body .fi-tabs-item .fi-tabs-item-label { color: inherit; }
+.fi-body .fi-tabs-item > .fi-icon,
+.primkop-tab > .fi-icon {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    color: inherit;
+}
+.fi-body .fi-tabs-item:not(.fi-active) > .fi-icon,
+.primkop-tab:not(.is-active) > .fi-icon { display: none; }
+
+.fi-body .site-settings-tabs > .fi-tabs {
+    gap: .375rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.site-settings-tabs .fi-sc-tabs-tab.fi-active {
+    margin-top: 1rem;
+}
+
+.site-settings-tabs .fi-sc-section {
+    height: 100%;
+}
+
+.site-settings-tabs .fi-sc-section > .fi-section {
+    flex: 1;
+}
+
+.site-settings-tabs .fi-section-header,
+.site-settings-tabs .fi-section-content {
+    padding: 1rem 1.25rem;
+}
+
+.site-settings-tabs .fi-section-content {
+    gap: 1rem;
+}
+
+.fi-body .fi-tabs-item .fi-badge,
+.primkop-tab-count {
+    display: inline-grid;
+    min-width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    place-items: center;
+    padding-inline: 6px;
+    border: 0;
+    border-radius: 9999px;
+    background: #CFE3B8;
+    color: #23491E;
+    font-size: 11px;
+    line-height: 1;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.fi-body .fi-tabs-item.fi-active .fi-badge,
+.primkop-tab.is-active .primkop-tab-count {
+    background: rgb(255 255 255 / 25%);
+    color: #fff;
+}
 .primkop-action-tabs { margin-left: auto; }
 .primkop-action-section > .fi-section-content-ctn > .fi-section-content { padding-top: 8px; padding-bottom: 16px; }
 .primkop-action-panel { display: flex; flex-direction: column; padding-top: 4px; }
@@ -119,6 +225,16 @@
     .fi-wi-stats-overview-stat { transition: none; }
 }
 
+.fi-fo-rich-editor .tiptap img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 320px;
+    margin-inline: auto;
+    object-fit: contain;
+}
+
 /* Keep row actions compact and aligned without letting labels widen tables. */
 .fi-ta-cell:has(.fi-ta-actions) { width: 1%; white-space: nowrap; }
 .fi-resource-list-records-page.fi-resource-anggota .fi-ta-cell:has(.fi-ta-actions) {
@@ -130,54 +246,167 @@
 }
 .fi-resource-list-records-page.fi-resource-anggota .fi-ta-header-cell.fi-align-end:last-child { width: 10rem; }
 
-/* Resource list tabs live in the table toolbar, aligned with the table's first column. */
-.fi-resource-list-records-page .fi-ta-header-toolbar {
-    flex-wrap: nowrap;
-    gap: 12px;
+/* Keep resource tabs beside search and filters on wide screens. */
+.fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 6px;
     padding-block: 12px;
 }
 
 .fi-resource-list-records-page .primkop-resource-tabs {
-    min-width: 0;
-    flex: 0 1 auto;
     display: flex;
+    min-width: 0;
+    width: max-content;
+    max-width: 100%;
+    flex: 0 1 auto;
     align-items: center;
 }
 
 .fi-resource-list-records-page .primkop-resource-tabs .primkop-tabs {
+    width: max-content;
+    max-width: 100%;
+    gap: 3px;
     margin: 0;
+    overflow: visible;
 }
 
-@media (max-width: 64rem) {
-    .fi-resource-list-records-page .fi-ta-header-toolbar {
+.fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) > .fi-ta-actions {
+    min-width: 0;
+    flex: 0 0 auto;
+    margin-inline-start: 0;
+    gap: 0;
+}
+
+.fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) > div:has(.fi-ta-search-field) {
+    width: max-content;
+    min-width: 188px;
+    flex: 0 0 188px;
+    gap: 8px;
+    margin-inline-start: auto;
+    justify-self: end;
+}
+
+.fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) .fi-ta-search-field {
+    width: 140px;
+    min-width: 0;
+}
+
+@media (min-width: 64rem) {
+    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) {
+        flex-wrap: nowrap;
+    }
+
+    .fi-resource-list-records-page .primkop-resource-tabs .primkop-tabs {
+        flex-wrap: nowrap;
+    }
+}
+
+@media (min-width: 80rem) {
+    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) > div:has(.fi-ta-search-field) {
+        min-width: 208px;
+        flex-basis: 208px;
+    }
+
+    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) .fi-ta-search-field {
+        width: 160px;
+    }
+}
+
+@media (max-width: 63.999rem) {
+    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) {
         flex-wrap: wrap;
     }
 
     .fi-resource-list-records-page .primkop-resource-tabs {
-        flex-basis: 100%;
         width: 100%;
+        flex: 1 0 100%;
+    }
+
+    .fi-resource-list-records-page .primkop-resource-tabs .primkop-tabs {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) > div:has(.fi-ta-search-field) {
+        margin-inline-start: auto;
     }
 }
 
-.fi-resource-kategori .kategori-image-upload {
-    width: 100%;
-    max-width: 240px;
+.fi-resource-list-records-page.fi-resource-pesanan .fi-ta-header-toolbar:has(> .primkop-resource-tabs) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-inline-start: 1rem;
+}
+
+.fi-resource-list-records-page.fi-resource-pesanan .fi-ta-header-toolbar > .primkop-resource-tabs {
+    margin-inline-start: 0;
+}
+
+.fi-resource-list-records-page.fi-resource-pesanan .primkop-resource-tabs .primkop-tabs {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+}
+
+/* Improve form control contrast without affecting schema layout. */
+.fi-body .fi-input-wrp:not(.fi-invalid) {
+    --tw-ring-color: #B8B1A5;
+}
+
+.fi-body .fi-input-wrp:not(.fi-disabled):not(.fi-invalid):not(:has(.fi-input-wrp-actions :focus)):focus-within {
+    --tw-ring-color: #4C7A10;
+}
+
+.fi-body .fi-fo-file-upload .filepond--root:not([data-disabled='disabled']) {
+    --tw-ring-color: #B8B1A5;
+}
+
+.fi-body .fi-fo-file-upload .filepond--root:not([data-disabled='disabled']):focus-within {
+    --tw-ring-color: #4C7A10;
+}
+
+/* Keep primary form actions legible against the cooperative green palette. */
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined) {
+    --color-600: #123D2A;
+    --color-700: #0E3324;
+}
+
+@media (min-width: 64rem) {
+    .fi-resource-kategori .kategori-form-card {
+        height: 100%;
+    }
+
+    .fi-resource-kategori .kategori-form-card > .fi-section {
+        flex: 1;
+    }
+}
+
+.fi-resource-kategori .kategori-form-card .fi-section-content {
+    gap: 1rem;
+    padding: 1.25rem;
+}
+
+.fi-resource-kategori .kategori-image-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .75rem;
 }
 
 .fi-resource-kategori .kategori-image-upload .filepond--root {
+    min-height: 10rem;
     border-radius: .75rem;
     overflow: hidden;
 }
 
 .fi-resource-kategori .kategori-image-upload .filepond--root:not(:has(.filepond--item)) {
     border: 1px dashed var(--color-gray-400);
-    background: transparent;
+    background: #F8FBF5;
     box-shadow: none;
 }
 
 .fi-resource-kategori .kategori-image-upload .filepond--root:not(:has(.filepond--item)) .filepond--drop-label {
-    height: 100%;
+    min-height: 10rem;
 }
 
 .fi-resource-kategori .kategori-image-upload .filepond--drop-label label {
@@ -208,15 +437,16 @@
     display: none;
 }
 
-.fi-resource-kategori .kategori-image-upload .filepond--image-preview {
-    background: transparent;
-}
-
 .fi-resource-kategori .kategori-image-upload .filepond--panel-root,
 .fi-resource-kategori .kategori-image-upload .filepond--image-preview-wrapper,
 .fi-resource-kategori .kategori-image-upload .filepond--image-clip {
     border-radius: .75rem;
     overflow: hidden;
+}
+
+.fi-resource-kategori .kategori-image-upload .filepond--image-preview,
+.fi-resource-kategori .kategori-image-upload .filepond--panel-root {
+    background: #F7F8F6;
 }
 
 .fi-resource-kategori .kategori-image-upload .filepond--image-clip {
@@ -227,7 +457,7 @@
 .fi-resource-kategori .kategori-image-upload .filepond--image-clip img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 .fi-resource-kategori .kategori-image-upload:focus-visible {
@@ -235,16 +465,23 @@
     outline-offset: 3px;
 }
 
-.fi-resource-kategori .kategori-image-details {
-    width: 100%;
-    max-width: 32rem;
+.fi-resource-kategori .kategori-image-details .fi-sc-has-gap {
+    gap: .625rem;
+}
+
+.fi-resource-kategori .kategori-image-details .fi-grid-col:has(.fi-sc-actions:not(:has(.fi-btn))) {
+    display: none;
+}
+
+.fi-resource-kategori .kategori-image-details :is(.fi-grid-col, .fi-sc-component):has(.kategori-image-live-status) {
+    display: contents;
 }
 
 .fi-resource-kategori .kategori-image-details .fi-ac {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .625rem;
+    gap: .375rem;
 }
 
 .fi-resource-kategori .kategori-image-live-status,
@@ -270,4 +507,342 @@
 
 .fi-resource-kategori .kategori-image-error-status {
     color: var(--color-danger-600);
+}
+
+.fi-resource-create-record-page.fi-resource-produk .fi-page-header,
+.fi-resource-edit-record-page.fi-resource-produk .fi-page-header {
+    margin-bottom: 8px;
+}
+
+.fi-resource-create-record-page.fi-resource-produk .fi-page-actions,
+.fi-resource-edit-record-page.fi-resource-produk .fi-page-actions {
+    margin-top: 20px;
+}
+
+.fi-resource-produk form > .fi-grid:has(.produk-form-card) {
+    align-items: stretch;
+}
+
+.fi-resource-produk .produk-form-card {
+    height: 100%;
+}
+
+.fi-resource-produk .produk-form-card .fi-section-content {
+    align-items: flex-start;
+}
+
+.fi-resource-produk .produk-description-input textarea {
+    height: 112px;
+    min-height: 112px;
+    resize: vertical;
+}
+
+.fi-resource-produk .produk-image-layout {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.fi-resource-produk .produk-image-upload {
+    width: 200px;
+    max-width: 100%;
+    flex: 0 0 200px;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--root {
+    width: 200px;
+    max-width: 100%;
+    height: 200px;
+    aspect-ratio: 1;
+    border-radius: .75rem;
+    overflow: hidden;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--root:not(:has(.filepond--item)) {
+    border: 1px dashed var(--color-gray-400);
+    background: #F8FBF5;
+    box-shadow: none;
+}
+
+.fi-resource-produk .produk-image-upload:focus-within {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 3px;
+    border-radius: .75rem;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--root:not(:has(.filepond--item)) .filepond--drop-label {
+    height: 100%;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--drop-label label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+}
+
+.fi-resource-produk .produk-image-upload-icon {
+    width: 44px;
+    height: 44px;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--root:has(.filepond--item) .filepond--drop-label,
+.fi-resource-produk .produk-image-upload .filepond--file-info,
+.fi-resource-produk .produk-image-upload .filepond--file-status,
+.fi-resource-produk .produk-image-upload .filepond--file-action-button,
+.fi-resource-produk .produk-image-upload .filepond--image-preview-overlay,
+.fi-resource-produk .produk-image-upload .filepond--progress-indicator,
+.fi-resource-produk .produk-image-upload .filepond--processing-complete-indicator {
+    display: none;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--image-preview,
+.fi-resource-produk .produk-image-upload .filepond--panel-root {
+    background: #F7F8F6;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--panel-root,
+.fi-resource-produk .produk-image-upload .filepond--image-preview-wrapper,
+.fi-resource-produk .produk-image-upload .filepond--image-clip {
+    border-radius: .75rem;
+    overflow: hidden;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--image-clip,
+.fi-resource-produk .produk-image-upload .filepond--image-clip img {
+    width: 100%;
+    height: 100%;
+}
+
+.fi-resource-produk .produk-image-upload .filepond--image-clip img {
+    object-fit: contain;
+}
+
+.fi-resource-produk .produk-image-live-status,
+.fi-resource-produk .produk-image-guidance,
+.fi-resource-produk .produk-image-actions {
+    width: 200px;
+    max-width: 100%;
+}
+
+.fi-resource-produk .produk-image-live-status,
+.fi-resource-produk .produk-image-guidance {
+    margin-top: 12px;
+    color: var(--color-gray-500);
+    font-size: .875rem;
+    line-height: 1.25rem;
+}
+
+.fi-resource-produk .produk-image-actions {
+    margin-top: 12px;
+}
+
+.fi-resource-produk .produk-image-actions .fi-ac {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.fi-resource-produk .produk-image-actions .fi-btn {
+    width: 100%;
+    height: 40px;
+    justify-content: center;
+    border-radius: .75rem;
+    font-size: .875rem;
+}
+
+.fi-resource-produk .produk-image-actions .fi-ac:has(.fi-btn:nth-child(1):only-child) {
+    grid-template-columns: 1fr;
+}
+
+.fi-resource-produk .produk-image-actions .fi-btn:last-child:nth-child(odd):not(:first-child) {
+    grid-column: 1 / -1;
+}
+
+.fi-resource-produk .produk-image-layout > .fi-fo-toggle {
+    margin-top: 16px;
+}
+
+@media (max-width: 63.999rem) {
+    .fi-resource-produk form > .fi-grid:has(.produk-form-card) {
+        align-items: start;
+    }
+
+    .fi-resource-produk .produk-form-card {
+        height: auto;
+    }
+
+    .fi-resource-produk .produk-image-upload,
+    .fi-resource-produk .produk-image-upload .filepond--root,
+    .fi-resource-produk .produk-image-live-status,
+    .fi-resource-produk .produk-image-guidance,
+    .fi-resource-produk .produk-image-actions {
+        width: 200px;
+        max-width: 100%;
+    }
+
+    .fi-resource-produk .produk-image-upload .filepond--root {
+        height: 200px;
+    }
+}
+
+.fi-resource-edit-record-page.fi-resource-produk {
+    & .produk-form-card .fi-section-content {
+        gap: 1rem;
+        padding: 1.25rem;
+    }
+
+    & .produk-photo-card .fi-section-content {
+        gap: .75rem;
+    }
+
+    & .produk-image-upload,
+    & .produk-image-upload .filepond--root {
+        width: 100%;
+    }
+
+    & .produk-image-upload .filepond--root {
+        height: auto;
+        min-height: 10rem;
+        aspect-ratio: auto;
+    }
+
+    & .produk-image-upload .filepond--root:not(:has(.filepond--item)) .filepond--drop-label {
+        min-height: 10rem;
+    }
+
+    & .produk-image-upload-icon {
+        width: 2rem;
+        height: 2rem;
+    }
+
+    & .produk-image-upload:not(:focus-visible) {
+        outline: none;
+    }
+
+    & .produk-photo-card :is(.fi-grid-col, .fi-sc-component):has(.produk-image-live-status) {
+        display: contents;
+    }
+
+    & .produk-photo-card .fi-grid-col:has(.produk-image-actions:not(:has(.fi-btn))) {
+        display: none;
+    }
+
+    & .produk-image-live-status,
+    & .produk-image-guidance,
+    & .produk-image-actions {
+        width: 100%;
+        margin-top: 0;
+    }
+
+    & .produk-image-uploading-status {
+        display: grid;
+        gap: .25rem;
+    }
+
+    & .produk-image-uploading-status progress {
+        display: block;
+        width: 100%;
+        height: .375rem;
+        accent-color: var(--color-primary-600);
+    }
+
+    & .produk-image-error-status {
+        color: var(--color-danger-600);
+    }
+
+    & .produk-image-actions .fi-ac {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .375rem;
+    }
+
+    & .produk-image-actions .fi-btn {
+        flex: 1 1 auto;
+        width: auto;
+        height: auto;
+        min-height: 2.25rem;
+        padding-inline: .625rem;
+    }
+
+    & .produk-photo-card .fi-fo-field:has(.fi-fo-toggle) {
+        padding-top: .75rem;
+        border-top: 1px solid var(--color-gray-200);
+    }
+
+    @media (min-width: 64rem) {
+        & .produk-form-card > .fi-section,
+        & .produk-info-card .fi-section-content-ctn {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+        }
+
+        & .produk-info-card .fi-section-content {
+            flex: 1;
+            grid-template-rows: auto auto minmax(0, 1fr);
+            align-items: stretch;
+        }
+
+        & .produk-info-card .fi-fo-textarea-wrp {
+            height: 100%;
+            grid-template-rows: auto minmax(0, 1fr);
+        }
+
+        & .produk-info-card .fi-fo-textarea-wrp .fi-fo-field-content-col {
+            display: grid;
+            grid-template-rows: minmax(0, 1fr);
+            grid-auto-rows: auto;
+        }
+
+        & .produk-description-input .fi-input-wrp-content-ctn > div[wire\:ignore\.self] {
+            height: 100% !important;
+        }
+
+        & .produk-description-input textarea {
+            height: 100%;
+            resize: none;
+        }
+    }
+}
+
+.primkop-queue-notices {
+    position: fixed;
+    inset-block-start: 5rem;
+    inset-inline-end: 1rem;
+    z-index: 50;
+    display: grid;
+    gap: .5rem;
+    width: min(20rem, calc(100vw - 2rem));
+    pointer-events: none;
+}
+
+.primkop-queue-notice {
+    display: block;
+    padding: .75rem 1rem;
+    border: 1px solid var(--color-gray-200);
+    border-radius: .75rem;
+    background: white;
+    color: var(--color-gray-950);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+    font-size: .875rem;
+    pointer-events: auto;
+}
+
+.primkop-queue-notice:focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+}
+
+.primkop-queue-notice [data-admin-queue-label] {
+    display: block;
+    font-weight: 600;
+}
+
+.primkop-queue-notice-link {
+    color: var(--color-primary-700);
+    text-decoration: underline;
 }

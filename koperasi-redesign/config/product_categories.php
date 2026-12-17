@@ -41,9 +41,4 @@ return [
         'name' => 'Pakaian & Perlengkapan Rumah',
         'description' => 'Pakaian dan produk tekstil rumah',
     ],
-    [
-        'slug' => 'rokok',
-        'name' => 'Rokok',
-        'description' => 'Produk rokok',
-    ],
 ];

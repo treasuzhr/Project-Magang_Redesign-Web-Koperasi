@@ -25,6 +25,7 @@ class AdminCatalog
             'harga' => ['required', 'integer', 'min:0', 'max:'.PHP_INT_MAX],
             'kategori_id' => ['nullable', 'integer', Rule::exists('kategoris', 'id')],
             'aktif' => ['required', 'boolean'], 'foto' => ['nullable', 'string', 'max:2048'],
+            'deskripsi' => ['nullable', 'string', 'max:2000'],
         ], ['nama.required' => 'Nama produk wajib diisi.', 'nama.unique' => 'Nama produk sudah digunakan.', 'harga.required' => 'Harga wajib diisi.', 'harga.integer' => 'Harga harus berupa bilangan bulat rupiah.', 'harga.min' => 'Harga tidak boleh negatif.', 'kategori_id.exists' => 'Kategori tidak tersedia.'])->validate();
         if ($record === null) {
             return Produk::create($data);

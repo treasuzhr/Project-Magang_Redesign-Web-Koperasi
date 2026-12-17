@@ -146,8 +146,8 @@ class AuthenticationTest extends TestCase
     public function test_session_idle_limits_are_role_specific_and_absolute_limit_is_eight_hours(): void
     {
         foreach ([
-            ['role' => 'admin', 'path' => '/admin', 'minutes' => 30],
-            ['role' => 'anggota', 'path' => '/anggota', 'minutes' => 60],
+            ['role' => 'admin', 'path' => '/admin', 'minutes' => 60],
+            ['role' => 'anggota', 'path' => '/anggota', 'minutes' => 120],
         ] as $case) {
             $this->travelTo(now()->startOfMinute());
             $user = $case['role'] === 'admin'
@@ -159,6 +159,9 @@ class AuthenticationTest extends TestCase
                 'auth_last_activity_at' => $now,
                 'password_hash_web' => auth()->guard()->hashPasswordForCookie($user->getAuthPassword()),
             ])->get($case['path'])->assertOk();
+
+            $this->travel($case['minutes'] - 1)->minutes();
+            $this->get($case['path'])->assertOk();
 
             $this->travel($case['minutes'])->minutes();
             $this->get($case['path'])->assertRedirect('/login')->assertSessionHas('status', 'Sesi Anda berakhir. Silakan masuk kembali.');
@@ -190,7 +193,7 @@ class AuthenticationTest extends TestCase
         $now = now()->timestamp;
         $this->actingAs($user)->withSession([
             'auth_session_started_at' => $now,
-            'auth_last_activity_at' => $now - 3600,
+            'auth_last_activity_at' => $now - 7200,
             'password_hash_web' => auth()->guard()->hashPasswordForCookie($user->getAuthPassword()),
         ])->get('/anggota')->assertRedirect('/login');
 

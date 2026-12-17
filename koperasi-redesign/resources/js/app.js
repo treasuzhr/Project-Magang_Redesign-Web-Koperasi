@@ -1,4 +1,5 @@
 import './landing/count-up.js';
+import './landing/hero-slider.js';
 import { initCartBadge } from './modules/cart-badge.js';
 import './landing/about-effects.js';
 import './landing/ambient-effects.js';

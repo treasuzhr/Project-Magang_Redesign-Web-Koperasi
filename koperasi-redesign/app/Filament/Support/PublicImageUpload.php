@@ -21,7 +21,9 @@ class PublicImageUpload
             ->disk('public')
             ->directory($directory)
             ->visibility('public')
-            ->preventFilePathTampering()
+            ->preventFilePathTampering(true, fn (string $file): bool =>
+                (str_starts_with($file, 'assets/') || str_starts_with($file, 'images/demo/') || str_starts_with($file, $directory.'/'))
+                && app(PublicImageUrl::class)->exists($file))
             ->fetchFileInformation(false)
             ->getUploadedFileNameForStorageUsing(function (TemporaryUploadedFile $file): string {
                 $extension = match ($file->getMimeType()) {

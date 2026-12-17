@@ -16,7 +16,7 @@ class ShuKomponen extends Model
 
     public const METODE = ['proporsional', 'persentase_tetap', 'bagi_rata_prorata'];
 
-    public const KODE = ['simpanan_pokok_wajib', 'belanja', 'simpanan_sukarela', 'jasa_usipa_anggota', 'jasa_usipa_khusus', 'jasa_umum'];
+    public const KODE = ['simpanan_pokok_wajib', 'belanja', 'simpanan_sukarela', 'jasa_usipa_anggota', 'jasa_usipa_khusus', 'jasa_umum', 'impor_selisih'];
 
     protected function casts(): array
     {

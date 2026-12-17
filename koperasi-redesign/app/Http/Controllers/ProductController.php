@@ -10,12 +10,13 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class ProductController extends Controller
 {
     public function __construct(private DatabaseProductSource $source) {}
 
-    public function __invoke(Request $request): Response|JsonResponse
+    public function index(Request $request): Response|JsonResponse
     {
         $categories = $this->source->categories();
         $categoryLabels = array_column($categories, 'name', 'slug');
@@ -96,5 +97,19 @@ class ProductController extends Controller
         }
 
         return response()->view('products.index', $data, $invalid ? 422 : 200);
+    }
+
+    public function show(string $product): View
+    {
+        $record = $this->source->findActiveByRouteParam($product);
+        abort_if($record === null, 404);
+
+        $item = $this->source->product($record);
+        $relatedProducts = $this->source->related($record, 4);
+
+        return view('products.show', [
+            'product' => $item,
+            'relatedProducts' => $relatedProducts,
+        ]);
     }
 }

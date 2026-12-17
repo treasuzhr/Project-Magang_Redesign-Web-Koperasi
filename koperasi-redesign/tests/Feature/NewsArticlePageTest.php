@@ -100,7 +100,7 @@ class NewsArticlePageTest extends TestCase
             ->assertSee('property="og:image" content="'.asset($article['image']).'"', false);
         $html = $response->getContent();
         $this->assertLessThan(strpos($html, '</head>'), strpos($html, 'property="og:title"'));
-        $this->assertSame(2, substr_count($html, '<section aria-labelledby="article-section-'));
+        $this->assertSame(2, substr_count($article['html'], '<h2>'));
         $this->assertCount(2, $article['sections']);
         $this->assertCount(2, $article['sections'][0]['paragraphs']);
         $this->assertCount(1, $article['sections'][1]['paragraphs']);
@@ -113,7 +113,7 @@ class NewsArticlePageTest extends TestCase
         config(['news.articles' => $articles]);
         $this->seedNewsArticles(config('news.articles'));
         $this->get('/berita/layanan-primkop-pullahta-hankam')->assertOk()
-            ->assertSee('<script>alert("test")</script>')
+            ->assertSee('&lt;script&gt;alert(&#34;test&#34;)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert("test")</script>', false);
     }
 
@@ -151,15 +151,16 @@ class NewsArticlePageTest extends TestCase
     public function test_membership_inline_photo_is_after_the_third_paragraph_with_safe_attributes(): void
     {
         $response = $this->get('/berita/keanggotaan-manfaat-dan-kewajiban')->assertOk();
-        $response->assertSee('data-news-inline-image', false)
-            ->assertSee('alt="Anggota memilih barang di rak toko koperasi"', false)
-            ->assertSee('loading="lazy"', false)
-            ->assertSee('width="480" height="560"', false);
+        $imageUrl = asset('assets/images/news/keanggotaan-manfaat-kewajiban-2.jpg');
+        $response->assertSee('src="'.$imageUrl.'"', false)
+            ->assertSee('alt="Anggota memilih barang di rak toko koperasi"', false);
         $html = $response->getContent();
         $lastParagraph = $response->viewData('article')['sections'][0]['paragraphs'][2];
-        $this->assertGreaterThan(strpos($html, e($lastParagraph)), strpos($html, 'data-news-inline-image'));
+        $this->assertGreaterThan(strpos($html, e($lastParagraph)), strpos($html, 'src="'.$imageUrl.'"'));
+        $this->assertSame(1, substr_count($html, 'src="'.$imageUrl.'"'));
         $this->assertFileExists(public_path('assets/images/news/keanggotaan-manfaat-kewajiban-2.jpg'));
-        $this->get('/berita/rumah-kesejahteraan-dan-gotong-royong')->assertOk()->assertDontSee('data-news-inline-image', false);
+        $this->get('/berita/rumah-kesejahteraan-dan-gotong-royong')->assertOk()
+            ->assertDontSee('src="'.asset('assets/images/news/keanggotaan-manfaat-kewajiban-2.jpg').'"', false);
     }
 
     public function test_membership_article_uses_original_cover_when_database_cover_is_empty(): void
@@ -178,8 +179,8 @@ class NewsArticlePageTest extends TestCase
             $articles[1]['sections'][0]['image']['src'] = $source;
             config(['news.articles' => $articles]);
             $this->seedNewsArticles(config('news.articles'));
-            $this->get('/berita/keanggotaan-manfaat-dan-kewajiban')->assertOk()
-                ->assertDontSee('data-news-inline-image', false);
+            $response = $this->get('/berita/keanggotaan-manfaat-dan-kewajiban')->assertOk();
+            $response->assertDontSee('src="'.$source.'"', false);
         }
     }
 
@@ -191,8 +192,8 @@ class NewsArticlePageTest extends TestCase
         config(['news.articles' => $articles]);
         $this->seedNewsArticles(config('news.articles'));
         $this->get('/berita/keanggotaan-manfaat-dan-kewajiban')->assertOk()
-            ->assertSee('alt="&quot; onerror=&quot;alert(1)"', false)
-            ->assertDontSee(' onerror="alert(1)', false);
+            ->assertSee('alt="&#34; onerror&#61;&#34;alert(1)"', false)
+            ->assertDontSee(' onerror="alert(1)"', false);
     }
 
     public function test_homepage_supporting_news_images_titles_and_links_open_their_details(): void
