@@ -43,6 +43,17 @@ class AdminCatalog
         return $record->aktif;
     }
 
+    public function deleteProduct(Produk $record): bool
+    {
+        $this->authorize();
+
+        return DB::transaction(function () use ($record): bool {
+            $product = Produk::query()->lockForUpdate()->findOrFail($record->id);
+
+            return $product->pesananItems()->lockForUpdate()->first(['id']) === null && $product->delete();
+        });
+    }
+
     public function saveCategory(array $input, ?Kategori $record = null): Kategori
     {
         $this->authorize();

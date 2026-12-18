@@ -118,7 +118,7 @@ class PengajuanTarikResource extends AdminResource
             TextColumn::make('catatan_admin')->label('Catatan admin')->limit(40)
                 ->tooltip(fn (PengajuanTarikSimpanan $record): ?string => $record->catatan_admin)
                 ->placeholder('-')->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('diproses_pada')->label('Tanggal diproses')->dateTime('d M Y H:i')
+            TextColumn::make('diproses_pada')->label('Tanggal diproses')->dateTime('d M Y H:i', timezone: config('filament.admin_timezone'))
                 ->placeholder('-')->sortable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
             SelectFilter::make('status')->label('Status')->options(array_combine(
@@ -135,7 +135,7 @@ class PengajuanTarikResource extends AdminResource
             ViewAction::make()->label('Detail'),
             ...static::workflowActions(),
         ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')
-            ->defaultSort('tanggal_pengajuan', 'desc')
+            ->defaultSort('id', 'desc')
             ->defaultPaginationPageOption(25)
             ->emptyStateHeading('Belum ada pengajuan tarik');
     }
@@ -160,7 +160,7 @@ class PengajuanTarikResource extends AdminResource
                 ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
             TextEntry::make('catatan_admin')->label('Catatan admin')->placeholder('-'),
             TextEntry::make('diprosesOleh.name')->label('Diproses oleh')->placeholder('-'),
-            TextEntry::make('diproses_pada')->label('Tanggal diproses')->dateTime('d M Y H:i')->placeholder('-'),
+            TextEntry::make('diproses_pada')->label('Tanggal diproses')->dateTime('d M Y H:i', timezone: config('filament.admin_timezone'))->placeholder('-'),
         ])->columns(2);
     }
 

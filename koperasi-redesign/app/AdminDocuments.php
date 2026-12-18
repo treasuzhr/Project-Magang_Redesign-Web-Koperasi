@@ -13,6 +13,8 @@ use ZipArchive;
 
 class AdminDocuments
 {
+    public const MAX_FILE_SIZE_KB = 10240;
+
     private function authorize(): void
     {
         abort_unless(auth()->user()?->role === 'admin', 403);
@@ -78,7 +80,7 @@ class AdminDocuments
             throw ValidationException::withMessages(['file_path' => 'Berkas private tidak tersedia.']);
         }
         $file = new File(Storage::disk('local')->path($safe));
-        Validator::make(['file_path' => $file], ['file_path' => ['required', 'file', 'max:10240']], ['file_path.max' => 'Berkas maksimal 10 MB.'])->validate();
+        Validator::make(['file_path' => $file], ['file_path' => ['required', 'file', 'max:'.self::MAX_FILE_SIZE_KB]], ['file_path.max' => 'Berkas maksimal 10 MB.'])->validate();
         $extension = strtolower(pathinfo($safe, PATHINFO_EXTENSION));
         $valid = false;
         if ($extension === 'pdf') {

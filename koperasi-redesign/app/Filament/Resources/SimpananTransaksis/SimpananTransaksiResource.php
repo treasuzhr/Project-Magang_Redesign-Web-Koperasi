@@ -69,7 +69,7 @@ class SimpananTransaksiResource extends AdminResource
             TextColumn::make('correction_status')->label('Status koreksi')->badge()
                 ->state(fn (SimpananTransaksi $record): string => $record->koreksi_dari_id !== null
                     ? 'Koreksi dari #'.$record->koreksi_dari_id
-                    : ($record->dikoreksiOleh !== null ? 'Sudah dikoreksi' : '-'))
+                    : ($record->dikoreksiOleh !== null ? 'Dikoreksi oleh #'.$record->dikoreksiOleh->id : '-'))
                 ->color(fn (SimpananTransaksi $record): string => $record->koreksi_dari_id !== null || $record->dikoreksiOleh !== null ? 'warning' : 'gray')];
     }
 
@@ -105,7 +105,7 @@ class SimpananTransaksiResource extends AdminResource
                 ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->updateNote($record, $data['keterangan'] ?? null), 'keterangan'))
                 ->successNotificationTitle('Catatan diperbarui'),
         ])
-            ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('tanggal', 'desc')->defaultPaginationPageOption(25)
+            ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('id', 'desc')->defaultPaginationPageOption(25)
             ->emptyStateHeading('Belum ada transaksi simpanan yang sesuai')
             ->emptyStateDescription('Coba ubah pencarian atau filter tahun, jenis, tipe, dan anggota.');
     }

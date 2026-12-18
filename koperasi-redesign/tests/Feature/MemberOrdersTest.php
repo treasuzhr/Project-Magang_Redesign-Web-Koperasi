@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\AdminOrderCancelled;
+use App\Events\MemberDataChanged;
 use App\Models\Anggota;
 use App\Models\Pesanan;
 use App\Models\Produk;
@@ -116,7 +117,7 @@ class MemberOrdersTest extends TestCase
 
     public function test_member_can_cancel_a_new_order_and_notify_the_admin_queue_once(): void
     {
-        Event::fake([AdminOrderCancelled::class]);
+        Event::fake([AdminOrderCancelled::class, MemberDataChanged::class]);
         $member = $this->member();
         $order = $this->order($member);
         $detail = route('anggota.pesanan.detail', ['id' => $order->id]);
@@ -134,6 +135,9 @@ class MemberOrdersTest extends TestCase
         $this->postJson($cancel)->assertUnprocessable()->assertJsonValidationErrors('status');
 
         Event::assertDispatchedOnce(AdminOrderCancelled::class);
+        Event::assertDispatchedOnce(MemberDataChanged::class);
+        Event::assertDispatched(MemberDataChanged::class, fn (MemberDataChanged $event): bool => $event->broadcastOn()->name === 'private-anggota.'.$member->id
+            && $event->broadcastWith() === ['type' => 'order.batal', 'id' => $order->id]);
         Event::assertDispatched(AdminOrderCancelled::class, fn (AdminOrderCancelled $event): bool => $event->broadcastOn()->name === 'private-admin.antrean'
             && $event->broadcastAs() === 'queue.created'
             && $event->broadcastWith() === ['type' => 'orders', 'id' => $order->id, 'label' => 'Pesanan dibatalkan']);

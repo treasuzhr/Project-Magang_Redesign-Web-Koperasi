@@ -264,6 +264,22 @@
     align-items: center;
 }
 
+.fi-resource-list-records-page:is(.fi-resource-pesanan, .fi-resource-pinjaman, .fi-resource-pengajuan-tarik) .fi-ta-header-toolbar:has(.primkop-resource-tabs) {
+    justify-content: flex-start;
+}
+
+.fi-resource-list-records-page:is(.fi-resource-pesanan, .fi-resource-pinjaman, .fi-resource-pengajuan-tarik) .fi-ta-header-toolbar > .primkop-resource-tabs {
+    margin-inline-start: 0;
+}
+
+.fi-resource-list-records-page:is(.fi-resource-pesanan, .fi-resource-pinjaman, .fi-resource-pengajuan-tarik) .fi-ta-header-toolbar > [hidden] {
+    display: none;
+}
+
+.fi-resource-berita .fi-sc-component:has(> [data-news-draft][hidden]) {
+    display: none;
+}
+
 .fi-resource-list-records-page .primkop-resource-tabs .primkop-tabs {
     width: max-content;
     max-width: 100%;
@@ -822,7 +838,9 @@
 
 .primkop-queue-notice {
     display: block;
+    position: relative;
     padding: .75rem 1rem;
+    padding-inline-end: 2.75rem;
     border: 1px solid var(--color-gray-200);
     border-radius: .75rem;
     background: white;
@@ -832,7 +850,7 @@
     pointer-events: auto;
 }
 
-.primkop-queue-notice:focus-visible {
+.primkop-queue-notice :is(a, button):focus-visible {
     outline: 2px solid var(--color-primary-600);
     outline-offset: 2px;
 }
@@ -843,6 +861,18 @@
 }
 
 .primkop-queue-notice-link {
+    display: block;
     color: var(--color-primary-700);
     text-decoration: underline;
+}
+
+.primkop-queue-notice-close {
+    position: absolute;
+    inset-block-start: .5rem;
+    inset-inline-end: .5rem;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: .25rem;
+    font-size: 1.25rem;
+    cursor: pointer;
 }

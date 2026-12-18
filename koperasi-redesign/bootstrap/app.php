@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\PreventPrivatePageCaching;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\EnforceSessionLifetime;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['role' => RequireRole::class]);
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, PreventPrivatePageCaching::class);
         $middleware->appendToGroup('web', [
             AuthenticateSession::class,
             EnforceSessionLifetime::class,

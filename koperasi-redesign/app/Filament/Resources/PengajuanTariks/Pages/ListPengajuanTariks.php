@@ -11,6 +11,7 @@ use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -38,13 +39,13 @@ class ListPengajuanTariks extends ListRecords
             ->pluck('total', 'status');
 
         return [
-            'menunggu' => Tab::make('Menunggu')->badge($counts['menunggu'] ?? 0)->badgeColor('warning')
+            'menunggu' => Tab::make('Menunggu')->icon(Heroicon::OutlinedClock)->badge($counts['menunggu'] ?? 0)->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'menunggu')),
-            'disetujui' => Tab::make('Disetujui')->badge($counts['disetujui'] ?? 0)->badgeColor('success')
+            'disetujui' => Tab::make('Disetujui')->icon(Heroicon::OutlinedCheckCircle)->badge($counts['disetujui'] ?? 0)->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'disetujui')),
-            'ditolak' => Tab::make('Ditolak')->badge($counts['ditolak'] ?? 0)->badgeColor('danger')
+            'ditolak' => Tab::make('Ditolak')->icon(Heroicon::OutlinedXCircle)->badge($counts['ditolak'] ?? 0)->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'ditolak')),
-            'semua' => Tab::make('Semua')->badge($counts->sum()),
+            'semua' => Tab::make('Semua')->icon(Heroicon::OutlinedQueueList)->badge($counts->sum()),
         ];
     }
 }

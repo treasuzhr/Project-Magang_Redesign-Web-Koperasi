@@ -87,12 +87,8 @@ class CooperativeDemoSeeder extends Seeder
 
     private function seedCatalogAndNews(): void
     {
-        $categoryImages = ['images/demo/category-office.png', 'images/demo/category-daily.png'];
-        foreach (config('product_categories', []) as $index => $category) {
-            Kategori::firstOrCreate(['slug' => $category['slug']], [
-                'nama' => $category['name'], 'foto' => $categoryImages[$index % count($categoryImages)],
-            ]);
-        }
+        $this->call(KategoriSeeder::class);
+
         foreach (config('product_catalog.samples', []) as $product) {
             Produk::firstOrCreate(['nama' => $product['name']], [
                 'kategori_id' => Kategori::where('slug', $product['category'])->value('id'),

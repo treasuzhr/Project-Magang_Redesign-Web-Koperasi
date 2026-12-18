@@ -15,14 +15,16 @@
                 subtitle="Daftar belanja Anda di Def.MART."
             />
 
+            @fragment('orders-table')
             @if ($paginator->total() === 0 && ! request()->filled('status'))
-                <section class="member-table-card" aria-labelledby="orders-empty-title">
+                <section class="member-table-card" data-member-region="orders-table" aria-labelledby="orders-empty-title">
                     <h2 class="member-table-card__title" id="orders-empty-title">Belum ada pesanan.</h2>
                     <a class="member-table-action" data-orders-shop href="{{ route('products.index') }}">Belanja</a>
                 </section>
             @else
                 <x-anggota.data-table
                     table-id="orders-table"
+                    realtime-region="orders-table"
                     caption="Data riwayat order"
                     :columns="$columns"
                     :rows="$rows"
@@ -33,6 +35,7 @@
                     table-class="member-orders-table"
                 />
             @endif
+            @endfragment
         </div>
     </div>
 @endsection

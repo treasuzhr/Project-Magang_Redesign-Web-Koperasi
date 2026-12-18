@@ -1,15 +1,22 @@
+import { mountAdminQueueNotices } from './admin-queue-notices.js';
+import { createBackgroundRequestErrors, interceptLivewireFailures } from '../modules/background-request-errors.js';
+
 const settings = document.getElementById('admin-queue-config')?.dataset;
 
 if (settings) {
     const targets = '[data-admin-queue-target]';
     const echoOptions = JSON.parse(settings.echo);
-    const notices = document.getElementById('admin-queue-notices');
-    const noticeTemplate = document.getElementById('admin-queue-notice');
     const links = {
         orders: settings.ordersUrl,
         withdrawals: settings.withdrawalsUrl,
         loans: settings.loansUrl,
     };
+    const addNotice = mountAdminQueueNotices(
+        document.getElementById('admin-queue-notices'),
+        document.getElementById('admin-queue-notice'),
+        links,
+        targets,
+    );
     const pending = new Set();
     const refreshing = new Set();
     const requests = new Map();
@@ -17,6 +24,17 @@ if (settings) {
     let subscribed = false;
     let expired = false;
     let sessionCheck;
+
+    const errors = createBackgroundRequestErrors({
+        loginUrl: settings.loginUrl,
+        debug: settings.requestDebug === '1',
+        notify: (message) => new window.FilamentNotification().title(message).warning().send(),
+        verifySession: () => checkSession(),
+        onSessionEnd: () => {
+            expired = true;
+            echo?.disconnect();
+        },
+    });
 
     const checkSession = (probe = false) => {
         if (expired) return Promise.resolve(false);
@@ -29,16 +47,16 @@ if (settings) {
             credentials: 'same-origin',
             redirect: 'manual',
             cache: 'no-store',
-        }).then((response) => {
-            if ([401, 403, 419].includes(response.status) || response.type === 'opaqueredirect') {
-                expired = true;
-                echo?.disconnect();
-            }
+        }).then(async (response) => {
+            if (!response.ok) await errors.reportResponse(response, true);
 
             if (probe && response.headers.get('X-Admin-Reverb-Ready') === '1') connect();
 
             return response.status === 204;
-        }).catch(() => false).finally(() => {
+        }).catch((error) => {
+            errors.report(0, { error });
+            return false;
+        }).finally(() => {
             sessionCheck = undefined;
         });
 
@@ -124,21 +142,14 @@ if (settings) {
         channel.listen('.queue.created', async ({ type, label }) => {
             if (!Object.hasOwn(links, type) || !await checkSession()) return;
 
-            const notice = noticeTemplate.content.firstElementChild.cloneNode(true);
-            notice.href = links[type];
-            notice.querySelector('[data-admin-queue-label]').textContent = label;
-            notices.prepend(notice);
-            if (notices.childElementCount > 3) notices.lastElementChild.remove();
-            setTimeout(() => {
-                if (document.activeElement === notice) notice.addEventListener('blur', () => notice.remove(), { once: true });
-                else notice.remove();
-            }, 8_000);
+            addNotice(type, label);
 
             markTargets(type);
             flush();
         });
     };
 
+    interceptLivewireFailures(errors);
     if (window.Livewire) registerLivewireHooks();
     else document.addEventListener('livewire:init', registerLivewireHooks, { once: true });
 

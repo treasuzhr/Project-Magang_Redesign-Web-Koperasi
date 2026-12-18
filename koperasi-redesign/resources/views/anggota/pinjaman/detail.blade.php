@@ -38,10 +38,12 @@
                     <x-anggota.back-button :href="route('anggota.pinjaman.riwayat')" />
                 </x-slot:actions>
             </x-anggota.page-header>
-            <x-anggota.info-box>
+            @fragment('loan-summary')
+            <x-anggota.info-box data-member-region="loan-status">
                 Status: @include('anggota.pinjaman.status-badge', ['status' => $loan['status']])
             </x-anggota.info-box>
-            <x-anggota.data-table table-id="loan-summary" caption="Ringkasan pinjaman" title="Ringkasan pinjaman" :columns="$summaryColumns" :rows="$summaryRows" :show-controls="false" />
+            <x-anggota.data-table table-id="loan-summary" realtime-region="loan-summary" caption="Ringkasan pinjaman" title="Ringkasan pinjaman" :columns="$summaryColumns" :rows="$summaryRows" :show-controls="false" />
+            @endfragment
             @if ($loan['needs_akad'] || $loan['akad_available'])
                 <section class="loan-panel">
                     <h2 class="loan-panel__title">Dokumen akad murabahah</h2>
@@ -52,7 +54,9 @@
                     @endif
                 </section>
             @endif
-            <x-anggota.data-table table-id="loan-installments" caption="Jadwal angsuran pinjaman" title="Jadwal angsuran" :columns="$scheduleColumns" :rows="$loan['schedule']" :show-controls="false" empty-text="Belum ada jadwal angsuran." stack-mobile />
+            @fragment('loan-installments')
+            <x-anggota.data-table table-id="loan-installments" realtime-region="loan-installments" caption="Jadwal angsuran pinjaman" title="Jadwal angsuran" :columns="$scheduleColumns" :rows="$loan['schedule']" :show-controls="false" empty-text="Belum ada jadwal angsuran." stack-mobile />
+            @endfragment
         </div>
     </div>
 @endsection

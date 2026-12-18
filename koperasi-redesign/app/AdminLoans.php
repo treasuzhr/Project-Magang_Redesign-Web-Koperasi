@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Events\MemberDataChanged;
 use App\Models\Pinjaman;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,7 @@ class AdminLoans
             $loan = Pinjaman::query()->lockForUpdate()->findOrFail($record->id);
             $this->requireStatus($loan, 'diajukan');
             $loan->update(['status' => 'disetujui', 'tanggal_disetujui' => today()]);
+            event(new MemberDataChanged($loan->anggota_id, 'loan.disetujui', $loan->id));
         });
 
         return $record->refresh();
@@ -48,6 +50,7 @@ class AdminLoans
             $loan = Pinjaman::query()->lockForUpdate()->findOrFail($record->id);
             $this->requireStatus($loan, 'diajukan');
             $loan->update(['status' => 'ditolak', 'catatan_admin' => $data['catatan_admin']]);
+            event(new MemberDataChanged($loan->anggota_id, 'loan.ditolak', $loan->id));
         });
 
         return $record->refresh();
@@ -67,6 +70,7 @@ class AdminLoans
             $loan->angsurans()->createMany($schedule);
             $loan->status = 'berjalan';
             $loan->save();
+            event(new MemberDataChanged($loan->anggota_id, 'loan.berjalan', $loan->id));
         });
 
         return $record->refresh();
@@ -91,6 +95,9 @@ class AdminLoans
             if ($loan->angsurans()->count() === $loan->tenor_bulan && ! $loan->angsurans()->where('status', '!=', 'lunas')->exists()) {
                 $loan->update(['status' => 'lunas']);
             }
+
+            $type = $loan->status === 'lunas' ? 'loan.lunas' : 'loan.angsuran-dibayar';
+            event(new MemberDataChanged($loan->anggota_id, $type, $loan->id));
         });
 
         return $record->refresh();

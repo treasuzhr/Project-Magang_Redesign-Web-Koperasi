@@ -36,7 +36,7 @@ class ListPesanans extends ListRecords
     {
         $counts = Pesanan::query()->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status')->all();
 
-        return ['baru' => Tab::make('Baru')->icon(Heroicon::OutlinedSparkles)->badge($counts['baru'] ?? 0)->badgeColor('warning')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'baru')->orderBy('tanggal')->orderBy('id')),
+        return ['baru' => Tab::make('Baru')->icon(Heroicon::OutlinedSparkles)->badge($counts['baru'] ?? 0)->badgeColor('warning')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'baru')),
             'diproses' => Tab::make('Diproses')->icon(Heroicon::OutlinedClock)->badge($counts['diproses'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'diproses')),
             'siap' => Tab::make('Siap diambil')->icon(Heroicon::OutlinedArchiveBox)->badge($counts['siap'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'siap')),
             'selesai' => Tab::make('Selesai')->icon(Heroicon::OutlinedCheckCircle)->badge($counts['selesai'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'selesai')),
@@ -48,9 +48,15 @@ class ListPesanans extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('export')->label('Ekspor')->url(fn (self $livewire): string => route('admin.export.pesanan', array_filter([
-                'status' => $livewire->getTableFilterState('status')['value'] ?? (in_array($livewire->activeTab, ['baru', 'diproses', 'siap', 'selesai', 'batal'], true) ? $livewire->activeTab : null),
-            ]))),
+            Action::make('export')->label('Ekspor')->url(function (self $livewire): string {
+                $range = $livewire->getTableFilterState('tanggal') ?? [];
+
+                return route('admin.export.pesanan', array_filter([
+                    'status' => in_array($livewire->activeTab, Pesanan::STATUSES, true) ? $livewire->activeTab : null,
+                    'dari' => $range['dari'] ?? null,
+                    'sampai' => $range['sampai'] ?? null,
+                ]));
+            }),
         ];
     }
 }

@@ -2,17 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Filament\Support\DateRangeFilter;
 use App\Models\Anggota;
 use App\Models\Pesanan;
 use App\Models\ShuPeriode;
 use App\Models\SimpananTransaksi;
 use App\ShuCsvImporter;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class AdminCsvExportController
+class AdminXlsxExportController
 {
     public function members(Request $request): StreamedResponse
     {
@@ -22,9 +29,9 @@ class AdminCsvExportController
             'search' => ['nullable', 'string', 'max:255'],
         ]);
 
-        return $this->download('anggota', function ($stream) use ($filters): void {
-            fputcsv($stream, ['nip', 'nama', 'nomor_anggota', 'pangkat_golongan', 'jabatan', 'tanggal_masuk', 'tanggal_keluar', 'status'], ',', '"', '');
+        $headers = ['nip', 'nama', 'nomor_anggota', 'pangkat_golongan', 'jabatan', 'tanggal_masuk', 'tanggal_keluar', 'status'];
 
+        return $this->download('anggota', $headers, function (callable $append) use ($filters): void {
             Anggota::query()->with('user')
                 ->whereHas('user', fn (Builder $query) => $query->where('role', 'anggota'))
                 ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
@@ -33,21 +40,21 @@ class AdminCsvExportController
                         ->orWhere('nomor_anggota', 'like', '%'.$search.'%')
                         ->orWhereHas('user', fn (Builder $user) => $user->where('nip', 'like', '%'.$search.'%'));
                 }))
-                ->chunkById(500, function ($members) use ($stream): void {
+                ->chunkById(500, function ($members) use ($append): void {
                     foreach ($members as $member) {
-                        fputcsv($stream, [
+                        $append([
                             $member->user->nip,
                             $member->nama,
                             $member->nomor_anggota,
                             $member->pangkat_golongan,
                             $member->jabatan,
-                            $member->tanggal_masuk?->format('Y-m-d'),
-                            $member->tanggal_keluar?->format('Y-m-d'),
+                            $member->tanggal_masuk,
+                            $member->tanggal_keluar,
                             $member->status,
-                        ], ',', '"', '');
+                        ]);
                     }
                 });
-        });
+        }, [5 => 'yyyy-mm-dd', 6 => 'yyyy-mm-dd']);
     }
 
     public function savings(Request $request): StreamedResponse
@@ -60,29 +67,29 @@ class AdminCsvExportController
             'tipe' => ['nullable', 'in:setor,tarik'],
         ]);
 
-        return $this->download('transaksi-simpanan', function ($stream) use ($filters): void {
-            fputcsv($stream, ['nip', 'nama', 'jenis', 'tipe', 'jumlah', 'tanggal', 'keterangan'], ',', '"', '');
+        $headers = ['nip', 'nama', 'jenis', 'tipe', 'jumlah', 'tanggal', 'keterangan'];
 
+        return $this->download('transaksi-simpanan', $headers, function (callable $append) use ($filters): void {
             SimpananTransaksi::query()->with(['anggota.user'])
                 ->whereHas('anggota.user', fn (Builder $query) => $query->where('role', 'anggota'))
                 ->when($filters['tahun'] ?? null, fn (Builder $query, int $year) => $query->whereYear('tanggal', $year))
                 ->when($filters['jenis'] ?? null, fn (Builder $query, string $jenis) => $query->where('jenis', $jenis))
                 ->when($filters['anggota_id'] ?? null, fn (Builder $query, int $memberId) => $query->where('anggota_id', $memberId))
                 ->when($filters['tipe'] ?? null, fn (Builder $query, string $tipe) => $query->where('tipe', $tipe))
-                ->chunkById(500, function ($transactions) use ($stream): void {
+                ->chunkById(500, function ($transactions) use ($append): void {
                     foreach ($transactions as $transaction) {
-                        fputcsv($stream, [
+                        $append([
                             $transaction->anggota->user->nip,
                             $transaction->anggota->nama,
                             $transaction->jenis,
                             $transaction->koreksi_dari_id === null ? $transaction->tipe : 'koreksi',
                             $transaction->nominal,
-                            $transaction->tanggal->format('Y-m-d'),
+                            $transaction->tanggal,
                             $transaction->keterangan,
-                        ], ',', '"', '');
+                        ]);
                     }
                 });
-        });
+        }, [5 => 'yyyy-mm-dd']);
     }
 
     public function shu(Request $request): StreamedResponse
@@ -93,14 +100,12 @@ class AdminCsvExportController
             'shu_anggota' => ['nullable', 'integer', 'exists:anggotas,id'],
         ]);
 
-        return $this->download('shu-per-anggota', function ($stream) use ($filters): void {
-            fputcsv($stream, ShuCsvImporter::HEADERS, ',', '"', '');
-
+        return $this->download('shu-per-anggota', ShuCsvImporter::HEADERS, function (callable $append) use ($filters): void {
             ShuPeriode::query()
                 ->whereHas('shuAnggotas', fn (Builder $query) => $query->when($filters['shu_anggota'] ?? null, fn (Builder $allocations, int $memberId) => $allocations->where('anggota_id', $memberId)))
                 ->when($filters['shu_tahun'] ?? null, fn (Builder $query, int $year) => $query->where('tahun', $year))
                 ->orderBy('id')
-                ->chunkById(50, function ($periods) use ($stream, $filters): void {
+                ->chunkById(50, function ($periods) use ($append, $filters): void {
                     foreach ($periods as $period) {
                         $report = $period->parameter['report'] ?? [];
                         $memberRows = DB::table('shu_anggotas as allocations')
@@ -121,7 +126,7 @@ class AdminCsvExportController
                                 $values = $this->legacyShuValues($period, (int) $memberId, (int) $memberRow->total_shu, $report);
                             }
                             $row = ['nip' => $memberRow->nip, 'tahun' => $period->tahun] + $values;
-                            fputcsv($stream, array_map(fn (string $header) => $row[$header] ?? '', ShuCsvImporter::HEADERS), ',', '"', '');
+                            $append(array_map(fn (string $header) => $row[$header] ?? null, ShuCsvImporter::HEADERS));
                         }
                     }
                 });
@@ -133,28 +138,29 @@ class AdminCsvExportController
         $this->authorizeAdmin();
         $filters = $request->validate([
             'status' => ['nullable', 'in:baru,diproses,siap,selesai,batal'],
+            'dari' => ['nullable', 'date_format:Y-m-d'],
+            'sampai' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        return $this->download('pesanan', function ($stream) use ($filters): void {
-            fputcsv($stream, ['nomor', 'anggota', 'tanggal', 'item', 'status'], ',', '"', '');
-
-            Pesanan::query()->with(['anggota', 'items'])
+        return $this->download('pesanan', ['nomor', 'anggota', 'tanggal', 'item', 'status'], function (callable $append) use ($filters): void {
+            DateRangeFilter::apply(Pesanan::query(), 'tanggal', $filters, withTime: true)
+                ->with(['anggota', 'items'])
                 ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
-                ->chunkById(250, function ($orders) use ($stream): void {
+                ->chunkById(250, function ($orders) use ($append): void {
                     foreach ($orders as $order) {
                         $items = $order->items
                             ->map(fn ($item): string => $item->nama.' x '.$item->qty)
                             ->implode('; ');
-                        fputcsv($stream, [
+                        $append([
                             $order->kode,
                             $order->anggota?->nama,
-                            $order->tanggal?->format('Y-m-d H:i:s'),
+                            $order->tanggal,
                             $items,
                             $order->status,
-                        ], ',', '"', '');
+                        ]);
                     }
                 });
-        });
+        }, [2 => 'yyyy-mm-dd hh:mm:ss']);
     }
 
     private function legacyShuValues(ShuPeriode $period, int $memberId, int $total, array $report): array
@@ -186,14 +192,42 @@ class AdminCsvExportController
         ];
     }
 
-    private function download(string $prefix, callable $write): StreamedResponse
+    private function download(string $prefix, array $headers, callable $write, array $dateFormats = []): StreamedResponse
     {
-        return response()->streamDownload(function () use ($write): void {
-            $stream = fopen('php://output', 'wb');
-            fwrite($stream, "\xEF\xBB\xBF");
-            $write($stream);
-            fclose($stream);
-        }, $prefix.'-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response()->streamDownload(function () use ($headers, $write, $dateFormats): void {
+            $writer = new Writer;
+            $writer->openToFile('php://output');
+
+            try {
+                $writer->addRow(Row::fromValues($headers, (new Style)->setFontBold()));
+                $widths = array_map(fn (string $header): int => max(10, mb_strwidth($header) + 4), $headers);
+                $dateStyles = array_map(fn (string $format): Style => (new Style)->setFormat($format), $dateFormats);
+                $textStyle = (new Style)->setShouldWrapText();
+                $write(function (array $values) use ($writer, $dateStyles, $textStyle, &$widths): void {
+                    $cells = [];
+                    foreach ($values as $index => $value) {
+                        $width = $value instanceof DateTimeInterface
+                            ? strlen($dateStyles[$index]->getFormat()) + 4
+                            : mb_strwidth((string) $value) + 3;
+                        $widths[$index] = max($widths[$index], min(64, $width));
+                        $cells[] = is_string($value)
+                            ? new StringCell($value, $textStyle)
+                            : Cell::fromValue($value, $dateStyles[$index] ?? null);
+                    }
+                    $writer->addRow(new Row($cells));
+                });
+
+                foreach ($writer->getSheets() as $sheet) {
+                    foreach ($widths as $index => $width) {
+                        $sheet->setColumnWidth($width, $index + 1);
+                    }
+                }
+            } finally {
+                $writer->close();
+            }
+        }, $prefix.'-'.now()->format('Y-m-d').'.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     private function authorizeAdmin(): void

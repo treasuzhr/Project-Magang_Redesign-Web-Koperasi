@@ -4,6 +4,8 @@ $key = env('VITE_REVERB_APP_KEY');
 $port = (int) env('VITE_REVERB_PORT', 8080);
 
 return [
+    'admin_timezone' => 'Asia/Jakarta',
+
     'broadcasting' => [
         'echo' => env('BROADCAST_CONNECTION') === 'reverb' && filled($key) ? [
             'broadcaster' => 'reverb',

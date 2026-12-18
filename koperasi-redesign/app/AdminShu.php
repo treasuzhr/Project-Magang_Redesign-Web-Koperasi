@@ -9,6 +9,30 @@ use Illuminate\Validation\ValidationException;
 
 class AdminShu
 {
+    public function canDeleteDraft(ShuPeriode $period): bool
+    {
+        return auth()->user()?->role === 'admin'
+            && $period->status === 'draft'
+            && $period->ditetapkan_at === null;
+    }
+
+    public function deleteDraft(ShuPeriode $period): void
+    {
+        abort_unless($this->canDeleteDraft($period), 403);
+
+        DB::transaction(function () use ($period): void {
+            $record = ShuPeriode::query()->lockForUpdate()->findOrFail($period->id);
+            abort_unless($this->canDeleteDraft($record), 403);
+
+            $record->shuAnggotas()->delete();
+            $record->komponens()->delete();
+
+            if (! $record->delete()) {
+                throw ValidationException::withMessages(['periode' => 'Periode SHU gagal dihapus.']);
+            }
+        });
+    }
+
     public function establish(ShuPeriode $period): ShuPeriode
     {
         abort_unless(auth()->user()?->role === 'admin', 403);

@@ -218,6 +218,29 @@ class ProductCatalogTest extends TestCase
 
     }
 
+    public function test_catalog_navigation_and_json_fragments_use_distinct_cache_variants(): void
+    {
+        config(['product_catalog.per_page' => 6]);
+        $url = '/produk?urut=name_asc&tampilan=grid&page=2';
+
+        $fragment = $this->getJson($url, ['X-Requested-With' => 'XMLHttpRequest']);
+        $fragment->assertOk()
+            ->assertHeaderContains('Content-Type', 'application/json')
+            ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertJsonPath('url', url($url));
+
+        $navigation = $this->get($url, ['Accept' => 'text/html']);
+        $navigation->assertOk()
+            ->assertHeaderContains('Content-Type', 'text/html')
+            ->assertViewIs('products.index');
+
+        foreach ([$fragment, $navigation] as $response) {
+            foreach (['Accept', 'X-Requested-With', 'X-PJAX'] as $header) {
+                $this->assertContains($header, $response->baseResponse->getVary());
+            }
+        }
+    }
+
     public function test_example_label_is_hidden_in_every_environment(): void
     {
         $this->app->instance('env', 'local');

@@ -15,17 +15,15 @@ Jalankan perintah dari folder `koperasi-redesign`. Pasang dependensi dari lockfi
 | `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | `127.0.0.1`, `8080`, `http` |
 | `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` | Rujuk nilai key, host, port, dan skema masing-masing seperti di `.env.example`. Secret hanya dipakai server. |
 
-Bila cache konfigurasi atau rute sudah dibuat, jalankan `php artisan config:clear` dan `php artisan route:clear`. Jalankan dua proses berikut pada terminal terpisah.
+Bila cache konfigurasi atau rute sudah dibuat, jalankan `php artisan config:clear` dan `php artisan route:clear`. Setelah mengisi konfigurasi Reverb di `.env`, jalankan `npm run build` sekali agar nilai `VITE_REVERB_*` masuk ke aset. Ulangi build jika nilai tersebut berubah.
 
 ```powershell
-php artisan serve --host=127.0.0.1 --port=8000
+composer demo
 ```
 
-```powershell
-php artisan reverb:start --host=127.0.0.1 --port=8080
-```
+Perintah ini menjalankan situs di `http://127.0.0.1:8000` dan Reverb di `127.0.0.1:8080` dalam satu terminal. Keluaran kedua proses memakai label dan warna berbeda. Tekan `Ctrl+C` sekali untuk menghentikan keduanya. Jika Windows menampilkan `Terminate batch job (Y/N)?`, ketik `Y` untuk kembali ke prompt. Jika lebih nyaman memakai dua jendela, klik dua kali `jalankan-demo.bat` dari File Explorer dan tutup kedua jendela saat selesai.
 
-Untuk aset, jalankan `npm run dev` pada terminal ketiga selama pengembangan, atau jalankan `npm run build` sekali untuk memakai aset terkompilasi. Queue worker tidak diperlukan untuk event antrean ini. Gunakan `BROADCAST_CONNECTION=null` atau `log` untuk menjalankan panel dalam mode polling saja.
+Selama pengembangan, `npm run dev` dapat dijalankan di terminal tersendiri. Queue worker tidak diperlukan untuk event antrean ini. Gunakan `BROADCAST_CONNECTION=null` atau `log` untuk menjalankan panel dalam mode polling saja.
 
 ## Perilaku panel dan batas sesi
 

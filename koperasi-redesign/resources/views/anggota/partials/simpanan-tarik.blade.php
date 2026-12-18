@@ -471,12 +471,14 @@
             <p class="withdrawal-notice" role="status">{{ session('status') }}</p>
         @endif
 
-        <div class="withdrawal-balance">
+        @fragment('withdrawal-balance')
+        <div class="withdrawal-balance" data-member-region="withdrawal-balance" data-available-balance="{{ $withdrawalBalance }}">
             <p class="withdrawal-balance__label">SALDO SUKARELA TERSEDIA</p>
             <strong class="withdrawal-balance__amount">
                 Rp <span data-count-up="{{ $withdrawalBalance }}">{{ number_format($withdrawalBalance, 0, ',', '.') }}</span>
             </strong>
         </div>
+        @endfragment
 
         <form
             class="withdrawal-form"
@@ -484,7 +486,6 @@
             action="{{ route('anggota.simpanan.withdrawal.store') }}"
             novalidate
             data-savings-withdrawal-form
-            data-available-balance="{{ $withdrawalBalance }}"
         >
             @csrf
             <input type="hidden" name="form_token" value="{{ $withdrawalToken }}">
@@ -522,7 +523,8 @@
         </form>
     </section>
 
-    <section class="withdrawal-card" data-reveal aria-labelledby="withdrawal-history-title">
+    @fragment('withdrawal-history')
+    <section class="withdrawal-card" data-member-region="withdrawal-history" data-reveal aria-labelledby="withdrawal-history-title">
         <h2 class="withdrawal-card__title" id="withdrawal-history-title">Riwayat pengajuan tarik</h2>
         <x-anggota.server-table-controls table-id="withdrawals-table" :paginator="$paginator" position="top" />
         <div class="withdrawal-table-wrap">
@@ -571,4 +573,5 @@
         </div>
         <x-anggota.server-table-controls table-id="withdrawals-table" :paginator="$paginator" position="bottom" />
     </section>
+    @endfragment
 </div>

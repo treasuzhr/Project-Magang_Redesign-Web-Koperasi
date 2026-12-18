@@ -22,7 +22,9 @@
                 <x-anggota.info-box>{{ session('status') }}</x-anggota.info-box>
             @endif
 
+            @fragment('loan-history')
             <x-anggota.data-table
+                realtime-region="loan-history"
                 table-id="loan-history-table"
                 caption="Riwayat pinjaman anggota"
                 title="Riwayat Pinjaman"
@@ -35,6 +37,7 @@
                 stack-layout="loan-history"
                 stack-mobile
             />
+            @endfragment
         </div>
     </div>
 @endsection

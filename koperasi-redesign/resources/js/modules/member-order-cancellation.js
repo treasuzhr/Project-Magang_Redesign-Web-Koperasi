@@ -1,6 +1,8 @@
-const cancelButton = document.querySelector('[data-order-cancel-open]');
+const orderDetail = document.querySelector('.member-order-detail');
 
-if (cancelButton) {
-    const dialog = document.getElementById(cancelButton.getAttribute('aria-controls'));
-    cancelButton.addEventListener('click', () => dialog.showModal());
-}
+orderDetail?.addEventListener('click', (event) => {
+    const cancelButton = event.target.closest('[data-order-cancel-open]');
+    if (!cancelButton) return;
+
+    document.getElementById(cancelButton.getAttribute('aria-controls'))?.showModal();
+});

@@ -92,11 +92,15 @@ class ProductController extends Controller
             $activeFilters[] = ['label' => $priceLabel, 'remove' => ['min' => null, 'max' => null, 'page' => null]];
         }
         $data = compact('categories', 'categoryCounts', 'sourceTotal', 'sourceAvailable', 'isExample', 'products', 'filters', 'query', 'activeFilters', 'hasFilters', 'errors');
+        $vary = ['Accept', 'X-Requested-With', 'X-PJAX'];
         if ($request->expectsJson()) {
-            return response()->json(['html' => view('products.catalog', $data)->render(), 'url' => route('products.index', $query), 'invalid' => $invalid], $invalid ? 422 : 200);
+            return response()->json(['html' => view('products.catalog', $data)->render(), 'url' => route('products.index', $query), 'invalid' => $invalid], $invalid ? 422 : 200)
+                ->header('Cache-Control', 'private, no-store')
+                ->setVary($vary, false);
         }
 
-        return response()->view('products.index', $data, $invalid ? 422 : 200);
+        return response()->view('products.index', $data, $invalid ? 422 : 200)
+            ->setVary($vary, false);
     }
 
     public function show(string $product): View

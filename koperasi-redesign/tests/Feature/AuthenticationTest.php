@@ -77,6 +77,29 @@ class AuthenticationTest extends TestCase
         $this->get('/login')->assertRedirect('/admin');
     }
 
+    public function test_authenticated_pages_send_no_store_without_changing_public_cache_headers(): void
+    {
+        $this->withoutVite();
+        $public = $this->get('/')->assertOk()->headers->get('Cache-Control');
+
+        $this->actingAs($this->member());
+        foreach (['/anggota', '/anggota/pinjaman', '/checkout'] as $path) {
+            $this->get($path)->assertOk()
+                ->assertHeaderContains('Cache-Control', 'no-store')
+                ->assertHeader('Pragma', 'no-cache')
+                ->assertHeader('Expires', 'Fri, 01 Jan 1990 00:00:00 GMT');
+        }
+        $this->get('/')->assertOk()->assertHeader('Cache-Control', $public);
+        $this->post('/logout')->assertRedirect('/');
+        $this->get('/anggota')->assertRedirect('/login')->assertHeaderContains('Cache-Control', 'no-store');
+
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'must_change_password' => false]))
+            ->get('/admin/pinjaman')->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertHeader('Pragma', 'no-cache')
+            ->assertHeader('Expires', 'Fri, 01 Jan 1990 00:00:00 GMT');
+    }
+
     public function test_member_routes_require_authentication_even_with_forged_legacy_session(): void
     {
         $this->withSession(['member.authenticated' => true])->get('/anggota')->assertRedirect('/login');

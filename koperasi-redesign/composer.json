@@ -50,6 +50,12 @@
             "Composer\\Config::disableProcessTimeout",
             "@php artisan dev"
         ],
+        "demo": [
+            "Composer\\Config::disableProcessTimeout",
+            "@putenv NO_COLOR",
+            "@putenv FORCE_COLOR=1",
+            "node node_modules/concurrently/dist/bin/index.js --kill-others --names Laravel,Reverb --prefix-colors cyan,magenta \"php artisan serve --host=127.0.0.1 --port=8000 --no-interaction\" \"php artisan reverb:start --host=127.0.0.1 --port=8080 --no-interaction\""
+        ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"

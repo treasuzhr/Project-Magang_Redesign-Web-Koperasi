@@ -26,8 +26,9 @@ test('invalid withdrawal amounts show field errors before confirmation', async (
         ['[data-withdrawal-confirm-amount]', confirmAmount],
         ['[data-withdrawal-dialog]', dialog],
     ]);
+    let balanceRegion = { dataset: { availableBalance: '125000' } };
     const form = Object.assign(new EventTarget(), {
-        dataset: { availableBalance: '125000' },
+        closest: () => ({ querySelector: () => balanceRegion }),
         querySelector: (selector) => formElements.get(selector) ?? new EventTarget(),
     });
     globalThis.document = { querySelector: () => form };
@@ -62,6 +63,12 @@ test('invalid withdrawal amounts show field errors before confirmation', async (
         form.dispatchEvent(new Event('submit', { cancelable: true }));
         assert.equal(dialog.open, true);
         assert.equal(confirmAmount.textContent, 'Rp 125.000');
+
+        dialog.close();
+        balanceRegion = { dataset: { availableBalance: '100000' } };
+        form.dispatchEvent(new Event('submit', { cancelable: true }));
+        assert.equal(dialog.open, false);
+        assert.equal(amountError.textContent, 'Jumlah melebihi saldo tersedia Rp 100.000.');
     } finally {
         delete globalThis.document;
         delete globalThis.window;

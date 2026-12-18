@@ -7,6 +7,7 @@ use App\Filament\Resources\AdminResource;
 use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
 use App\Filament\Resources\Pinjamans\Pages\ViewPinjaman;
 use App\Filament\Resources\Pinjamans\RelationManagers\AngsuransRelationManager;
+use App\Filament\Support\DateRangeFilter;
 use App\MemberOverview;
 use App\Models\Pinjaman;
 use BackedEnum;
@@ -15,12 +16,15 @@ use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Validation\ValidationException;
 
 class PinjamanResource extends AdminResource
 {
@@ -50,7 +54,25 @@ class PinjamanResource extends AdminResource
                 ->schema([Textarea::make('catatan_admin')->label('Catatan penolakan')->required()->maxLength(10000)])
                 ->action(fn (Pinjaman $record, array $data): Pinjaman => app(AdminLoans::class)->reject($record, $data['catatan_admin']))->successNotificationTitle('Pengajuan ditolak.'),
             Action::make('disburse')->label('Cairkan')->requiresConfirmation()->visible(fn (Pinjaman $record): bool => $record->status === 'disetujui')
-                ->action(fn (Pinjaman $record): Pinjaman => app(AdminLoans::class)->disburse($record))->successNotificationTitle('Pinjaman dicairkan dan jadwal angsuran dibuat.'),
+                ->successNotificationTitle('Pinjaman dicairkan dan jadwal angsuran dibuat.')
+                ->action(function (Pinjaman $record, Action $action): void {
+                    try {
+                        app(AdminLoans::class)->disburse($record);
+
+                        return;
+                    } catch (ValidationException $exception) {
+                        $message = collect($exception->errors())->flatten()->join(' ');
+                    } catch (QueryException $exception) {
+                        report($exception);
+                        $message = 'Data pencairan gagal disimpan. Silakan coba lagi.';
+                    }
+
+                    $action->failureNotification(Notification::make()
+                        ->title('Pinjaman belum dapat dicairkan')
+                        ->body($message)
+                        ->danger());
+                    $action->failure();
+                }),
         ];
     }
 
@@ -69,13 +91,13 @@ class PinjamanResource extends AdminResource
             })->formatStateUsing(fn (string $state): string => ucfirst($state)),
             TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
-            SelectFilter::make('status')->options(array_combine(Pinjaman::STATUSES, array_map('ucfirst', Pinjaman::STATUSES))),
+            DateRangeFilter::make('tanggal_pengajuan', 'Tanggal pengajuan'),
             SelectFilter::make('pinjaman_jenis_id')->label('Jenis')->relationship('jenis', 'nama'),
         ])->recordActions([ViewAction::make()->label('Detail'), ...static::workflowActions()])
             ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultPaginationPageOption(25)
             ->emptyStateHeading(fn ($livewire): string => $livewire->activeTab === 'diajukan' ? 'Belum ada pengajuan yang perlu diproses' : 'Tidak ada data pada antrean ini')
-            ->emptyStateDescription('Coba pilih antrean lain atau ubah filter status dan jenis.')
-            ->defaultSort('tanggal_pengajuan', 'desc');
+            ->emptyStateDescription('Coba pilih antrean lain atau ubah filter tanggal dan jenis.')
+            ->defaultSort('id', 'desc');
     }
 
     public static function infolist(Schema $schema): Schema

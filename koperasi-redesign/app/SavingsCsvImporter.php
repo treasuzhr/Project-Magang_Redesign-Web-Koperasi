@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Events\MemberDataChanged;
 use App\Models\Anggota;
 use App\Models\SimpananTransaksi;
 use Illuminate\Support\Facades\DB;
@@ -214,6 +215,7 @@ class SavingsCsvImporter
             return DB::transaction(function () use ($preview): array {
                 $count = 0;
                 $seen = [];
+                $latestTransactions = [];
 
                 foreach ($preview['valid'] as $row) {
                     $data = $row['data'];
@@ -233,7 +235,7 @@ class SavingsCsvImporter
                     }
                     $seen[$duplicateKey] = true;
 
-                    SimpananTransaksi::create([
+                    $transaction = SimpananTransaksi::create([
                         'anggota_id' => $member->id,
                         'jenis' => $data['jenis'],
                         'tipe' => 'setor',
@@ -242,7 +244,12 @@ class SavingsCsvImporter
                         'keterangan' => $data['keterangan'],
                         'sumber' => 'potong_gaji',
                     ]);
+                    $latestTransactions[$member->id] = $transaction->id;
                     $count++;
+                }
+
+                foreach ($latestTransactions as $memberId => $transactionId) {
+                    event(new MemberDataChanged($memberId, 'savings.diimpor', $transactionId));
                 }
 
                 return ['created' => $count, 'skipped' => count($preview['errors']), 'errors' => $preview['errors']];

@@ -78,6 +78,28 @@ class AdminSavingsWithdrawalTest extends TestCase
         }
     }
 
+    public function test_withdrawal_toolbar_tabs_show_counts_and_filter_records(): void
+    {
+        $this->admin();
+        $member = $this->member();
+        $pending = $this->application($member, 5000);
+        $approved = $this->application($member, 6000);
+        $approved->update(['status' => 'disetujui']);
+
+        $table = Livewire::test(ListPengajuanTariks::class)
+            ->assertSet('activeTab', 'menunggu')
+            ->assertSeeInOrder(['Menunggu', 'Disetujui', 'Ditolak', 'Semua'])
+            ->assertSeeHtml('class="primkop-resource-tabs"')
+            ->assertCanSeeTableRecords([$pending])
+            ->assertCanNotSeeTableRecords([$approved]);
+        $tabs = $table->instance()->getTabs();
+        $this->assertSame([1, 1, 0, 2], array_values(array_map(fn ($tab): int => $tab->getBadge(), $tabs)));
+
+        $table->set('activeTab', 'disetujui')->assertCanSeeTableRecords([$approved])->assertCanNotSeeTableRecords([$pending])
+            ->set('activeTab', 'ditolak')->assertCountTableRecords(0)
+            ->set('activeTab', 'semua')->assertCanSeeTableRecords([$pending, $approved]);
+    }
+
     public function test_admin_can_review_and_approve_withdrawal_and_ledger_is_debited_once(): void
     {
         $admin = $this->admin();

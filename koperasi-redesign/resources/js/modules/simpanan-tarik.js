@@ -15,7 +15,7 @@ if (form) {
 
     const getDigits = (value) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
     const formatDigits = (value) => getDigits(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    const balance = form.dataset.availableBalance;
+    const readBalance = () => form.closest('.withdrawal-card').querySelector('[data-available-balance]').dataset.availableBalance;
     const helpId = `${amountInput.id}-help`;
 
     const showAmountError = (message) => {
@@ -34,6 +34,7 @@ if (form) {
     const validateAmount = (digits) => {
         if (!digits) return 'Jumlah penarikan wajib diisi.';
         if (digits === '0') return 'Jumlah penarikan harus lebih dari Rp 0.';
+        const balance = readBalance();
         if (BigInt(digits) <= BigInt(balance)) return '';
         return `Jumlah melebihi saldo tersedia Rp ${formatDigits(balance)}.`;
     };
@@ -89,7 +90,7 @@ if (form) {
     formatInput();
 
     fillButton.addEventListener('click', () => {
-        amountInput.value = formatDigits(balance);
+        amountInput.value = formatDigits(readBalance());
         amountInput.dispatchEvent(new Event('input', { bubbles: true }));
         amountInput.focus();
     });

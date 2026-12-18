@@ -7,6 +7,7 @@ use App\Filament\Resources\AdminResource;
 use App\Filament\Resources\Beritas\Pages\CreateBerita;
 use App\Filament\Resources\Beritas\Pages\EditBerita;
 use App\Filament\Resources\Beritas\Pages\ListBeritas;
+use App\Filament\Support\DateRangeFilter;
 use App\Filament\Support\PublicImageUpload;
 use App\Models\Berita;
 use App\PublicImageUrl;
@@ -22,11 +23,14 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class BeritaResource extends AdminResource
@@ -59,6 +63,9 @@ class BeritaResource extends AdminResource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
+            View::make('filament.admin.news-draft')
+                ->viewData(fn (?Berita $record): array => ['draftKey' => 'primkop.admin.berita.v1.'.auth()->id().'.'.($record?->getKey() ?? 'baru')])
+                ->columnSpanFull(),
             TextInput::make('judul')->label('Judul')->required()->maxLength(255)->live(onBlur: true)
                 ->afterStateUpdated(fn (Set $set, ?string $state, string $operation) => $operation === 'create'
                     ? $set('slug', app(AdminNews::class)->uniqueSlug($state ?? ''))
@@ -80,7 +87,8 @@ class BeritaResource extends AdminResource
                 ->columnSpanFull(),
             PublicImageUpload::make('foto', 'Gambar sampul', 'news'),
             Toggle::make('is_published')->label('Terbit')->default(false)->live(),
-            DateTimePicker::make('published_at')->label('Tanggal tayang')->default(now())->required(fn (Get $get): bool => (bool) $get('is_published'))->visible(fn (Get $get): bool => (bool) $get('is_published')),
+            DateTimePicker::make('published_at')->label('Tanggal tayang (WIB)')->timezone(config('filament.admin_timezone'))
+                ->default(now())->required(fn (Get $get): bool => (bool) $get('is_published'))->visible(fn (Get $get): bool => (bool) $get('is_published')),
         ])->columns(2);
     }
 
@@ -90,12 +98,21 @@ class BeritaResource extends AdminResource
             TextColumn::make('status')->state(fn (Berita $record): string => $record->published_at === null ? 'Draf' : ($record->published_at->isFuture() ? 'Terjadwal' : 'Terbit'))->badge()->color(fn (string $state): string => match ($state) {
                 'Terbit' => 'success','Terjadwal' => 'info',default => 'gray'
             }),
-            TextColumn::make('published_at')->label('Tanggal tayang')->dateTime('d M Y H:i')->placeholder('-')->sortable(),
+            TextColumn::make('published_at')->label('Tanggal tayang')->dateTime('d M Y H:i', timezone: config('filament.admin_timezone'))->placeholder('-')->sortable(),
+        ])->filters([
+            DateRangeFilter::make('created_at', 'Tanggal dibuat', withTime: true),
+            SelectFilter::make('status')->options(['draf' => 'Draf', 'terjadwal' => 'Terjadwal', 'terbit' => 'Terbit'])
+                ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                    'draf' => $query->whereNull('published_at'),
+                    'terjadwal' => $query->where('published_at', '>', now()),
+                    'terbit' => $query->where('published_at', '<=', now()),
+                    default => $query,
+                }),
         ])->recordActions([
             EditAction::make()->label('Ubah'),
             ActionGroup::make([DeleteAction::make()->label('Hapus')->authorize(fn (): bool => static::canViewAny())])
                 ->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
-        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('published_at', 'desc')->defaultPaginationPageOption(25)
+        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('id', 'desc')->defaultPaginationPageOption(25)
             ->emptyStateHeading('Belum ada berita pada tab ini')
             ->emptyStateDescription('Coba ubah pencarian atau tab, atau buat berita baru untuk ditampilkan di situs.');
     }

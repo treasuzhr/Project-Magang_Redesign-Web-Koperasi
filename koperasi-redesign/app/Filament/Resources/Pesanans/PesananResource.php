@@ -6,6 +6,7 @@ use App\AdminOrders;
 use App\Filament\Resources\AdminResource;
 use App\Filament\Resources\Pesanans\Pages\ListPesanans;
 use App\Filament\Resources\Pesanans\Pages\ViewPesanan;
+use App\Filament\Support\DateRangeFilter;
 use App\Models\Pesanan;
 use BackedEnum;
 use Carbon\Carbon;
@@ -16,7 +17,6 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -64,24 +64,25 @@ class PesananResource extends AdminResource
             TextColumn::make('status')->badge()->color(fn (string $state): string => match ($state) {
                 'baru' => 'warning', 'diproses' => 'info', 'siap' => 'primary', 'selesai' => 'success', 'batal' => 'danger', default => 'gray'
             })->formatStateUsing(fn (string $state): string => static::statusLabel($state)),
-            TextColumn::make('tanggal')->label('Tanggal')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y H:i'))->sortable(),
-        ])->filters([SelectFilter::make('status')->options(array_combine(Pesanan::STATUSES, array_map(static::statusLabel(...), Pesanan::STATUSES)))])
+            TextColumn::make('tanggal')->label('Tanggal')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->setTimezone(config('filament.admin_timezone'))->locale('id')->translatedFormat('d M Y H:i'))->sortable(),
+        ])->filters([DateRangeFilter::make('tanggal', 'Tanggal pesanan', withTime: true)])
             ->recordActions([ViewAction::make()->label('Detail'), ...static::workflowActions()])
             ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultPaginationPageOption(25)
             ->emptyStateHeading(fn ($livewire): string => $livewire->activeTab === 'baru' ? 'Belum ada pesanan baru' : 'Tidak ada data pada antrean ini')
-            ->emptyStateDescription('Coba pilih antrean lain atau ubah filter status.')
-            ->defaultSort('tanggal', 'desc');
+            ->emptyStateDescription('Coba pilih antrean lain atau ubah rentang tanggal.')
+            ->defaultSort('id', 'desc');
     }
 
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
             TextEntry::make('kode')->label('Kode'), TextEntry::make('anggota.nama')->label('Anggota'),
-            TextEntry::make('anggota.user.nip')->label('NIP/NRP'), TextEntry::make('tanggal')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y H:i')),
+            TextEntry::make('anggota.user.nip')->label('NIP/NRP'),
+            TextEntry::make('tanggal')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->setTimezone(config('filament.admin_timezone'))->locale('id')->translatedFormat('d M Y H:i')),
             TextEntry::make('status')->badge()->color(fn (string $state): string => match ($state) {
                 'baru' => 'warning', 'diproses' => 'info', 'siap' => 'primary', 'selesai' => 'success', 'batal' => 'danger', default => 'gray'
             })->formatStateUsing(fn (string $state): string => static::statusLabel($state)),
-            TextEntry::make('selesai_pada')->label('Selesai pada')->dateTime('d M Y H:i')->visible(fn (Pesanan $record): bool => $record->selesai_pada !== null),
+            TextEntry::make('selesai_pada')->label('Selesai pada')->dateTime('d M Y H:i', timezone: config('filament.admin_timezone'))->visible(fn (Pesanan $record): bool => $record->selesai_pada !== null),
             TextEntry::make('total')->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')), TextEntry::make('catatan')->placeholder('-'),
             RepeatableEntry::make('items')->label('Item pesanan')->schema([
                 TextEntry::make('nama')->label('Nama'), TextEntry::make('harga')->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),

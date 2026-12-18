@@ -66,8 +66,8 @@ class AdminSavingsTest extends TestCase
         $this->assertModelExists($original);
         $this->assertSame(0, app(MemberOverview::class)->savings($this->member)['summary']['pokok']);
         Livewire::test(ListSimpananTransaksis::class)
-            ->assertCanSeeTableRecords([$original, $opposite])
-            ->assertSee('Sudah dikoreksi')
+            ->assertCanSeeTableRecords([$opposite, $original], inOrder: true)
+            ->assertSee('Dikoreksi oleh #'.$opposite->id)
             ->assertSee('Koreksi dari #'.$original->id)
             ->assertTableActionHidden('correct', $original)
             ->assertTableActionHidden('correct', $opposite)

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\AdminLoans;
+use App\Events\MemberDataChanged;
 use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
 use App\Filament\Resources\Pinjamans\Pages\ViewPinjaman;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
@@ -14,9 +15,11 @@ use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -58,6 +61,25 @@ class AdminLoansTest extends TestCase
         }
     }
 
+    public function test_loan_date_range_filters_submissions_inside_the_active_tab(): void
+    {
+        $this->admin();
+        $inside = $this->loan();
+        $outside = $this->loan();
+        $outside->update(['tanggal_pengajuan' => '2026-01-02']);
+        $approved = app(AdminLoans::class)->approve($this->loan());
+
+        $queue = Livewire::test(ListPinjamans::class)
+            ->filterTable('tanggal_pengajuan', ['dari' => '2026-01-01', 'sampai' => '2026-01-01'])
+            ->assertCanSeeTableRecords([$inside])
+            ->assertCanNotSeeTableRecords([$outside, $approved])
+            ->set('activeTab', 'disetujui')
+            ->assertCanSeeTableRecords([$approved])
+            ->assertCanNotSeeTableRecords([$inside, $outside]);
+        $this->assertNull($queue->instance()->getTable()->getFilter('status'));
+        $this->assertNotNull($queue->instance()->getTable()->getFilter('pinjaman_jenis_id'));
+    }
+
     public function test_panel_approval_and_disbursement_create_exact_flat_schedule_and_update_member_pages(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-01-31'));
@@ -84,6 +106,51 @@ class AdminLoansTest extends TestCase
         $this->actingAs($loan->anggota->user)->get('/anggota/pinjaman/'.$loan->id)->assertOk()->assertSee('Unit Simpan Pinjam');
         $this->assertSame([1000001, 1000001, 0], array_column($this->get('/anggota')->assertOk()->viewData('stats')['pinjaman'], 'amount'));
         $this->travelBack();
+    }
+
+    public function test_admin_can_approve_and_disburse_from_the_loan_queue(): void
+    {
+        $this->admin();
+        $loan = $this->loan();
+        Event::fake([MemberDataChanged::class]);
+
+        $queue = Livewire::test(ListPinjamans::class)
+            ->callTableAction('approve', $loan)
+            ->assertNotified('Pengajuan disetujui.')
+            ->set('activeTab', 'disetujui');
+
+        $this->assertSame('disetujui', $loan->refresh()->status);
+        $queue->assertTableActionVisible('disburse', $loan)
+            ->mountTableAction('disburse', $loan)
+            ->assertActionMounted(TestAction::make('disburse')->table($loan));
+        $this->assertSame('disetujui', $loan->refresh()->status);
+
+        $queue->call('callMountedAction')
+            ->assertNotified('Pinjaman dicairkan dan jadwal angsuran dibuat.')
+            ->set('activeTab', 'berjalan')
+            ->assertCanSeeTableRecords([$loan]);
+
+        $this->assertSame('berjalan', $loan->refresh()->status);
+        $this->assertSame(today()->toDateString(), $loan->tanggal_pencairan->toDateString());
+        $this->assertSame(3, $loan->angsurans()->count());
+        Event::assertDispatched(MemberDataChanged::class, fn (MemberDataChanged $event): bool => $event->id === $loan->id && $event->type === 'loan.berjalan'
+            && $event->broadcastOn()->name === 'private-anggota.'.$loan->anggota_id);
+    }
+
+    public function test_disbursement_validation_is_visible_when_the_queue_cannot_disburse_a_loan(): void
+    {
+        $this->admin();
+        $loan = app(AdminLoans::class)->approve($this->loan());
+        $schedule = app(LoanSimulator::class)->schedule($loan->jumlah, $loan->tenor_bulan, $loan->bunga_persen_per_bulan, CarbonImmutable::today());
+        $loan->angsurans()->create($schedule[0]);
+
+        Livewire::test(ListPinjamans::class)->set('activeTab', 'disetujui')
+            ->callTableAction('disburse', $loan)
+            ->assertNotified('Pinjaman belum dapat dicairkan');
+
+        $this->assertSame('disetujui', $loan->refresh()->status);
+        $this->assertNull($loan->tanggal_pencairan);
+        $this->assertSame(1, $loan->angsurans()->count());
     }
 
     public function test_invalid_transitions_required_rejection_note_and_duplicate_schedule_are_rejected(): void
