@@ -296,6 +296,7 @@ class MemberOverview
 
         return [
             'completed_date' => $order->selesai_pada?->locale('id')->translatedFormat('j F Y H:i'),
+            'can_cancel' => $order->status === 'baru',
             'id' => $order->id, 'date' => $order->tanggal->locale('id')->translatedFormat('d F Y'),
             'status' => $order->status === 'siap' ? 'Siap diambil' : ucfirst($order->status), 'items' => $items, 'total' => (int) $order->items->sum('subtotal'),
         ];

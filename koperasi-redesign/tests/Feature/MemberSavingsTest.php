@@ -167,6 +167,20 @@ class MemberSavingsTest extends TestCase
         $this->assertSame(182400, $filtered->viewData('rows')[0]['amount']);
     }
 
+    public function test_savings_history_shows_newest_years_and_transactions_first(): void
+    {
+        $member = $this->member();
+        $latest = $this->transaction($member, 'sukarela', 'setor', 100, '2025-09-17');
+        $this->transaction($member, 'sukarela', 'setor', 100, '2024-12-31');
+        $old = $this->transaction($member, 'sukarela', 'setor', 100, '2025-01-01');
+        $sameDate = $this->transaction($member, 'sukarela', 'setor', 100, '2025-09-17');
+
+        $years = $this->actingAs($member->user)->get('/anggota/simpanan/sukarela')->assertOk()->viewData('rows');
+        $this->assertSame([2025, 2024], array_column($years, 'year'));
+        $transactions = $this->get('/anggota/simpanan/sukarela/2025')->assertOk()->viewData('rows');
+        $this->assertSame([$sameDate->id, $latest->id, $old->id], array_column($transactions, 'id'));
+    }
+
     public function test_only_logged_in_member_transactions_and_profile_are_used(): void
     {
         $member = $this->member('Anggota Fiktif Pemilik');
@@ -323,7 +337,9 @@ class MemberSavingsTest extends TestCase
         $member = $this->member();
         $this->transaction($member, 'sukarela', 'setor', 50000);
         $this->actingAs($member->user);
-        $formToken = $this->get('/anggota/simpanan/tarik')->viewData('withdrawalToken');
+        $form = $this->get('/anggota/simpanan/tarik')->assertOk()->assertSeeHtml('data-available-balance="50000"');
+        $this->assertMatchesRegularExpression('/id="withdrawal-amount-error"\s+aria-live="polite"\s+hidden/', $form->getContent());
+        $formToken = $form->viewData('withdrawalToken');
 
         foreach (['', '0', '-1', '1.5', 'huruf', '50.001'] as $amount) {
             $this->post('/anggota/simpanan/tarik', ['jumlah' => $amount, 'form_token' => $formToken])
@@ -332,7 +348,12 @@ class MemberSavingsTest extends TestCase
         }
 
         $this->assertSame(1, SimpananTransaksi::count());
-        $this->assertSame([], $this->get('/anggota/simpanan/tarik')->viewData('rows'));
+        $message = 'Jumlah melebihi saldo tersedia Rp 50.000. Masukkan jumlah yang lebih kecil.';
+        $this->assertSame($message, session('errors')->first('jumlah'));
+        $page = $this->withCookie(config('session.cookie'), session()->getId())->get('/anggota/simpanan/tarik')->assertOk()
+            ->assertSeeHtml('aria-describedby="withdrawal-amount-help withdrawal-amount-error"')
+            ->assertSee($message);
+        $this->assertSame([], $page->viewData('rows'));
     }
 
     public function test_reused_withdrawal_form_token_is_idempotent(): void

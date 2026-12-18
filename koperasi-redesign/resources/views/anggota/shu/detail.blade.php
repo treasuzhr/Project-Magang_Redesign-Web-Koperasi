@@ -20,18 +20,32 @@
                 </x-slot:actions>
             </x-anggota.page-header>
 
-            <x-anggota.data-table
-                table-id="shu-detail-table"
-                caption="Detail data SHU tahun {{ $tahun }}"
-                title="Detail data SHU"
-                :columns="$columns"
-                :rows="$rows"
-                empty-text="Belum ada data."
-                :footer-rows="$totalRows"
-                table-class="shu-detail-table"
-                :container-min-width="780"
-                :show-controls="false"
-            />
+            <section class="member-table-card shu-breakdown" aria-labelledby="shu-breakdown-title">
+                <h2 class="member-table-card__title" id="shu-breakdown-title">Rincian SHU</h2>
+                <div class="shu-breakdown__total">
+                    <span>{{ $totalRows[0]['label'] }}</span>
+                    <strong>Rp {{ number_format($totalRows[0]['shu'], 0, ',', '.') }}</strong>
+                </div>
+                <div class="shu-breakdown__grid">
+                    @foreach ($rows as $row)
+                        <section class="shu-breakdown__item">
+                            <h3>{{ $row['type'] }}</h3>
+                            <dl>
+                                @if ($row['amount'] !== null)
+                                    <div>
+                                        <dt>Jumlah</dt>
+                                        <dd>Rp {{ number_format($row['amount'], 0, ',', '.') }}</dd>
+                                    </div>
+                                @endif
+                                <div>
+                                    <dt>Jml. SHU</dt>
+                                    <dd>{{ is_numeric($row['shu']) ? 'Rp '.number_format($row['shu'], 0, ',', '.') : $row['shu'] }}</dd>
+                                </div>
+                            </dl>
+                        </section>
+                    @endforeach
+                </div>
+            </section>
         </div>
     </div>
 @endsection

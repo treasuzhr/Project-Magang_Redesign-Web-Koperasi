@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\AdminOrderCancelled;
 use App\Events\AdminQueueCreated;
 use App\Http\Requests\StoreLoanApplicationRequest;
 use App\LoanApplication;
@@ -489,13 +490,7 @@ class AnggotaController extends Controller
 
         return view('anggota.shu.detail', [
             'tahun' => $tahun, 'rows' => $detail['rows'],
-            'totalRows' => [['label' => 'SHU Seluruhnya', 'label_span' => 2, 'class' => 'shu-table-total', 'amount' => '', 'shu' => $detail['total']]],
-            'columns' => [
-                ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
-                ['key' => 'type', 'label' => 'Jenis'],
-                ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
-                ['key' => 'shu', 'label' => 'Jml. SHU', 'align' => 'right', 'format' => 'currency'],
-            ],
+            'totalRows' => [['label' => 'SHU Seluruhnya', 'shu' => $detail['total']]],
         ]);
     }
 
@@ -585,7 +580,7 @@ class AnggotaController extends Controller
             ['key' => 'total', 'label' => 'Total', 'align' => 'right', 'format' => 'currency', 'nowrap' => true],
             ['key' => 'term', 'label' => 'Tenor', 'align' => 'center', 'suffix' => ' bulan', 'nowrap' => true],
             ['key' => 'remaining', 'label' => 'Sisa', 'align' => 'right', 'format' => 'currency', 'nowrap' => true],
-            ['key' => 'status', 'label' => 'Status pinjaman', 'format' => 'badge'],
+            ['key' => 'status', 'label' => 'Status pinjaman', 'format' => 'badge', 'badge_view' => 'anggota.pinjaman.status-badge'],
             ['key' => 'date', 'label' => 'Tanggal', 'format' => 'date', 'nowrap' => true],
         ];
     }
@@ -642,6 +637,25 @@ class AnggotaController extends Controller
         return view('anggota.pesanan.detail', [
             'order' => $overview->orderDetail($anggota, $id),
         ]);
+    }
+
+    public function cancelOrder(Request $request, int $id): RedirectResponse
+    {
+        $anggota = $request->user()->anggota;
+        abort_unless($anggota !== null, 403);
+
+        DB::transaction(function () use ($anggota, $id): void {
+            $order = $anggota->pesanans()->lockForUpdate()->findOrFail($id);
+            if ($order->status !== 'baru') {
+                throw ValidationException::withMessages(['status' => 'Hanya pesanan berstatus Baru yang bisa dibatalkan.']);
+            }
+
+            $order->update(['status' => 'batal']);
+            event(new AdminOrderCancelled($order->id));
+        });
+
+        return redirect()->route('anggota.pesanan.detail', ['id' => $id])
+            ->with('status', 'Pesanan berhasil dibatalkan.');
     }
 
     public function documentIndex(Request $request, MemberOverview $overview): View

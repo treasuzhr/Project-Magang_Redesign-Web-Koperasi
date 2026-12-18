@@ -137,6 +137,9 @@ Route::middleware(['auth', 'role:anggota'])->group(function () {
     Route::get('/anggota/pesanan/{id}', [AnggotaController::class, 'orderDetail'])
         ->whereNumber('id')
         ->name('anggota.pesanan.detail');
+    Route::post('/anggota/pesanan/{id}/batal', [AnggotaController::class, 'cancelOrder'])
+        ->whereNumber('id')
+        ->name('anggota.pesanan.cancel');
 
     Route::get('/anggota/dokumen', [AnggotaController::class, 'documentIndex'])->name('anggota.dokumen.index');
     Route::get('/anggota/dokumen/{id}/lihat', [AnggotaController::class, 'viewDocument'])

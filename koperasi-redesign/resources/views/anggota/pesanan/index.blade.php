@@ -15,17 +15,24 @@
                 subtitle="Daftar belanja Anda di Def.MART."
             />
 
-            <x-anggota.data-table
-                table-id="orders-table"
-                caption="Data riwayat order"
-                :columns="$columns"
-                :rows="$rows"
-                :paginator="$paginator"
-                empty-text="Belum ada pesanan."
-                :container-min-width="960"
-                stack-mobile
-                table-class="member-orders-table"
-            />
+            @if ($paginator->total() === 0 && ! request()->filled('status'))
+                <section class="member-table-card" aria-labelledby="orders-empty-title">
+                    <h2 class="member-table-card__title" id="orders-empty-title">Belum ada pesanan.</h2>
+                    <a class="member-table-action" data-orders-shop href="{{ route('products.index') }}">Belanja</a>
+                </section>
+            @else
+                <x-anggota.data-table
+                    table-id="orders-table"
+                    caption="Data riwayat order"
+                    :columns="$columns"
+                    :rows="$rows"
+                    :paginator="$paginator"
+                    empty-text="Belum ada pesanan."
+                    :container-min-width="960"
+                    stack-mobile
+                    table-class="member-orders-table"
+                />
+            @endif
         </div>
     </div>
 @endsection

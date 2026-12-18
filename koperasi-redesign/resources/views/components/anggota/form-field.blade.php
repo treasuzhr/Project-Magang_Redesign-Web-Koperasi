@@ -13,6 +13,7 @@
     'suffixControl' => null,
     'options' => [],
     'dynamicHelp' => false,
+    'dynamicError' => false,
 ])
 
 @php
@@ -68,7 +69,7 @@
     @if ($help !== null)
         <p class="loan-field__help" id="{{ $helpId }}" @if ($dynamicHelp) data-loan-total-help @endif>{{ $help }}</p>
     @endif
-    @if ($error !== null)
-        <p class="loan-field__error" id="{{ $errorId }}">{{ $error }}</p>
+    @if ($error !== null || $dynamicError)
+        <p class="loan-field__error" id="{{ $id }}-error" @if ($dynamicError) aria-live="polite" @endif @if ($error === null) hidden @endif>{{ $error }}</p>
     @endif
 </div>

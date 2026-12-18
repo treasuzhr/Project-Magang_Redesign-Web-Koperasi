@@ -484,6 +484,7 @@
             action="{{ route('anggota.simpanan.withdrawal.store') }}"
             novalidate
             data-savings-withdrawal-form
+            data-available-balance="{{ $withdrawalBalance }}"
         >
             @csrf
             <input type="hidden" name="form_token" value="{{ $withdrawalToken }}">
@@ -497,6 +498,7 @@
                 prefix="Rp"
                 help="Maksimal sebesar saldo tersedia."
                 :error="$errors->has('jumlah') ? $errors->first('jumlah') : null"
+                :dynamic-error="true"
                 required
                 data-withdrawal-amount
             />

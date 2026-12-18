@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\AdminOrderCancelled;
 use App\Models\Anggota;
 use App\Models\Pesanan;
 use App\Models\Produk;
@@ -10,6 +11,7 @@ use Database\Seeders\CooperativeDemoSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -54,6 +56,28 @@ class MemberOrdersTest extends TestCase
         $this->getJson('/anggota/pesanan?status=salah')->assertUnprocessable();
     }
 
+    public function test_order_history_sorts_by_order_date_then_id_descending(): void
+    {
+        $member = $this->member();
+        $latest = $this->order($member, 'baru', '2025-09-17');
+        $old = $this->order($member);
+        $sameDate = $this->order($member, 'selesai', '2025-09-17');
+
+        $rows = $this->actingAs($member->user)->get('/anggota/pesanan')->assertOk()->viewData('rows');
+        $this->assertSame([$sameDate->id, $latest->id, $old->id], array_column($rows, 'id'));
+    }
+
+    public function test_empty_order_history_invites_members_to_shop(): void
+    {
+        $member = $this->member();
+        $this->actingAs($member->user)->get('/anggota/pesanan')->assertOk()
+            ->assertSee('Belum ada pesanan.')
+            ->assertSeeHtml('data-orders-shop href="'.route('products.index').'"');
+
+        $this->order($member);
+        $this->get('/anggota/pesanan?status=batal')->assertOk()->assertDontSeeHtml('data-orders-shop');
+    }
+
     public function test_detail_snapshot_items_total_and_foreign_order_404_are_read_only(): void
     {
         $member = $this->member();
@@ -88,6 +112,55 @@ class MemberOrdersTest extends TestCase
         $this->actingAs($member->user)->get('/anggota/pesanan/'.$order->id)
             ->assertOk()
             ->assertSee(Storage::disk('public')->url($photo), false);
+    }
+
+    public function test_member_can_cancel_a_new_order_and_notify_the_admin_queue_once(): void
+    {
+        Event::fake([AdminOrderCancelled::class]);
+        $member = $this->member();
+        $order = $this->order($member);
+        $detail = route('anggota.pesanan.detail', ['id' => $order->id]);
+        $cancel = route('anggota.pesanan.cancel', ['id' => $order->id]);
+
+        $this->actingAs($member->user)->get($detail)->assertOk()
+            ->assertSeeHtml('<dialog')
+            ->assertSeeHtml('action="'.$cancel.'"');
+        $this->post($cancel)->assertRedirect($detail)->assertSessionHas('status', 'Pesanan berhasil dibatalkan.');
+        $this->assertSame('batal', $order->refresh()->status);
+        $this->assertSame(2, $order->items()->count());
+
+        $this->get($detail)->assertOk()->assertSeeHtml('data-order-status="batal"')->assertDontSeeHtml('action="'.$cancel.'"');
+        $this->get(route('anggota.pesanan.index', ['status' => 'batal']))->assertOk()->assertSeeHtml('data-order-status="batal"');
+        $this->postJson($cancel)->assertUnprocessable()->assertJsonValidationErrors('status');
+
+        Event::assertDispatchedOnce(AdminOrderCancelled::class);
+        Event::assertDispatched(AdminOrderCancelled::class, fn (AdminOrderCancelled $event): bool => $event->broadcastOn()->name === 'private-admin.antrean'
+            && $event->broadcastAs() === 'queue.created'
+            && $event->broadcastWith() === ['type' => 'orders', 'id' => $order->id, 'label' => 'Pesanan dibatalkan']);
+    }
+
+    public function test_cancellation_rejects_other_owners_guests_admins_and_non_new_orders(): void
+    {
+        Event::fake([AdminOrderCancelled::class]);
+        $member = $this->member();
+        $foreign = $this->order($this->member());
+        $foreignCancel = route('anggota.pesanan.cancel', ['id' => $foreign->id]);
+
+        $this->post($foreignCancel)->assertRedirect('/login');
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'must_change_password' => false]))
+            ->post($foreignCancel)->assertForbidden();
+        $this->actingAs($member->user)->post($foreignCancel, ['anggota_id' => $foreign->anggota_id])->assertNotFound();
+        $this->assertSame('baru', $foreign->refresh()->status);
+
+        foreach (['diproses', 'siap', 'selesai', 'batal'] as $status) {
+            $order = $this->order($member, $status);
+            $cancel = route('anggota.pesanan.cancel', ['id' => $order->id]);
+            $this->get(route('anggota.pesanan.detail', ['id' => $order->id]))->assertOk()->assertDontSeeHtml('action="'.$cancel.'"');
+            $this->postJson($cancel)->assertUnprocessable()->assertJsonValidationErrors('status');
+            $this->assertSame($status, $order->refresh()->status);
+        }
+
+        Event::assertNotDispatched(AdminOrderCancelled::class);
     }
 
     public function test_demo_orders_eager_load_without_query_per_item(): void

@@ -381,6 +381,11 @@
             font-weight: 700;
         }
 
+        .member-badge.member-loan-status--rejected {
+            background: #fde9e7;
+            color: #9c2d25;
+        }
+
         .member-table--stack-mobile {
             width: 100%;
         }

@@ -77,6 +77,49 @@
             color: #9c2d25;
         }
 
+        .member-order-cancel {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .member-order-cancel__danger {
+            border-color: #e9b8b4;
+            color: #9c2d25;
+        }
+
+        .member-order-cancel__danger:hover,
+        .member-order-cancel__danger:focus-visible {
+            background: #fde9e7;
+            color: #84251f;
+        }
+
+        .member-order-cancel__dialog {
+            width: min(28rem, calc(100% - 2rem));
+            margin: auto;
+            padding: 1.25rem;
+            border: 1px solid #dfe8dc;
+            border-radius: 18px;
+            background: #fff;
+            color: #25382d;
+        }
+
+        .member-order-cancel__dialog::backdrop {
+            background: rgb(21 36 28 / 48%);
+        }
+
+        .member-order-cancel__dialog h2 {
+            margin: 0 0 .5rem;
+            font-size: 1.2rem;
+        }
+
+        .member-order-cancel__actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: .5rem;
+            margin-top: 1rem;
+        }
+
         .member-order-items {
             width: 100%;
             border-collapse: collapse;

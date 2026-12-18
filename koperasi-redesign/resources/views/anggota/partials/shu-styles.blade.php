@@ -212,37 +212,65 @@
             content: none;
         }
 
-        .shu-detail-table {
+        .shu-breakdown {
             font-variant-numeric: tabular-nums;
         }
 
-        .shu-detail-table tbody td:nth-child(2) {
+        .shu-breakdown__total {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 16px;
+            margin-bottom: 16px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: #173d2b;
+            color: #fff;
             font-weight: 700;
         }
 
-        .shu-detail-table tfoot th,
-        .shu-detail-table tfoot td {
-            padding: 15px 16px;
-            background: #173d2b;
-            color: #fff;
-            font-weight: 800;
-        }
-
-        .shu-detail-table tfoot th {
-            border-radius: 0 0 0 14px;
-            text-align: left;
-            letter-spacing: 0;
-            text-transform: none;
-        }
-
-        .shu-detail-table tfoot td:last-child {
-            border-radius: 0 0 14px;
-        }
-
-        .shu-detail-table tfoot .member-table__amount {
-            color: #fff;
+        .shu-breakdown__total strong {
             font-family: 'Bricolage Grotesque', sans-serif;
-            font-size: 1.18rem;
+            font-size: 1.3rem;
+        }
+
+        .shu-breakdown__grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+            gap: 12px;
+        }
+
+        .shu-breakdown__item {
+            padding: 14px;
+            border: 1px solid #e0e8dc;
+            border-radius: 14px;
+            color: #25382d;
+        }
+
+        .shu-breakdown__item h3 {
+            margin: 0 0 10px;
+            font-size: .95rem;
+            font-weight: 750;
+        }
+
+        .shu-breakdown__item dl {
+            display: grid;
+            gap: 6px;
+            margin: 0;
+        }
+
+        .shu-breakdown__item dl > div {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 4px 10px;
+            font-size: .85rem;
+        }
+
+        .shu-breakdown__item dd {
+            margin: 0;
+            font-weight: 700;
         }
 
         @media (prefers-reduced-motion: no-preference) {
@@ -338,45 +366,6 @@
                 font-size: .72rem;
             }
 
-            .shu-detail-table {
-                font-size: .68rem;
-            }
-
-            .shu-detail-table th,
-            .shu-detail-table td {
-                padding: 10px 4px;
-                font-size: .68rem;
-                letter-spacing: 0;
-                overflow-wrap: normal;
-                white-space: nowrap;
-            }
-
-            .shu-detail-table th:nth-child(1),
-            .shu-detail-table td:nth-child(1) {
-                width: 9%;
-            }
-
-            .shu-detail-table th:nth-child(2),
-            .shu-detail-table td:nth-child(2) {
-                width: 37%;
-                white-space: normal;
-            }
-
-            .shu-detail-table th:nth-child(3),
-            .shu-detail-table td:nth-child(3),
-            .shu-detail-table th:nth-child(4),
-            .shu-detail-table td:nth-child(4) {
-                width: 27%;
-            }
-
-            .shu-detail-table tfoot th,
-            .shu-detail-table tfoot td {
-                padding: 12px 4px;
-            }
-
-            .shu-detail-table tfoot .member-table__amount {
-                font-size: .91rem;
-            }
         }
 
         @media (prefers-reduced-motion: reduce) {
