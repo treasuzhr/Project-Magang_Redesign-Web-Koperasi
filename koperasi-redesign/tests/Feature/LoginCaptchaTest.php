@@ -15,13 +15,15 @@ class LoginCaptchaTest extends TestCase
         $response = $this->get('/login');
         $captchaCode = session('captcha_answer');
 
-        $response->assertOk()->assertSee('NIP/NRP')->assertSee('id="captchaCode"', false)->assertSee(route('login.captcha'), false);
+        $response->assertOk()->assertSee('NIP/NRP')->assertSee('id="captchaCode"', false)->assertSee(route('login.captcha'), false)
+            ->assertSeeHtml('type="button" class="captcha-refresh" id="refreshCaptcha" aria-label="Segarkan kode"');
         $this->assertMatchesRegularExpression('/\A[A-HJ-NP-Z2-9]{6}\z/', $captchaCode);
         $this->assertIsInt(session('captcha_answer_created_at'));
     }
 
     public function test_refresh_returns_and_stores_a_new_alphanumeric_captcha(): void
     {
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp]);
         $response = $this->get('/login/captcha?refresh=1');
         $captchaCode = session('captcha_answer');
 
@@ -30,6 +32,7 @@ class LoginCaptchaTest extends TestCase
             ->assertDontSee($captchaCode);
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertMatchesRegularExpression('/\A[A-HJ-NP-Z2-9]{6}\z/', $captchaCode);
+        $this->assertNotSame('AB2CDE', $captchaCode);
         $this->assertStringNotContainsString($captchaCode, $response->getContent());
         $this->assertSame($captchaCode, session('captcha_answer'));
         $this->assertIsInt(session('captcha_answer_created_at'));

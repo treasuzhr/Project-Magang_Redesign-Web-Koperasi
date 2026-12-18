@@ -33,12 +33,12 @@
         </div>
         <div class="footer-column" data-footer-reveal>
             <h2>Layanan Anggota</h2>
-            <span>Dashboard</span>
-            <span>Simpanan</span>
-            <span>Pinjaman</span>
-            <span>SHU</span>
-            <span>Data Order</span>
-            <span>Pengajuan Pinjaman</span>
+            <a href="{{ route('anggota.dashboard') }}">Dashboard</a>
+            <a href="{{ route('anggota.simpanan.index') }}">Simpanan</a>
+            <a href="{{ route('anggota.pinjaman.index') }}">Pinjaman</a>
+            <a href="{{ route('anggota.shu.index') }}">SHU</a>
+            <a href="{{ route('anggota.pesanan.index') }}">Data Order</a>
+            <a href="{{ route('anggota.pinjaman.ajukan') }}">Pengajuan Pinjaman</a>
         </div>
     </div>
     <div class="footer-bottom page-width">

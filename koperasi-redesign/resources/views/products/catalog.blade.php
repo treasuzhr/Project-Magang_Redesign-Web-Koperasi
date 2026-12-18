@@ -7,9 +7,10 @@
     <aside class="pc-sidebar" aria-label="Cari dan filter produk">
         <div class="pc-search">
             <label class="sr-only" for="catalog-search">Cari nama produk</label>
-            <x-catalog-icon name="search" />
             <input id="catalog-search" name="q" type="search" value="{{ $filters['q'] }}" placeholder="Cari nama produk" maxlength="100" autocomplete="off" form="catalog-filters">
-            <button type="submit" aria-label="Cari nama produk" form="catalog-filters"><span aria-hidden="true">&#8629;</span></button>
+            <button class="pc-search-submit" type="submit" aria-label="Cari nama produk" form="catalog-filters">
+                <x-catalog-icon name="search" />
+            </button>
         </div>
         <div class="pc-filter-body" data-filter-body>
             <fieldset class="pc-category-filter">

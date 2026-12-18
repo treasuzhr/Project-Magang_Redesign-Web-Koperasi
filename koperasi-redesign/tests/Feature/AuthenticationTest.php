@@ -45,6 +45,35 @@ class AuthenticationTest extends TestCase
         $this->get('/anggota')->assertOk();
     }
 
+    public function test_footer_member_services_link_directly_to_protected_destinations(): void
+    {
+        $response = $this->get('/')->assertOk();
+        foreach ([
+            'anggota.dashboard', 'anggota.simpanan.index', 'anggota.pinjaman.index',
+            'anggota.shu.index', 'anggota.pesanan.index', 'anggota.pinjaman.ajukan',
+        ] as $route) {
+            $response->assertSeeHtml('href="'.route($route).'"');
+        }
+
+        $destination = route('anggota.pinjaman.ajukan');
+        $this->get($destination)->assertRedirect('/login')->assertSessionHas('url.intended', $destination);
+        $this->get('/login')->assertOk();
+        $this->login($this->member())->assertRedirect($destination)->assertSessionMissing('url.intended');
+        $this->get($destination)->assertOk();
+    }
+
+    public function test_intended_member_page_keeps_its_query_through_a_required_password_change(): void
+    {
+        $destination = route('anggota.pesanan.index', ['status' => 'selesai']);
+        $this->get($destination)->assertRedirect('/login')->assertSessionHas('url.intended', $destination);
+        $this->login($this->member(['must_change_password' => true]))
+            ->assertRedirect('/ganti-password')->assertSessionHas('url.intended', $destination);
+        $this->get('/ganti-password')->assertOk();
+        $this->post('/ganti-password', ['password' => 'AkunBaruTes123', 'password_confirmation' => 'AkunBaruTes123'])
+            ->assertRedirect($destination)->assertSessionMissing('url.intended');
+        $this->get($destination)->assertOk();
+    }
+
     public function test_unknown_nip_and_wrong_password_have_the_same_generic_error(): void
     {
         $user = $this->member();

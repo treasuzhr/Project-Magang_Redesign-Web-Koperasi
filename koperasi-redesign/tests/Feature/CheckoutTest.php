@@ -111,17 +111,18 @@ class CheckoutTest extends TestCase
         $this->assertDatabaseCount('pesanan_items', 0);
     }
 
-    public function test_guest_login_returns_to_cart_and_admin_and_inactive_members_are_denied(): void
+    public function test_guest_login_returns_to_checkout_and_admin_and_inactive_members_are_denied(): void
     {
         auth()->logout();
-        $this->get('/checkout')->assertRedirect('/login')
-            ->assertSessionHas('checkout.return_to_cart', true)
-            ->assertSessionHas('url.intended', route('cart.index'))
-            ->assertSessionHas('status', 'Silakan masuk untuk menambahkan pesanan ke keranjang.');
         $this->post('/checkout', $this->payload())->assertRedirect('/login');
+        $this->get('/checkout')->assertRedirect('/login')
+            ->assertSessionMissing('checkout.return_to_cart')
+            ->assertSessionHas('url.intended', route('checkout.show'))
+            ->assertSessionHas('status', 'Silakan masuk untuk melanjutkan pemesanan.');
         $user = $this->member->user;
         $user->forceFill(['password' => Hash::make('PasswordTesting123')])->save();
-        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])->assertRedirect('/keranjang');
+        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])->assertRedirect('/checkout');
+        $this->get('/checkout')->assertOk()->assertSee('Buat pesanan');
         auth()->logout();
         session()->flush();
         $this->actingAs(User::factory()->create(['role' => 'admin', 'must_change_password' => false]))->get('/checkout')->assertForbidden();
@@ -129,6 +130,23 @@ class CheckoutTest extends TestCase
         $this->member->update(['status' => 'pensiun']);
         $this->actingAs($user)->post('/checkout', $this->payload())->assertRedirect('/login');
         $this->assertDatabaseCount('pesanans', 0);
+    }
+
+    public function test_an_explicit_checkout_destination_keeps_the_product_queued_as_a_guest(): void
+    {
+        $user = $this->member->user;
+        $user->forceFill(['password' => Hash::make('PasswordTesting123')])->save();
+        $productId = $this->payload()['items'][0]['id'];
+        auth()->logout();
+
+        $this->post('/keranjang/tambah', ['product_id' => $productId, 'quantity' => 2])
+            ->assertRedirect('/login')->assertSessionHas('cart.pending_addition', ['id' => $productId, 'qty' => 2]);
+        $this->get('/checkout')->assertRedirect('/login')->assertSessionHas('url.intended', route('checkout.show'));
+        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])
+            ->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])
+            ->assertRedirect('/checkout');
+        $this->get('/checkout')->assertOk()->assertSeeHtml('data-pending-product-id="'.$productId.'"')
+            ->assertSeeHtml('data-pending-product-quantity="2"')->assertSessionMissing('cart.pending_addition');
     }
 
     public function test_checkout_page_has_csrf_collection_hours_and_neutral_payment_notice(): void

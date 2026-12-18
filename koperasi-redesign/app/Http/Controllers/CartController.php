@@ -62,19 +62,21 @@ class CartController extends Controller
     public function showCheckout(Request $request): View|RedirectResponse
     {
         if (! $request->user()) {
-            $request->session()->put([
-                'checkout.return_to_cart' => true,
-                'url.intended' => route('cart.index'),
-            ]);
+            $request->session()->forget('checkout.return_to_cart');
 
-            return redirect()->route('login')
-                ->with('status', 'Silakan masuk untuk menambahkan pesanan ke keranjang.');
+            return redirect()->guest(route('login'))
+                ->with('status', 'Silakan masuk untuk melanjutkan pemesanan.');
         }
         abort_unless($request->user()->role === 'anggota' && $request->user()->anggota()->where('status', 'aktif')->exists(), 403);
         $token = Str::random(40);
         $request->session()->put('checkout.token', $token);
 
-        return view('cart.index', ['checkout' => true, 'checkoutToken' => $token, 'paymentNotice' => Checkout::PAYMENT_NOTICE]);
+        return view('cart.index', [
+            'checkout' => true,
+            'checkoutToken' => $token,
+            'paymentNotice' => Checkout::PAYMENT_NOTICE,
+            'pendingAddition' => $request->session()->pull('cart.pending_addition'),
+        ]);
     }
 
     public function store(Request $request, Checkout $checkout): RedirectResponse

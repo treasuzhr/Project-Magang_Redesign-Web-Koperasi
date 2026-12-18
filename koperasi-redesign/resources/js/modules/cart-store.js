@@ -1,12 +1,13 @@
 export const CART_KEY = 'primkop.cart.v1';
 export const MAX_QUANTITY = 99;
+export const MAX_ITEMS = 100;
 let memory = new Map();
 
 export function decodeCart(raw) {
     try {
         const rows = JSON.parse(raw);
         if (!Array.isArray(rows)) return new Map();
-        return new Map(rows.slice(0, 100).filter(row => row && Number.isSafeInteger(row.id) && row.id > 0
+        return new Map(rows.slice(0, MAX_ITEMS).filter(row => row && Number.isSafeInteger(row.id) && row.id > 0
             && Number.isInteger(row.qty) && row.qty > 0 && row.qty <= MAX_QUANTITY)
             .map(({ id, qty }) => [id, { qty }]));
     } catch { return new Map(); }

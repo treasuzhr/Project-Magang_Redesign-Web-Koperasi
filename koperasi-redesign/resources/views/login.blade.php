@@ -764,7 +764,7 @@
 
         .captcha-box {
         display: grid;
-        grid-template-columns: 150px minmax(0, 1fr) 36px;
+        grid-template-columns: 150px minmax(0, 1fr) 44px;
         min-width: 0;
         min-height: 50px;
         align-items: center;
@@ -792,12 +792,15 @@
         }
 
         .captcha-refresh {
-            width: 40px;
-            height: 40px;
-            flex-basis: 40px;
+            padding: 0;
             border: 1px solid #dce4d5;
             border-radius: 10px;
             background: #f7f9f4;
+        }
+
+        .captcha-refresh:disabled {
+            opacity: .6;
+            cursor: wait;
         }
 
         .field-error {
@@ -883,12 +886,18 @@
             }
 
             .captcha-box {
-                grid-template-columns: minmax(0, 1fr) 40px;
+                grid-template-columns: minmax(0, 1fr) 44px;
                 row-gap: 4px;
             }
 
-            .captcha-code {
+            .captcha-box input {
                 grid-column: 1 / -1;
+                grid-row: 2;
+            }
+
+            .captcha-refresh {
+                grid-column: 2;
+                grid-row: 1;
             }
         }
 
@@ -975,10 +984,11 @@
                         <div class="captcha-box">
                             <img src="{{ route('login.captcha') }}" id="captchaCode" alt="Kode verifikasi CAPTCHA" class="captcha-code">
                             <input type="text" name="captcha" id="captchaInput" placeholder="Kode pada gambar" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" value="{{ old('captcha') }}" required @if ($errors->has('captcha')) aria-invalid="true" aria-describedby="captchaError" @endif>
-                            <button type="button" class="captcha-refresh" id="refreshCaptcha" aria-label="Segarkan kode verifikasi">
+                            <button type="button" class="captcha-refresh" id="refreshCaptcha" aria-label="Segarkan kode" title="Segarkan kode">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"></path><path d="M19 12a7 7 0 0 0-12-5L5 9"></path><path d="M4 17v-5h5"></path><path d="M5 12a7 7 0 0 0 12 5l2-2"></path></svg>
                             </button>
                         </div>
+                        <p class="field-error" id="captchaRefreshError" role="alert" hidden>Kode baru gagal dimuat. Coba segarkan lagi.</p>
                         @if ($errors->has('captcha'))
                             <p class="field-error" id="captchaError">{{ $errors->first('captcha') }}</p>
                         @endif
@@ -994,8 +1004,9 @@
         const captchaCode = document.getElementById('captchaCode');
         const captchaInput = document.getElementById('captchaInput');
         const refreshCaptchaButton = document.getElementById('refreshCaptcha');
-        const loginAlert = document.querySelector('[data-login-alert]');
+        const captchaRefreshError = document.getElementById('captchaRefreshError');
         const loginForm = document.getElementById('loginForm');
+        const submitButton = loginForm.querySelector('.login-submit');
         const loginUrl = new URL(window.location.href);
 
         if (loginUrl.searchParams.get('primkop_session') === 'ended') {
@@ -1013,24 +1024,28 @@
             history.replaceState(history.state, '', loginUrl);
         }
 
-        async function refreshCaptcha(shouldFocus = true) {
+        refreshCaptchaButton.addEventListener('click', () => {
+            const url = new URL(captchaCode.src);
+            url.searchParams.set('refresh', '1');
+            url.searchParams.set('t', Date.now());
             refreshCaptchaButton.disabled = true;
-            try {
-                captchaCode.src = "{{ route('login.captcha') }}?refresh=1&t=" + Date.now();
-                captchaInput.value = '';
-                if (shouldFocus) captchaInput.focus();
-            } finally {
+            submitButton.disabled = true;
+            captchaInput.value = '';
+            captchaRefreshError.hidden = true;
+            captchaCode.onload = () => {
                 refreshCaptchaButton.disabled = false;
-            }
-        }
-
-        function showCaptchaError(error) {
-            loginAlert.textContent = error.message;
-            loginAlert.hidden = false;
-        }
-
-        refreshCaptchaButton.addEventListener('click', function () {
-            refreshCaptcha().catch(showCaptchaError);
+                submitButton.disabled = false;
+                captchaInput.removeAttribute('aria-invalid');
+                captchaInput.removeAttribute('aria-describedby');
+                document.getElementById('captchaError')?.remove();
+                captchaInput.focus();
+            };
+            captchaCode.onerror = () => {
+                refreshCaptchaButton.disabled = false;
+                captchaRefreshError.hidden = false;
+                refreshCaptchaButton.focus();
+            };
+            captchaCode.src = url.toString();
         });
 
         document.querySelector('[data-toggle-password]').addEventListener('click', function () {
@@ -1042,8 +1057,11 @@
             this.querySelector('[data-eye-closed]').hidden = !isPassword;
         });
 
-        loginForm.addEventListener('submit', function () {
-            const submitButton = loginForm.querySelector('.login-submit');
+        loginForm.addEventListener('submit', function (event) {
+            if (submitButton.disabled) {
+                event.preventDefault();
+                return;
+            }
             submitButton.disabled = true;
             submitButton.querySelector('[data-submit-label]').textContent = 'Memproses...';
         });

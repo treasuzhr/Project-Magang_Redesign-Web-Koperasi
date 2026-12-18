@@ -76,7 +76,7 @@ class AuthController extends Controller
             'password_hash_'.Auth::getDefaultDriver() => Auth::guard()->hashPasswordForCookie($request->user()->getAuthPassword()),
         ]);
         $intended = $request->session()->get('url.intended');
-        if ($request->user()->role === 'anggota' && (is_string($intended) && in_array(parse_url($intended, PHP_URL_PATH), ['/checkout', '/keranjang'], true))) {
+        if ($request->user()->role === 'anggota' && is_string($intended) && parse_url($intended, PHP_URL_PATH) === '/keranjang') {
             $request->session()->put('checkout.return_to_cart', true);
         }
         $intendedPath = $request->user()->must_change_password ? null : static::pullIntendedPath($request);
