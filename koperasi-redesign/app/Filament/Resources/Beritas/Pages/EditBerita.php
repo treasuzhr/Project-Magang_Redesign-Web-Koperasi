@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Beritas\Pages;
 
 use App\AdminNews;
+use App\Filament\Concerns\HasResourceBackAction;
 use App\Filament\Resources\Beritas\BeritaResource;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -11,11 +12,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditBerita extends EditRecord
 {
+    use HasResourceBackAction;
+
     protected static string $resource = BeritaResource::class;
 
     protected function getHeaderActions(): array
     {
-        return [DeleteAction::make()->label('Hapus')];
+        return [$this->resourceBackAction(), DeleteAction::make()->label('Hapus')];
     }
 
     protected function mutateFormDataBeforeFill(array $data): array

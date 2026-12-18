@@ -39,6 +39,13 @@
             min-height: 44px;
         }
 
+        .member-orders__empty-description {
+            max-width: 56ch;
+            margin: 0 0 16px;
+            color: #52635a;
+            line-height: 1.55;
+        }
+
         .member-order-status {
             display: inline-flex;
             min-height: 30px;

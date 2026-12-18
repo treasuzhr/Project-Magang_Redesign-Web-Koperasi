@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Dokumens\Pages;
 
 use App\AdminDocuments;
+use App\Filament\Concerns\HasResourceBackAction;
 use App\Filament\Resources\Dokumens\DokumenResource;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -10,11 +11,13 @@ use Illuminate\Validation\ValidationException;
 
 class EditDokumen extends EditRecord
 {
+    use HasResourceBackAction;
+
     protected static string $resource = DokumenResource::class;
 
     protected function getHeaderActions(): array
     {
-        return [DokumenResource::deletionAction()];
+        return [$this->resourceBackAction(), DokumenResource::deletionAction()];
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model

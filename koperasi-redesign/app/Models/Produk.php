@@ -36,4 +36,9 @@ class Produk extends Model
     {
         return $this->hasMany(PesananItem::class, 'produk_id');
     }
+
+    public function completedOrderItems(): HasMany
+    {
+        return $this->pesananItems()->whereRelation('pesanan', 'status', 'selesai');
+    }
 }

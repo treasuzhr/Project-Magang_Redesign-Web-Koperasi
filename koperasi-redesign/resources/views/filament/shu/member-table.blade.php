@@ -30,12 +30,13 @@
                     <th class="px-3 py-2 text-right">Total SHU</th>
                     <th class="px-3 py-2">Sumber</th>
                     <th class="px-3 py-2">Status</th>
-                    <th class="px-3 py-2">Rincian</th>
+                    <th class="px-3 py-2">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 dark:divide-white/10">
                 @forelse ($rows as $row)
-                    <tr>
+                    @php($detailId = 'shu-detail-'.$row['detail_key'])
+                    <tr wire:key="{{ $detailId }}">
                         <td class="px-3 py-2">{{ $row['name'] }}</td>
                         <td class="px-3 py-2">{{ $row['nip'] }}</td>
                         <td class="px-3 py-2">{{ $row['year'] }}</td>
@@ -43,29 +44,33 @@
                         <td class="px-3 py-2">{{ $row['source'] }}</td>
                         <td class="px-3 py-2">{{ $row['status'] === 'ditetapkan' ? 'Ditetapkan' : 'Draf' }}</td>
                         <td class="px-3 py-2">
-                            <details>
-                                <summary class="cursor-pointer">Lihat rincian</summary>
-                                <div class="mt-2 overflow-x-auto">
-                                    <table class="min-w-[520px] text-xs">
+                            <x-filament::modal :id="$detailId" :heading="'Detail SHU '.$row['year']" :description="$row['name']" width="xl" teleport="body">
+                                <x-slot name="trigger">
+                                    <x-filament::link tag="button" type="button" color="gray" size="sm" :icon="\Filament\Support\Icons\Heroicon::Eye" aria-haspopup="dialog" :aria-controls="$detailId">
+                                        Detail
+                                    </x-filament::link>
+                                </x-slot>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
                                         <thead>
                                             <tr class="text-left">
-                                                <th class="px-2 py-1">Komponen</th>
-                                                <th class="px-2 py-1 text-right">Jumlah</th>
-                                                <th class="px-2 py-1 text-right">Jml. SHU</th>
+                                                <th scope="col" class="px-2 py-2">Komponen</th>
+                                                <th scope="col" class="px-2 py-2 text-right">Jumlah</th>
+                                                <th scope="col" class="px-2 py-2 text-right">Jml. SHU</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($row['details'] as $detail)
                                                 <tr>
-                                                    <td class="px-2 py-1">{{ $detail['label'] }}</td>
-                                                    <td class="px-2 py-1 text-right">{{ $detail['amount'] === null ? '-' : 'Rp '.number_format($detail['amount'], 0, ',', '.') }}</td>
-                                                    <td class="px-2 py-1 text-right">{{ $detail['shu'] === '-' ? '-' : 'Rp '.number_format($detail['shu'], 0, ',', '.') }}</td>
+                                                    <td class="px-2 py-2">{{ $detail['label'] }}</td>
+                                                    <td class="whitespace-nowrap px-2 py-2 text-right">{{ $detail['amount'] === null ? '-' : 'Rp '.number_format($detail['amount'], 0, ',', '.') }}</td>
+                                                    <td class="whitespace-nowrap px-2 py-2 text-right">{{ $detail['shu'] === '-' ? '-' : 'Rp '.number_format($detail['shu'], 0, ',', '.') }}</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
                                     </table>
                                 </div>
-                            </details>
+                            </x-filament::modal>
                         </td>
                     </tr>
                 @empty

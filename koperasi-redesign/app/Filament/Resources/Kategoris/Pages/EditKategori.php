@@ -37,7 +37,7 @@ class EditKategori extends EditRecord
     {
         return [
             Action::make('backToCategories')
-                ->label('Kembali ke Kategori')
+                ->label('Kembali')
                 ->icon(Heroicon::OutlinedArrowLeft)
                 ->color('gray')
                 ->outlined()

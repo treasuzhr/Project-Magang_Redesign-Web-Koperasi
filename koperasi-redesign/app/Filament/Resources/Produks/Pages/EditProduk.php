@@ -49,7 +49,7 @@ class EditProduk extends EditRecord
     {
         return [
             Action::make('backToProducts')
-                ->label('Kembali ke Produk')
+                ->label('Kembali')
                 ->icon(Heroicon::OutlinedArrowLeft)
                 ->color('gray')
                 ->outlined()

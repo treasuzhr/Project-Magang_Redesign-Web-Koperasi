@@ -21,6 +21,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Grid;
@@ -179,15 +180,26 @@ class ProdukResource extends AdminResource
                         JS,
                 ])
                 ->columnSpan(['default' => 1, 'lg' => 1]),
+            Section::make('Penjualan')
+                ->description('Dihitung dari pesanan yang sudah selesai.')
+                ->schema([
+                    TextEntry::make('units_sold')->label('Jumlah terjual')
+                        ->state(fn (Produk $record): string => number_format($record->completedOrderItems()->sum('qty'), 0, ',', '.')),
+                    Text::make('Pernah dipesan. Nonaktifkan produk lewat kolom Aktif.')
+                        ->visible(fn (?Produk $record): bool => $record !== null && static::hasOrders($record))
+                        ->size('sm')->color('gray')->columnSpanFull(),
+                ])
+                ->visible($isEditing)
+                ->columnSpanFull(),
         ])->columns(['default' => 1, 'lg' => 3]);
     }
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->modifyQueryUsing(fn (Builder $query): Builder => $query->withSum('completedOrderItems as units_sold', 'qty'))->columns([
             ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Produk $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44),
             TextColumn::make('nama')->label('Nama')->searchable()->sortable()
-                ->description(fn (Produk $record): ?string => static::hasOrders($record) ? 'Pernah dipesan. Nonaktifkan produk lewat kolom Aktif.' : null),
+                ->description(fn (Produk $record): string => 'Terjual '.number_format($record->units_sold ?? 0, 0, ',', '.')),
             SelectColumn::make('kategori_id')->label('Kategori')->options(fn (): array => Kategori::query()->orderBy('nama')->pluck('nama', 'id')->all())->selectablePlaceholder(false)->rules(['required', 'integer', 'exists:kategoris,id'])->disabled(fn (): bool => ! static::canViewAny())->updateStateUsing(function (Produk $record, mixed $state): mixed {
                 app(AdminCatalog::class)->moveProducts([$record->id], $state);
                 Notification::make()->title('Kategori diperbarui')->success()->send();

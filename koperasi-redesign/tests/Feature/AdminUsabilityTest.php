@@ -8,6 +8,7 @@ use App\Filament\Resources\Pesanans\Pages\ListPesanans;
 use App\Filament\Resources\Pesanans\PesananResource;
 use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
+use App\Filament\Resources\Produks\Pages\EditProduk;
 use App\Filament\Resources\Produks\Pages\ListProduks;
 use App\Models\Kategori;
 use App\Models\Pesanan;
@@ -73,7 +74,8 @@ class AdminUsabilityTest extends TestCase
         }
         $ordered = Produk::whereHas('pesananItems')->firstOrFail();
         Livewire::test(ListProduks::class)->set('activeTab', 'semua')->searchTable($ordered->nama)
-            ->assertTableActionHidden('delete', $ordered)
+            ->assertTableActionHidden('delete', $ordered);
+        Livewire::test(EditProduk::class, ['record' => (string) $ordered->getKey()])
             ->assertSee('Pernah dipesan. Nonaktifkan produk lewat kolom Aktif.');
         $c = Livewire::test(ListKategoris::class);
         $category = $target->fresh()->loadCount('produks');

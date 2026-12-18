@@ -117,14 +117,45 @@ class AdminCatalogTest extends TestCase
         $before = $item->fresh()->getAttributes();
 
         Livewire::test(ListProduks::class)->assertTableActionHidden('delete', $product)
-            ->assertSee('Pernah dipesan. Nonaktifkan produk lewat kolom Aktif.')
+            ->assertSee('Terjual 0')
             ->mountTableAction('delete', $product)
             ->assertActionNotMounted(TestAction::make('delete')->table($product));
+        Livewire::test(EditProduk::class, ['record' => (string) $product->id])
+            ->assertSee('Pernah dipesan. Nonaktifkan produk lewat kolom Aktif.');
 
         $this->assertFalse(ProdukResource::canDelete($product));
         $this->assertFalse(app(AdminCatalog::class)->deleteProduct($product));
         $this->assertModelExists($product);
         $this->assertSame($before, $item->fresh()->getAttributes());
+    }
+
+    public function test_product_sales_count_only_completed_order_items(): void
+    {
+        $this->admin();
+        $category = $this->category();
+        $product = Produk::create($this->input($category, 'Produk penjualan'));
+        $otherProduct = Produk::create($this->input($category, 'Produk lainnya'));
+        $member = Anggota::factory()->create();
+
+        foreach ([['selesai', 3, 1200], ['selesai', 2, 1700], ['baru', 10, 500], ['diproses', 10, 500], ['siap', 10, 500], ['batal', 10, 500]] as $index => [$status, $quantity, $price]) {
+            $order = $member->pesanans()->create([
+                'kode' => 'ORD-PENJUALAN-'.$index, 'status' => $status, 'total' => $quantity * $price + 1000, 'tanggal' => now(),
+            ]);
+            $order->items()->create([
+                'produk_id' => $product->id, 'nama' => $product->nama, 'harga' => $price,
+                'qty' => $quantity, 'subtotal' => $quantity * $price,
+            ]);
+            $order->items()->create([
+                'produk_id' => $otherProduct->id, 'nama' => $otherProduct->nama, 'harga' => 1000,
+                'qty' => 1, 'subtotal' => 1000,
+            ]);
+        }
+
+        Livewire::test(ListProduks::class)->searchTable('Produk penjualan')
+            ->assertSee('Terjual 5')->assertDontSee('Terjual 5 unit');
+        Livewire::test(EditProduk::class, ['record' => (string) $product->id])
+            ->assertSee('Jumlah terjual')->assertDontSee('Omzet')
+            ->set('data.aktif', false)->assertSchemaComponentStateSet('units_sold', '5', 'form');
     }
 
     public function test_product_list_shows_ascending_sort_and_first_click_reverses_it(): void
