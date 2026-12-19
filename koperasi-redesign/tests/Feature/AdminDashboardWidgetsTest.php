@@ -21,7 +21,6 @@ use App\Models\Pesanan;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
 use App\Models\User;
-use Filament\Enums\GlobalSearchPosition;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -60,7 +59,8 @@ class AdminDashboardWidgetsTest extends TestCase
         $this->get('/admin')->assertOk()->assertSee('Dashboard Admin')->assertSee('Primkop Admin')
             ->assertDontSee('fi-topbar-ctn', false)
             ->assertSee('fi-layout-sidebar-toggle-btn', false)
-            ->assertSeeInOrder(['id="fi-main-sidebar"', 'fi-global-search-ctn', 'class="fi-sidebar-footer"', 'Admin Pengujian', 'Akun saya', 'Keluar'], false);
+            ->assertDontSee('fi-global-search-ctn', false)
+            ->assertSeeInOrder(['id="fi-main-sidebar"', 'class="fi-sidebar-footer"', 'Admin Pengujian', 'Akun saya', 'Keluar'], false);
         $groups = Filament::getNavigation();
         $this->assertSame(['Utama', 'Keuangan', 'Toko', 'Konten'], array_map(fn ($group) => $group->getLabel(), $groups));
         $labels = [];
@@ -77,7 +77,7 @@ class AdminDashboardWidgetsTest extends TestCase
         $this->assertContains('Pengaturan Situs', $labels);
         $this->assertContains('Pengajuan Tarik', $labels);
         $this->assertTrue(Filament::getPanel('admin')->isSidebarCollapsibleOnDesktop());
-        $this->assertSame(GlobalSearchPosition::Sidebar, Filament::getPanel('admin')->getGlobalSearchPosition());
+        $this->assertNull(Filament::getPanel('admin')->getGlobalSearchProvider());
         $this->assertSame([AdminStats::class, AdminActions::class, SavingsChart::class, OrdersChart::class, LoanStatusChart::class, SavingsTypeChart::class], (new Dashboard)->getWidgets());
     }
 
@@ -136,20 +136,15 @@ class AdminDashboardWidgetsTest extends TestCase
             $orders[] = $this->order($member, 'baru', sprintf('2026-11-%02d 10:00:00', $day));
         }
         $running = $this->loan($member, 'berjalan');
-        for ($number = 1; $number <= 7; $number++) {
-            $running->angsurans()->create(['angsuran_ke' => $number, 'jatuh_tempo' => sprintf('2026-10-%02d', $number), 'pokok' => 100, 'bunga' => 10, 'total' => 110, 'status' => 'belum']);
-        }
-        foreach ([['lunas', '2026-01-01'], ['belum', '2026-11-15'], ['tunggak', '2026-12-01']] as $i => [$status,$due]) {
-            $running->angsurans()->create(['angsuran_ke' => 8 + $i, 'jatuh_tempo' => $due, 'pokok' => 100, 'bunga' => 10, 'total' => 110, 'status' => $status]);
-        }
+        $running->angsurans()->create(['angsuran_ke' => 1, 'jatuh_tempo' => '2026-10-01', 'pokok' => 100, 'bunga' => 10, 'total' => 110, 'status' => 'belum']);
 
-        $this->assertSame(['loans' => 7, 'orders' => 7, 'installments' => 7, 'withdrawals' => 0], app(AdminOverview::class)->actionCounts());
-        $this->assertSame(7, $running->angsurans()->where('status', 'belum')->where('jatuh_tempo', '<', today())->count());
+        $this->assertSame(['loans' => 7, 'orders' => 7, 'withdrawals' => 0], app(AdminOverview::class)->actionCounts());
 
         $widget = Livewire::test(AdminActions::class);
         $this->assertSame('loans', $widget->instance()->activeTab);
-        $this->assertSame(['loans' => 7, 'orders' => 7, 'installments' => 7, 'withdrawals' => 0], $widget->instance()->counts);
-        $this->assertSame(4, substr_count($widget->html(), 'role="tab"'));
+        $this->assertSame(['loans' => 7, 'orders' => 7, 'withdrawals' => 0], $widget->instance()->counts);
+        $this->assertSame(3, substr_count($widget->html(), 'role="tab"'));
+        $widget->assertDontSee('Angsuran lewat jatuh tempo')->assertDontSee('admin-action-tab-installments', false);
         $this->assertCount(5, $widget->instance()->items);
         $this->assertSame(
             array_map(fn ($loan) => $loan->kode, array_slice(array_reverse($loans), 0, 5)),
@@ -167,11 +162,7 @@ class AdminDashboardWidgetsTest extends TestCase
             ->assertSee('/admin/pesanan/'.$orders[6]->id, false)
             ->assertSee('/admin/pesanan?tab=baru', false);
 
-        $widget->call('selectTab', 'installments');
-        $this->assertSame('installments', $widget->instance()->activeTab);
-        $this->assertCount(5, $widget->instance()->items);
-        $widget->assertSee('Angsuran 1')->assertSee('/admin/pinjaman/'.$running->id, false)
-            ->assertSee('/admin/pinjaman?tab=berjalan', false);
+        $widget->call('selectTab', 'installments')->assertStatus(404);
 
         $this->get('/admin/pinjaman?tab=diajukan')->assertOk();
         $this->get('/admin/pesanan?tab=baru')->assertOk();
@@ -185,10 +176,10 @@ class AdminDashboardWidgetsTest extends TestCase
 
         $widget = Livewire::test(AdminActions::class);
         $this->assertSame('orders', $widget->instance()->activeTab);
-        $this->assertSame(['loans' => 0, 'orders' => 1, 'installments' => 0, 'withdrawals' => 0], $widget->instance()->counts);
+        $this->assertSame(['loans' => 0, 'orders' => 1, 'withdrawals' => 0], $widget->instance()->counts);
         $widget->assertDontSee('Lihat semua (1)');
         $widget->call('selectTab', 'loans')->assertSee('Tidak ada pengajuan yang perlu diproses');
-        $widget->call('selectTab', 'installments')->assertSee('Tidak ada angsuran yang lewat jatuh tempo');
+        $widget->call('selectTab', 'withdrawals')->assertSee('Tidak ada pengajuan tarik yang menunggu');
 
         for ($number = 0; $number < 4; $number++) {
             $this->order($member);
@@ -201,7 +192,7 @@ class AdminDashboardWidgetsTest extends TestCase
         $this->assertSame('loans', $empty->instance()->activeTab);
         $empty->assertSee('Tidak ada pengajuan yang perlu diproses');
         $empty->call('selectTab', 'orders')->assertSee('Tidak ada pesanan baru');
-        $empty->call('selectTab', 'installments')->assertSee('Tidak ada angsuran yang lewat jatuh tempo');
+        $empty->call('selectTab', 'withdrawals')->assertSee('Tidak ada pengajuan tarik yang menunggu');
     }
 
     public function test_withdrawal_action_tab_and_navigation_badge_only_count_pending_applications(): void

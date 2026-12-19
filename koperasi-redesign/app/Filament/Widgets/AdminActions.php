@@ -11,7 +11,7 @@ use Filament\Widgets\Widget;
 
 class AdminActions extends Widget
 {
-    private const TABS = ['loans', 'orders', 'installments', 'withdrawals'];
+    private const TABS = ['loans', 'orders', 'withdrawals'];
 
     protected static ?int $sort = 1;
 
@@ -21,8 +21,8 @@ class AdminActions extends Widget
 
     public string $activeTab = 'loans';
 
-    /** @var array{loans: int, orders: int, installments: int, withdrawals: int} */
-    public array $counts = ['loans' => 0, 'orders' => 0, 'installments' => 0, 'withdrawals' => 0];
+    /** @var array{loans: int, orders: int, withdrawals: int} */
+    public array $counts = ['loans' => 0, 'orders' => 0, 'withdrawals' => 0];
 
     /** @var array<int, array{primary: string, secondary: string, amount: int, url: string}> */
     public array $items = [];
@@ -71,12 +71,6 @@ class AdminActions extends Widget
                     'icon' => Heroicon::OutlinedShoppingBag,
                     'empty' => 'Tidak ada pesanan baru',
                     'all_url' => PesananResource::getUrl('index', ['tab' => 'baru']),
-                ],
-                'installments' => [
-                    'label' => 'Angsuran lewat jatuh tempo',
-                    'icon' => Heroicon::OutlinedClock,
-                    'empty' => 'Tidak ada angsuran yang lewat jatuh tempo',
-                    'all_url' => PinjamanResource::getUrl('index', ['tab' => 'berjalan']),
                 ],
                 'withdrawals' => [
                     'label' => 'Pengajuan tarik',

@@ -442,7 +442,8 @@ class AdminLoansTest extends TestCase
         $this->admin();
         $this->get('/admin/pinjaman')->assertOk()
             ->assertDontSeeHtml('class="primkop-payroll-nav"')
-            ->assertSee('fi-global-search-ctn')
+            ->assertDontSee('fi-global-search-ctn', false)
+            ->assertSee('fi-ta-search-field', false)
             ->assertSee('fi-layout-sidebar-toggle-btn', false);
         $loan = $this->approveLoan($this->loan());
         app(AdminLoans::class)->disburse($loan);

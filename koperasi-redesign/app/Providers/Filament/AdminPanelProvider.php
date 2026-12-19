@@ -35,7 +35,6 @@ use App\Http\Responses\AdminLogoutResponse;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
-use Filament\Enums\GlobalSearchPosition;
 use Filament\Enums\UserMenuPosition;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -92,7 +91,7 @@ class AdminPanelProvider extends PanelProvider
             ->collapsedSidebarWidth('4.5rem')
             ->topbar(fn (): bool => auth()->user()?->isLoanOfficer() ?? false)
             ->topbarLivewireComponent(AdminTopbar::class)
-            ->globalSearch(position: GlobalSearchPosition::Sidebar)
+            ->globalSearch(false)
             ->userMenu(position: UserMenuPosition::Sidebar)
             // The queue script uses Filament's Echo factory after checking Reverb availability.
             ->broadcasting(false)
