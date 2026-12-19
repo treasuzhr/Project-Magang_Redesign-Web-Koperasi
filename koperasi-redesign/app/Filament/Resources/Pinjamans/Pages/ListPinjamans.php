@@ -4,7 +4,6 @@ namespace App\Filament\Resources\Pinjamans\Pages;
 
 use App\Filament\Concerns\RefreshesAdminQueueTable;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
-use App\Models\Pinjaman;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
@@ -33,7 +32,7 @@ class ListPinjamans extends ListRecords
 
     public function getTabs(): array
     {
-        $counts = Pinjaman::query()->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status')->all();
+        $counts = PinjamanResource::getEloquentQuery()->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status')->all();
 
         return ['diajukan' => Tab::make('Perlu diproses')->icon(Heroicon::OutlinedDocumentText)->badge($counts['diajukan'] ?? 0)->badgeColor('warning')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'diajukan')),
             'disetujui' => Tab::make('Siap dicairkan')->icon(Heroicon::OutlinedBanknotes)->badge($counts['disetujui'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'disetujui')),

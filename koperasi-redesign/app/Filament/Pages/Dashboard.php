@@ -15,6 +15,11 @@ class Dashboard extends \Filament\Pages\Dashboard
 
     protected static ?string $navigationLabel = 'Dashboard';
 
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->role === 'admin';
+    }
+
     public function getColumns(): int|array
     {
         return ['default' => 1, 'lg' => 2];

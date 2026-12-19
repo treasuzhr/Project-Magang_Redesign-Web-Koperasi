@@ -6,14 +6,30 @@ const key = 'primkop.admin.berita.v1.7.baru';
 
 function openForm(storage, initialState = {}, draftKey = key) {
     const form = new EventTarget();
-    const browser = Object.assign(new EventTarget(), { setTimeout, clearTimeout });
+    const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const browser = Object.assign(new EventTarget(), { document, setTimeout, clearTimeout });
+    const title = Object.assign(new EventTarget(), { value: initialState.judul ?? '' });
+    let updateEditor;
+    let editorContent;
+    const editor = {
+        on(event, callback) {
+            assert.equal(event, 'update');
+            updateEditor = callback;
+        },
+        getJSON: () => editorContent,
+    };
+    const editorField = { dataset: { richEditorKey: 'form.isi' } };
+    form.querySelector = selector => ({
+        '[data-news-draft-title]': title,
+        '[data-news-draft-editor] [data-rich-editor-key]': editorField,
+    })[selector];
+    browser.Alpine = { $data: () => ({ getEditor: () => editor }) };
     const restore = new EventTarget();
     const discard = new EventTarget();
     const prompt = {
         dataset: { newsDraft: draftKey },
         hidden: true,
         closest: () => form,
-        contains: () => false,
         querySelector: (selector) => selector.includes('restore') ? restore : discard,
     };
     const state = structuredClone(initialState);
@@ -40,11 +56,22 @@ function openForm(storage, initialState = {}, draftKey = key) {
     return {
         prompt, state, wire,
         edit(values) {
-            form.dispatchEvent(new Event('input'));
             Object.assign(state, values);
             watch();
         },
-        close: () => browser.dispatchEvent(new Event('pagehide')),
+        typeTitle(value) {
+            title.value = value;
+            title.dispatchEvent(new Event('input'));
+        },
+        typeEditor(content) {
+            editorContent = content;
+            updateEditor({ editor });
+        },
+        hide(state = 'hidden') {
+            document.visibilityState = state;
+            document.dispatchEvent(new Event('visibilitychange'));
+        },
+        close: (event = 'pagehide') => browser.dispatchEvent(new Event(event)),
         restore: () => restore.dispatchEvent(new Event('click')),
         discard: () => discard.dispatchEvent(new Event('click')),
     };
@@ -112,4 +139,51 @@ test('reverting all edits removes the draft created by the current form', () => 
     form.edit({ judul: 'Judul server' });
     form.close();
     assert.equal(storage.getItem(key), null);
+});
+
+test('a hidden tab persists Livewire-only changes, while a visible tab does not flush', () => {
+    const storage = createStorage();
+    const form = openForm(storage, { judul: null, isi: null });
+    const isi = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Isi dari state' }] }] };
+    form.edit({ judul: 'Judul dari state', isi });
+    form.hide('visible');
+    assert.equal(storage.getItem(key), null);
+
+    form.hide();
+    assert.deepEqual(JSON.parse(storage.getItem(key)), { judul: 'Judul dari state', isi });
+    assert.equal(openForm(storage).prompt.hidden, false);
+});
+
+test('beforeunload persists unblurred title and formatted editor content before Livewire updates', () => {
+    const storage = createStorage();
+    const form = openForm(storage, { judul: null, isi: null });
+    const isi = { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Subjudul' }] }] };
+    form.typeTitle('Judul belum blur');
+    form.typeEditor(isi);
+    assert.equal(form.state.isi, null);
+
+    form.close('beforeunload');
+    assert.deepEqual(JSON.parse(storage.getItem(key)), { judul: 'Judul belum blur', isi });
+    assert.equal(openForm(storage).prompt.hidden, false);
+});
+
+test('initializing an untouched rich editor does not create a draft', () => {
+    const storage = createStorage();
+    const form = openForm(storage, { judul: null, isi: null });
+    form.edit({ isi: { type: 'doc', content: [{ type: 'paragraph', content: [] }] } });
+    form.close();
+    assert.equal(storage.getItem(key), null);
+});
+
+test('an edit draft reopens only for its own account and article', () => {
+    const storage = createStorage();
+    const articleKey = 'primkop.admin.berita.v1.7.12';
+    const form = openForm(storage, { judul: 'Judul awal' }, articleKey);
+    form.edit({ judul: 'Draf suntingan' });
+    form.close();
+
+    assert.equal(openForm(storage, { judul: 'Judul awal' }, articleKey).prompt.hidden, false);
+    assert.equal(openForm(storage, {}, 'primkop.admin.berita.v1.7.13').prompt.hidden, true);
+    assert.equal(openForm(storage, {}, 'primkop.admin.berita.v1.8.12').prompt.hidden, true);
+    assert.equal(openForm(storage).prompt.hidden, true);
 });

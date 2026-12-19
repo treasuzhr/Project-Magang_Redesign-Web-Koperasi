@@ -12,7 +12,7 @@ class RequirePasswordChange
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if ($user && ($user->role !== 'admin' && ($user->role !== 'anggota' || ! $user->anggota()->where('status', 'aktif')->exists()))) {
+        if ($user && ! $user->hasStaffAccess() && ($user->role !== 'anggota' || ! $user->anggota()->where('status', 'aktif')->exists())) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

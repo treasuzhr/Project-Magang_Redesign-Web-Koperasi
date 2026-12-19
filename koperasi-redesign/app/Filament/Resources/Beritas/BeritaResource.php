@@ -67,6 +67,7 @@ class BeritaResource extends AdminResource
                 ->viewData(fn (?Berita $record): array => ['draftKey' => 'primkop.admin.berita.v1.'.auth()->id().'.'.($record?->getKey() ?? 'baru')])
                 ->columnSpanFull(),
             TextInput::make('judul')->label('Judul')->required()->maxLength(255)->live(onBlur: true)
+                ->extraInputAttributes(['data-news-draft-title' => true])
                 ->afterStateUpdated(fn (Set $set, ?string $state, string $operation) => $operation === 'create'
                     ? $set('slug', app(AdminNews::class)->uniqueSlug($state ?? ''))
                     : null),
@@ -76,6 +77,7 @@ class BeritaResource extends AdminResource
                     ->helperText('Dibuat otomatis dari judul. Anda dapat mengubahnya saat membuat berita.'),
             ])->collapsed()->columnSpanFull(),
             RichEditor::make('isi')->label('Isi')
+                ->extraAttributes(['data-news-draft-editor' => true])
                 ->toolbarButtons([['h2', 'h3', 'bold', 'italic'], ['bulletList', 'orderedList', 'blockquote', 'link', 'attachFiles'], ['undo', 'redo']])
                 ->json(false)
                 ->fileAttachmentsDisk('public')

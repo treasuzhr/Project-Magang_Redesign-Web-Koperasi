@@ -13,6 +13,8 @@ class PinjamanJenis extends Model
 
     public const KODE = ['toko', 'usipa', 'usipa_khusus'];
 
+    public const USP_KHUSUS = 'usipa_khusus';
+
     protected function casts(): array
     {
         return [

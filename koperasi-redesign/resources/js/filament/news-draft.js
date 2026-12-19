@@ -17,6 +17,20 @@ function snapshot(data) {
     return result;
 }
 
+function signature(data) {
+    const fields = { ...data };
+    const content = fields.isi;
+    const nodes = content?.content;
+    // Filament can initialize an untouched empty editor as a paragraph instead of null.
+    const blankParagraph = Array.isArray(nodes) && nodes.length === 1
+        && nodes[0]?.type === 'paragraph' && !nodes[0].content?.length;
+    const emptyDocument = content?.type === 'doc' && (nodes == null || nodes.length === 0 || blankParagraph);
+    if (content == null || content === '' || content === '<p></p>' || emptyDocument) {
+        delete fields.isi;
+    }
+    return JSON.stringify(fields);
+}
+
 export function attachNewsDraft(prompt, wire, storage, browser) {
     const key = prompt.dataset.newsDraft;
     const form = prompt.closest('form');
@@ -24,10 +38,10 @@ export function attachNewsDraft(prompt, wire, storage, browser) {
         return;
     }
 
-    const current = () => JSON.stringify(snapshot(wire.$get('data') ?? {}));
-    let baseline = current();
+    const readState = () => snapshot(wire.$get('data') ?? {});
+    const captured = new Map();
+    let baseline = signature(readState());
     let pending;
-    let edited = false;
     let restoring = false;
     let timer;
     let written;
@@ -44,17 +58,26 @@ export function attachNewsDraft(prompt, wire, storage, browser) {
 
     function flush() {
         browser.clearTimeout(timer);
-        if (!edited || restoring) {
+        if (restoring) {
             return;
         }
 
-        const state = current();
+        const fields = readState();
+        for (const [field, update] of captured) {
+            if (JSON.stringify(fields[field]) === update.previous) {
+                fields[field] = update.value;
+            } else {
+                // Livewire has since synchronized the field or replaced it with a newer value.
+                captured.delete(field);
+            }
+        }
+        const state = JSON.stringify(fields);
         if (state === written) {
             return;
         }
 
         try {
-            if (state === baseline) {
+            if (signature(fields) === baseline) {
                 if (written !== undefined && storage.getItem(key) === written) {
                     storage.removeItem(key);
                     written = undefined;
@@ -71,8 +94,8 @@ export function attachNewsDraft(prompt, wire, storage, browser) {
 
     function clear() {
         browser.clearTimeout(timer);
-        baseline = current();
-        edited = false;
+        captured.clear();
+        baseline = signature(readState());
         prompt.hidden = true;
         pending = undefined;
         written = undefined;
@@ -83,24 +106,43 @@ export function attachNewsDraft(prompt, wire, storage, browser) {
         }
     }
 
-    for (const eventName of ['input', 'change', 'pointerdown', 'keydown']) {
-        form.addEventListener(eventName, (event) => {
-            if (!prompt.contains(event.target)) {
-                edited = true;
-            }
-        }, true);
-    }
-
-    wire.$watch('data', () => {
-        if (!edited) {
-            baseline = current();
-            return;
-        }
-
+    function schedule() {
         browser.clearTimeout(timer);
         timer = browser.setTimeout(flush, 250);
+    }
+
+    function capture(field, value) {
+        captured.set(field, { previous: JSON.stringify(readState()[field]), value });
+        schedule();
+    }
+
+    const title = form.querySelector('[data-news-draft-title]');
+    title?.addEventListener('input', () => capture('judul', title.value));
+
+    const editorField = form.querySelector('[data-news-draft-editor] [data-rich-editor-key]');
+    if (editorField) {
+        const connectEditor = () => {
+            const editor = browser.Alpine?.$data(editorField)?.getEditor?.();
+            if (!editor) {
+                return false;
+            }
+            editor.on('update', ({ editor }) => capture('isi', editor.getJSON()));
+            return true;
+        };
+        if (!connectEditor()) {
+            const loaded = `schema-component-${wire.$id}-${editorField.dataset.richEditorKey}-loaded`;
+            browser.addEventListener(loaded, connectEditor, { once: true });
+        }
+    }
+
+    wire.$watch('data', schedule);
+    browser.document.addEventListener('visibilitychange', () => {
+        if (browser.document.visibilityState === 'hidden') {
+            flush();
+        }
     });
     browser.addEventListener('pagehide', flush);
+    browser.addEventListener('beforeunload', flush);
     wire.$el.addEventListener('berita-draft-saved', clear);
 
     const restore = prompt.querySelector('[data-news-draft-restore]');
@@ -114,6 +156,7 @@ export function attachNewsDraft(prompt, wire, storage, browser) {
         pending = undefined;
         prompt.hidden = true;
         restoring = true;
+        captured.clear();
 
         const state = wire.$get('data');
         const fieldsToSync = ['judul', 'is_published'].filter(
@@ -134,7 +177,6 @@ export function attachNewsDraft(prompt, wire, storage, browser) {
                 wire.$set(`data.${field}`, value, false);
             }
             restoring = false;
-            edited = true;
         }
     });
     discard.addEventListener('click', clear);

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Pinjamans\RelationManagers;
 
 use App\AdminLoans;
+use App\LoanWorkflow;
 use App\Models\Angsuran;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -23,12 +24,12 @@ class AngsuransRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        return auth()->user()?->role !== 'admin';
+        return ! LoanWorkflow::canRecordPayment(auth()->user());
     }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return auth()->user()?->role === 'admin';
+        return LoanWorkflow::canView($ownerRecord, auth()->user());
     }
 
     #[On('loan-updated')]
@@ -51,14 +52,14 @@ class AngsuransRelationManager extends RelationManager
             ->emptyStateDescription('Jadwal akan tersedia setelah pengajuan pinjaman disetujui.')
             ->defaultSort('angsuran_ke')->recordActions([
             Action::make('markPaid')->label('Tandai lunas')->schema($dateField)
-                ->visible(fn (Angsuran $record): bool => $record->status !== 'lunas' && $this->getOwnerRecord()->status === 'berjalan')
+                ->visible(fn (Angsuran $record): bool => ! $this->isReadOnly() && $record->status !== 'lunas' && $this->getOwnerRecord()->status === 'berjalan')
                 ->action(function (Angsuran $record, array $data): void {
                     app(AdminLoans::class)->markPaid($this->getOwnerRecord(), [$record->id], $data['tanggal_bayar']);
                 })
                 ->after(fn () => $this->dispatch('loan-updated'))->successNotificationTitle('Angsuran ditandai lunas.'),
         ])->toolbarActions([
             BulkAction::make('markPaid')->label('Tandai lunas')->schema($dateField)
-                ->visible(fn (): bool => $this->getOwnerRecord()->status === 'berjalan')
+                ->visible(fn (): bool => ! $this->isReadOnly() && $this->getOwnerRecord()->status === 'berjalan')
                 ->action(function (Collection $records, array $data): void {
                     app(AdminLoans::class)->markPaid($this->getOwnerRecord(), $records->modelKeys(), $data['tanggal_bayar']);
                 })

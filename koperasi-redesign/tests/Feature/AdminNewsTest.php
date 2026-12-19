@@ -64,6 +64,8 @@ class AdminNewsTest extends TestCase
         $prefix = 'primkop.admin.berita.v1.'.auth()->id().'.';
         $create = Livewire::test(CreateBerita::class)
             ->assertSeeHtml('data-news-draft="'.$prefix.'baru"')
+            ->assertSeeHtml('data-news-draft-title')
+            ->assertSeeHtml('data-news-draft-editor')
             ->assertSee('Pulihkan draf')
             ->call('create')->assertHasFormErrors(['judul'])
             ->assertNotDispatched('berita-draft-saved');

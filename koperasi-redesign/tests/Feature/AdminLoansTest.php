@@ -43,10 +43,10 @@ class AdminLoansTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin', 'must_change_password' => false]));
     }
 
-    private function loan(): Pinjaman
+    private function loan(string $code = 'usipa'): Pinjaman
     {
         $member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
-        $kind = PinjamanJenis::firstOrCreate(['kode' => 'usipa'], ['nama' => 'Unit Simpan Pinjam', 'bunga_persen_per_bulan' => 1, 'plafon_maks' => 50000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => false]);
+        $kind = PinjamanJenis::firstOrCreate(['kode' => $code], ['nama' => $code === 'usipa' ? 'Unit Simpan Pinjam' : $code, 'bunga_persen_per_bulan' => 1, 'plafon_maks' => 50000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => $code === PinjamanJenis::USP_KHUSUS]);
 
         return $member->pinjamans()->create(['pinjaman_jenis_id' => $kind->id, 'kode' => fake()->unique()->numerify('ADM-########'), 'jumlah' => 1000001, 'tenor_bulan' => 3, 'bunga_persen_per_bulan' => '1.0000', 'metode_bayar' => 'potong_gaji', 'status' => 'diajukan', 'tanggal_pengajuan' => '2026-01-01']);
     }
@@ -67,7 +67,7 @@ class AdminLoansTest extends TestCase
         $inside = $this->loan();
         $outside = $this->loan();
         $outside->update(['tanggal_pengajuan' => '2026-01-02']);
-        $approved = app(AdminLoans::class)->approve($this->loan());
+        $approved = $this->approveLoan($this->loan());
 
         $queue = Livewire::test(ListPinjamans::class)
             ->filterTable('tanggal_pengajuan', ['dari' => '2026-01-01', 'sampai' => '2026-01-01'])
@@ -85,7 +85,14 @@ class AdminLoansTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-01-31'));
         $this->admin();
         $loan = $this->loan();
-        Livewire::test(ListPinjamans::class)->searchTable($loan->anggota->user->nip)->assertCanSeeTableRecords([$loan])->callTableAction('approve', $loan)->assertHasNoTableActionErrors();
+        $admin = auth()->user();
+        $this->actingAs($this->loanOfficer('juru_bayar'));
+        Livewire::test(ListPinjamans::class)->searchTable($loan->anggota->user->nip)
+            ->assertCanSeeTableRecords([$loan])->callTableAction('verify', $loan)->assertHasNoTableActionErrors();
+        $this->assertSame('diajukan', $loan->fresh()->status);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
+        Livewire::test(ListPinjamans::class)->callTableAction('approve', $loan)->assertHasNoTableActionErrors();
+        $this->actingAs($admin);
         $this->assertSame('disetujui', $loan->fresh()->status);
         $this->assertSame('2026-01-31', $loan->fresh()->tanggal_disetujui->toDateString());
         $this->assertSame(0, $loan->angsurans()->count());
@@ -108,16 +115,21 @@ class AdminLoansTest extends TestCase
         $this->travelBack();
     }
 
-    public function test_admin_can_approve_and_disburse_from_the_loan_queue(): void
+    public function test_unit_head_can_approve_and_admin_can_disburse_from_the_loan_queue(): void
     {
         $this->admin();
         $loan = $this->loan();
         Event::fake([MemberDataChanged::class]);
 
-        $queue = Livewire::test(ListPinjamans::class)
+        $admin = auth()->user();
+        $this->actingAs($this->loanOfficer('juru_bayar'));
+        app(AdminLoans::class)->verify($loan);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
+        Livewire::test(ListPinjamans::class)
             ->callTableAction('approve', $loan)
-            ->assertNotified('Pengajuan disetujui.')
-            ->set('activeTab', 'disetujui');
+            ->assertNotified('Pengajuan disetujui.');
+        $this->actingAs($admin);
+        $queue = Livewire::test(ListPinjamans::class)->set('activeTab', 'disetujui');
 
         $this->assertSame('disetujui', $loan->refresh()->status);
         $queue->assertTableActionVisible('disburse', $loan)
@@ -140,7 +152,7 @@ class AdminLoansTest extends TestCase
     public function test_disbursement_validation_is_visible_when_the_queue_cannot_disburse_a_loan(): void
     {
         $this->admin();
-        $loan = app(AdminLoans::class)->approve($this->loan());
+        $loan = $this->approveLoan($this->loan());
         $schedule = app(LoanSimulator::class)->schedule($loan->jumlah, $loan->tenor_bulan, $loan->bunga_persen_per_bulan, CarbonImmutable::today());
         $loan->angsurans()->create($schedule[0]);
 
@@ -160,8 +172,11 @@ class AdminLoansTest extends TestCase
         $service = app(AdminLoans::class);
         $this->assertInvalid(fn () => $service->disburse($loan), 'status');
         $this->assertInvalid(fn () => $service->reject($loan, '  '), 'catatan_admin');
-        $service->approve($loan);
+        $admin = auth()->user();
+        $this->approveLoan($loan);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         $this->assertInvalid(fn () => $service->approve($loan), 'status');
+        $this->actingAs($admin);
         $this->assertInvalid(fn () => $service->reject($loan, 'Terlambat'), 'status');
         $service->disburse($loan);
         $before = $loan->angsurans()->get()->toArray();
@@ -171,6 +186,7 @@ class AdminLoansTest extends TestCase
         Livewire::test(ListPinjamans::class)->callTableAction('reject', $rejected, ['catatan_admin' => 'Dokumen belum lengkap'])->assertHasNoTableActionErrors();
         $this->assertSame('ditolak', $rejected->fresh()->status);
         $this->assertSame('Dokumen belum lengkap', $rejected->fresh()->catatan_admin);
+        $this->actingAs($this->loanOfficer('kepala_unit', $rejected->jenis));
         $this->assertInvalid(fn () => $service->approve($rejected), 'status');
         $this->assertSame(0, $rejected->angsurans()->count());
     }
@@ -180,7 +196,7 @@ class AdminLoansTest extends TestCase
         $this->admin();
         $loan = $this->loan();
         $service = app(AdminLoans::class);
-        $service->approve($loan);
+        $this->approveLoan($loan);
         $service->disburse($loan);
         $first = $loan->angsurans()->firstOrFail();
         Livewire::test(AngsuransRelationManager::class, ['ownerRecord' => $loan, 'pageClass' => ViewPinjaman::class])
@@ -190,7 +206,7 @@ class AdminLoansTest extends TestCase
         $this->assertSame('berjalan', $loan->fresh()->status);
         $this->assertInvalid(fn () => $service->markPaid($loan, [$first->id], today()->toDateString()), 'ids');
         $other = $this->loan();
-        $service->approve($other);
+        $this->approveLoan($other);
         $service->disburse($other);
         $this->assertInvalid(fn () => $service->markPaid($loan, [$other->angsurans()->firstOrFail()->id], today()->toDateString()), 'ids');
         $remaining = $loan->angsurans()->where('status', '!=', 'lunas')->get();
@@ -207,7 +223,7 @@ class AdminLoansTest extends TestCase
     {
         $this->admin();
         $loan = $this->loan();
-        app(AdminLoans::class)->approve($loan);
+        $this->approveLoan($loan);
         $rows = (new LoanSimulator)->schedule($loan->jumlah, $loan->tenor_bulan, $loan->bunga_persen_per_bulan, CarbonImmutable::today());
         $this->mock(LoanSimulator::class)->shouldReceive('schedule')->once()->andReturn([$rows[0], $rows[0]]);
         try {
@@ -240,5 +256,78 @@ class AdminLoansTest extends TestCase
         }
         $this->expectException(HttpException::class);
         app(AdminLoans::class)->approve($loan);
+    }
+
+    public function test_special_loan_requires_all_three_reviewers_and_keeps_other_units_out(): void
+    {
+        $this->withoutVite();
+        $this->admin();
+        $ordinary = $this->loan();
+        $special = $this->loan(PinjamanJenis::USP_KHUSUS);
+        $service = app(AdminLoans::class);
+        Event::fake([MemberDataChanged::class]);
+
+        Livewire::test(ListPinjamans::class)->assertTableActionHidden('approve', $special);
+        $payer = $this->loanOfficer('juru_bayar');
+        $wrongHead = $this->loanOfficer('kepala_unit', $ordinary->jenis);
+        $rightHead = $this->loanOfficer('kepala_unit', $special->jenis);
+        $chair = $this->loanOfficer('ketua_primkop');
+
+        $this->actingAs($chair);
+        $this->assertInvalid(fn () => $service->approve($special), 'status');
+        Livewire::test(ListPinjamans::class)->assertCanSeeTableRecords([$special])->assertCanNotSeeTableRecords([$ordinary]);
+
+        $this->actingAs($payer);
+        $this->get('/admin/pinjaman')->assertOk();
+        $this->get('/admin/anggota')->assertForbidden();
+        $this->get('/admin')->assertForbidden();
+        Livewire::test(ListPinjamans::class)->assertCanSeeTableRecords([$ordinary, $special])
+            ->callTableAction('verify', $special)->assertHasNoTableActionErrors();
+        $this->assertSame($payer->id, $special->refresh()->diperiksa_oleh);
+        $this->assertInvalid(fn () => $service->verify($special), 'status');
+
+        $this->actingAs($wrongHead);
+        $this->get('/admin/pinjaman/'.$special->id)->assertNotFound();
+        $this->get(route('admin.pinjaman.akad', $special))->assertForbidden();
+        try {
+            $service->approve($special);
+            $this->fail('Kepala Unit lain tidak boleh menyetujui pengajuan.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+
+        $this->actingAs($rightHead);
+        $service->approve($special);
+        $this->assertSame('diajukan', $special->status);
+        $this->assertSame($rightHead->id, $special->disetujui_unit_oleh);
+        Event::assertNotDispatched(MemberDataChanged::class);
+
+        $this->actingAs($chair);
+        $service->approve($special);
+        $this->assertSame('disetujui', $special->status);
+        $this->assertSame($chair->id, $special->disetujui_ketua_oleh);
+        Event::assertDispatched(MemberDataChanged::class, fn (MemberDataChanged $event): bool => $event->type === 'loan.disetujui' && $event->id === $special->id);
+    }
+
+    public function test_payroll_officer_can_log_in_and_record_a_confirmed_installment(): void
+    {
+        $this->admin();
+        $loan = $this->approveLoan($this->loan());
+        app(AdminLoans::class)->disburse($loan);
+        $payer = $this->loanOfficer('juru_bayar');
+        auth()->logout();
+
+        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])
+            ->post('/login', ['member_id' => $payer->nip, 'password' => 'password', 'captcha' => 'ABC123'])
+            ->assertRedirect('/admin/pinjaman');
+        $this->assertAuthenticatedAs($payer);
+        $first = $loan->angsurans()->orderBy('angsuran_ke')->firstOrFail();
+        Livewire::test(AngsuransRelationManager::class, ['ownerRecord' => $loan, 'pageClass' => ViewPinjaman::class])
+            ->callTableAction('markPaid', $first, ['tanggal_bayar' => today()->toDateString()])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame($payer->id, $first->refresh()->dicatat_oleh);
+        $this->assertSame('lunas', $first->status);
+        $this->assertSame(666668, app(MemberOverview::class)->loanSummary($loan->anggota)['active_remaining']);
     }
 }

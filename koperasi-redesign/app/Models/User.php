@@ -13,16 +13,29 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['nip', 'name', 'email', 'password', 'role', 'must_change_password'])]
+#[Fillable(['nip', 'name', 'email', 'password', 'role', 'must_change_password', 'unit_pinjaman_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
     public function canAccessPanel(Panel $panel): bool
     {
-        return $panel->getId() === 'admin' && $this->role === 'admin';
+        return $panel->getId() === 'admin' && $this->hasStaffAccess();
     }
 
-    public const ROLES = ['anggota', 'admin'];
+    public const LOAN_OFFICER_ROLES = ['juru_bayar', 'kepala_unit', 'ketua_primkop'];
+
+    public const ROLES = ['anggota', 'admin', ...self::LOAN_OFFICER_ROLES];
+
+    public function isLoanOfficer(): bool
+    {
+        return in_array($this->role, self::LOAN_OFFICER_ROLES, true)
+            && ($this->role !== 'kepala_unit' || $this->unit_pinjaman_id !== null);
+    }
+
+    public function hasStaffAccess(): bool
+    {
+        return $this->role === 'admin' || $this->isLoanOfficer();
+    }
 
     public function anggota(): HasOne
     {

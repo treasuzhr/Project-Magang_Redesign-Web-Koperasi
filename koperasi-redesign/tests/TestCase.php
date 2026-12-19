@@ -2,8 +2,11 @@
 
 namespace Tests;
 
+use App\AdminLoans;
 use App\Models\Anggota;
 use App\Models\Berita;
+use App\Models\Pinjaman;
+use App\Models\PinjamanJenis;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Auth;
@@ -11,6 +14,32 @@ use Illuminate\Support\Str;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function loanOfficer(string $role, ?PinjamanJenis $kind = null): User
+    {
+        return User::factory()->create([
+            'role' => $role,
+            'unit_pinjaman_id' => $kind?->id,
+            'must_change_password' => false,
+        ]);
+    }
+
+    protected function approveLoan(Pinjaman $loan): Pinjaman
+    {
+        $original = auth()->user();
+        $service = app(AdminLoans::class);
+        $this->actingAs($this->loanOfficer('juru_bayar'));
+        $service->verify($loan);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
+        $service->approve($loan);
+        if ($loan->jenis->kode === PinjamanJenis::USP_KHUSUS) {
+            $this->actingAs($this->loanOfficer('ketua_primkop'));
+            $service->approve($loan);
+        }
+        $this->actingAs($original);
+
+        return $loan;
+    }
+
     protected function seedNewsArticles(array $articles): void
     {
         Berita::query()->delete();

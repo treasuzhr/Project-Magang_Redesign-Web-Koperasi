@@ -37,7 +37,7 @@ class EnforceSessionLifetime
             return $next($request);
         }
 
-        $idleMinutes = $user->role === 'admin'
+        $idleMinutes = $user->hasStaffAccess()
             ? (int) config('session.idle_timeout_admin', 60)
             : (int) config('session.idle_timeout_member', 120);
         $absoluteMinutes = (int) config('session.absolute_timeout', 480);

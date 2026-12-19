@@ -147,6 +147,14 @@ class MemberLoanDatabaseTest extends TestCase
         }
     }
 
+    public function test_seeded_loan_types_use_the_confirmed_usipa_limits(): void
+    {
+        $this->seed(CooperativeDemoSeeder::class);
+
+        $this->assertDatabaseHas('pinjaman_jenis', ['kode' => 'usipa', 'plafon_maks' => 15000000, 'tenor_maks' => 10]);
+        $this->assertDatabaseHas('pinjaman_jenis', ['kode' => 'usipa_khusus', 'plafon_maks' => 100000000, 'tenor_maks' => 36]);
+    }
+
     public function test_seeded_demo_login_list_detail_and_dashboard_totals_agree(): void
     {
         $this->seed(CooperativeDemoSeeder::class);

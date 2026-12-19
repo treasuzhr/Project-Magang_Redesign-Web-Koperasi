@@ -72,7 +72,7 @@ class AdminWorkflowTest extends TestCase
         Livewire::test(ListDokumens::class)->set('activeTab', 'draf')->call('updateTableColumnState', 'published', (string) $document->id, true);
         $jenis = PinjamanJenis::where('kode', 'usipa')->firstOrFail();
         $loan = Pinjaman::create(['anggota_id' => $member->id, 'pinjaman_jenis_id' => $jenis->id, 'kode' => 'UJI-ADMIN-CAIR', 'jumlah' => 12000000, 'tenor_bulan' => 12, 'bunga_persen_per_bulan' => $jenis->bunga_persen_per_bulan, 'metode_bayar' => 'potong_gaji', 'status' => 'diajukan', 'tanggal_pengajuan' => today()]);
-        app(AdminLoans::class)->approve($loan);
+        $this->approveLoan($loan);
         app(AdminLoans::class)->disburse($loan);
         $this->assertSame(today()->toDateString(), $loan->tanggal_pencairan->toDateString());
         $order = $member->pesanans()->where('status', 'siap')->firstOrFail();

@@ -16,7 +16,9 @@
 .pc-sidebar::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .pc-search { display: flex; align-items: center; gap: 8px; min-width: 0; height: 48px; padding: 0 8px 0 14px; border: 1px solid var(--pc-line); border-radius: 99px; background: #fff; }
 .pc-search svg { width: 18px; height: 18px; color: var(--pc-muted); }
-.pc-search input { min-width: 0; flex: 1; border: 0; padding: 0; outline-offset: 2px; background: transparent; color: var(--pc-forest); font: inherit; font-size: 12px; }
+.pc-search input { min-width: 0; flex: 1; border: 0; padding: 0; background: transparent; color: var(--pc-forest); font: inherit; font-size: 12px; }
+.product-catalog .pc-search input:focus { outline: none; box-shadow: none; }
+.pc-search:has(input:focus) { border-color: var(--pc-forest); }
 .product-catalog .pc-search-submit { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; appearance: none; border: 0; padding: 0; background: none; box-shadow: none; cursor: pointer; }
 .product-catalog .pc-search-submit:hover svg { color: var(--pc-forest); }
 .pc-filter-body { padding-top: 26px; }

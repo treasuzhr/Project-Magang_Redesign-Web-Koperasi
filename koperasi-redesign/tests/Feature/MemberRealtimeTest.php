@@ -112,7 +112,7 @@ class MemberRealtimeTest extends TestCase
         $rejected = $this->loan($member, 'PINJAMAN-TOLAK');
         $this->actingAs($this->admin());
         $service = app(AdminLoans::class);
-        $service->approve($loan);
+        $this->approveLoan($loan);
         $service->disburse($loan);
         $installments = $loan->angsurans()->orderBy('angsuran_ke')->pluck('id')->all();
         $service->markPaid($loan, [$installments[0]], today()->toDateString());

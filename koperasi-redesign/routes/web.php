@@ -163,8 +163,11 @@ Route::get('/checkout', [CartController::class, 'showCheckout'])->middleware(Pre
 Route::post('/checkout', [CartController::class, 'store'])
     ->middleware([PreventPrivatePageCaching::class, 'auth', 'role:anggota', 'throttle:checkout'])->block(10, 10)->name('checkout.store');
 
+Route::get('/admin/pinjaman/{pinjaman}/akad', AdminLoanDocumentController::class)
+    ->middleware([PreventPrivatePageCaching::class, 'auth', RequirePasswordChange::class])
+    ->whereNumber('pinjaman')->name('admin.pinjaman.akad');
+
 Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin', RequirePasswordChange::class])->group(function () {
-    Route::get('/admin/pinjaman/{pinjaman}/akad', AdminLoanDocumentController::class)->whereNumber('pinjaman')->name('admin.pinjaman.akad');
     Route::get('/admin/produk-template.csv', AdminProductTemplateController::class)->name('admin.produk.template');
     Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)->name('admin.simpanan.template');
     Route::get('/admin/shu-template.csv', AdminShuTemplateController::class)->name('admin.shu.template');

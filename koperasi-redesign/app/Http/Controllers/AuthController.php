@@ -60,7 +60,7 @@ class AuthController extends Controller
             return back()->withErrors(['captcha' => 'Kode sudah kedaluwarsa, muat ulang gambar.'])->withInput($request->only('member_id'));
         }
         $authenticated = Auth::attemptWhen(['nip' => $nip, 'password' => $request->input('password')],
-            fn (User $user): bool => $user->role === 'admin' || ($user->role === 'anggota' && $user->anggota()->where('status', 'aktif')->exists()));
+            fn (User $user): bool => $user->hasStaffAccess() || ($user->role === 'anggota' && $user->anggota()->where('status', 'aktif')->exists()));
         if (! $authenticated) {
             RateLimiter::hit($nipKey, 900);
 
@@ -103,6 +103,10 @@ class AuthController extends Controller
 
     public static function dashboardRoute(User $user): string
     {
+        if ($user->isLoanOfficer()) {
+            return 'filament.admin.resources.pinjaman.index';
+        }
+
         return $user->role === 'admin' ? 'filament.admin.pages.dashboard' : 'anggota.dashboard';
     }
 

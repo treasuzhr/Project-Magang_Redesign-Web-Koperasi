@@ -30,7 +30,7 @@ class AkunSaya extends Page
 
     public static function canAccess(): bool
     {
-        return auth()->user()?->role === 'admin';
+        return auth()->user()?->hasStaffAccess() ?? false;
     }
 
     public function mount(): void

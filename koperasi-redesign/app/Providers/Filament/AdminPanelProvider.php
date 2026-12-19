@@ -31,6 +31,7 @@ use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\SetAdminLocale;
 use App\Http\Responses\AdminLogoutResponse;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
 use Filament\Http\Middleware\Authenticate;
@@ -69,6 +70,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->brandName('Primkop Admin')
             ->brandLogo(fn () => view('filament.admin.brand'))
+            ->homeUrl(fn (): string => auth()->user()?->isLoanOfficer() ? PinjamanResource::getUrl('index') : Dashboard::getUrl())
             ->brandLogoHeight('2.75rem')
             ->favicon(asset('favicon.svg'))
             ->darkMode(false)
@@ -92,7 +94,7 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListBeritas::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListDokumens::class)
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder->groups([
-                NavigationGroup::make('Utama')->collapsible(false)->items(Dashboard::getNavigationItems()),
+                NavigationGroup::make('Utama')->collapsible(false)->items(Dashboard::canAccess() ? Dashboard::getNavigationItems() : []),
                 NavigationGroup::make('Keuangan')->collapsible(false)->items([
                     ...(AnggotaResource::canAccess() ? array_map(fn (NavigationItem $item): NavigationItem => $item->icon(Heroicon::OutlinedUsers), AnggotaResource::getNavigationItems()) : []),
                     ...(SimpananTransaksiResource::canAccess() ? SimpananTransaksiResource::getNavigationItems() : []),
@@ -143,7 +145,7 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->authMiddleware([
-                RequireRole::class.':admin',
+                RequireRole::class.':'.implode(',', ['admin', ...User::LOAN_OFFICER_ROLES]),
                 RequirePasswordChange::class,
                 Authenticate::class,
             ], isPersistent: true);

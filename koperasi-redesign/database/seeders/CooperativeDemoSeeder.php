@@ -153,12 +153,11 @@ class CooperativeDemoSeeder extends Seeder
 
     private function seedLoans(Collection $members): void
     {
-        // Plafon, tenor, and USP Khusus interest: ganti sesuai konfirmasi pengurus.
-        // Owner supplied Toko 2% and Usipa Anggota 1% flat per month.
+        // Plafon dan tenor Toko masih memakai nilai demo.
         $types = [
             ['kode' => 'toko', 'nama' => 'Toko', 'bunga_persen_per_bulan' => '2.0000', 'plafon_maks' => 10000000, 'tenor_maks' => 12, 'butuh_dokumen_akad' => false],
-            ['kode' => 'usipa', 'nama' => 'Unit Simpan Pinjam', 'bunga_persen_per_bulan' => '1.0000', 'plafon_maks' => 50000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => false],
-            ['kode' => 'usipa_khusus', 'nama' => 'USP Khusus', 'bunga_persen_per_bulan' => '1.0000', 'plafon_maks' => 100000000, 'tenor_maks' => 60, 'butuh_dokumen_akad' => true],
+            ['kode' => 'usipa', 'nama' => 'Unit Simpan Pinjam', 'bunga_persen_per_bulan' => '1.0000', 'plafon_maks' => 15000000, 'tenor_maks' => 10, 'butuh_dokumen_akad' => false],
+            ['kode' => 'usipa_khusus', 'nama' => 'USP Khusus', 'bunga_persen_per_bulan' => '1.0000', 'plafon_maks' => 100000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => true],
         ];
         $kinds = collect($types)->mapWithKeys(fn (array $type): array => [$type['kode'] => PinjamanJenis::firstOrCreate(['kode' => $type['kode']], $type)]);
         for ($year = 2021; $year <= 2025; $year++) {

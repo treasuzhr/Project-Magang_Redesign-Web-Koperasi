@@ -411,7 +411,7 @@ class AdminCatalogTest extends TestCase
         $kind = PinjamanJenis::where('kode', 'usipa')->firstOrFail();
         $loan = $first->anggota->pinjamans()->create(['pinjaman_jenis_id' => $kind->id, 'kode' => 'VERIFIKASI-DEMO', 'jumlah' => 12000000, 'tenor_bulan' => 12, 'bunga_persen_per_bulan' => 1, 'metode_bayar' => 'potong_gaji', 'status' => 'diajukan', 'tanggal_pengajuan' => today()]);
         $loans = app(AdminLoans::class);
-        $loans->approve($loan);
+        $this->approveLoan($loan);
         $loans->disburse($loan);
         $loans->markPaid($loan, [$loan->angsurans()->firstOrFail()->id], today()->toDateString());
         $order = $first->anggota->pesanans()->where('status', 'baru')->firstOrFail();

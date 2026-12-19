@@ -8,6 +8,7 @@ use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
 use App\Filament\Resources\Pinjamans\Pages\ViewPinjaman;
 use App\Filament\Resources\Pinjamans\RelationManagers\AngsuransRelationManager;
 use App\Filament\Support\DateRangeFilter;
+use App\LoanWorkflow;
 use App\MemberOverview;
 use App\Models\Pinjaman;
 use BackedEnum;
@@ -23,6 +24,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 
@@ -42,18 +44,37 @@ class PinjamanResource extends AdminResource
 
     public static function getNavigationBadge(): ?string
     {
-        return (string) Pinjaman::query()->where('status', 'diajukan')->count();
+        return (string) static::getEloquentQuery()->where('status', 'diajukan')->count();
+    }
+
+    public static function canViewAny(): bool
+    {
+        return auth()->user()?->hasStaffAccess() ?? false;
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return LoanWorkflow::canView($record, auth()->user());
     }
 
     public static function workflowActions(): array
     {
         return [
-            Action::make('approve')->label('Setujui')->requiresConfirmation()->visible(fn (Pinjaman $record): bool => $record->status === 'diajukan')
-                ->action(fn (Pinjaman $record): Pinjaman => app(AdminLoans::class)->approve($record))->successNotificationTitle('Pengajuan disetujui.'),
-            Action::make('reject')->label('Tolak')->color('danger')->visible(fn (Pinjaman $record): bool => $record->status === 'diajukan')
+            Action::make('verify')->label('Selesai diperiksa')->requiresConfirmation()
+                ->visible(fn (Pinjaman $record): bool => LoanWorkflow::canAct($record, auth()->user(), 'juru_bayar'))
+                ->action(fn (Pinjaman $record): Pinjaman => app(AdminLoans::class)->verify($record))
+                ->successNotificationTitle('Pengajuan diteruskan ke Kepala Unit.'),
+            Action::make('approve')->label('Setujui')->requiresConfirmation()
+                ->visible(fn (Pinjaman $record): bool => LoanWorkflow::canAct($record, auth()->user(), 'kepala_unit')
+                    || LoanWorkflow::canAct($record, auth()->user(), 'ketua_primkop'))
+                ->action(fn (Pinjaman $record): Pinjaman => app(AdminLoans::class)->approve($record))
+                ->successNotificationTitle(fn (Pinjaman $record): string => $record->status === 'disetujui'
+                    ? 'Pengajuan disetujui.' : 'Pengajuan diteruskan ke Ketua Primkop.'),
+            Action::make('reject')->label('Tolak')->color('danger')->visible(fn (Pinjaman $record): bool => LoanWorkflow::canReject($record, auth()->user()))
                 ->schema([Textarea::make('catatan_admin')->label('Catatan penolakan')->required()->maxLength(10000)])
                 ->action(fn (Pinjaman $record, array $data): Pinjaman => app(AdminLoans::class)->reject($record, $data['catatan_admin']))->successNotificationTitle('Pengajuan ditolak.'),
-            Action::make('disburse')->label('Cairkan')->requiresConfirmation()->visible(fn (Pinjaman $record): bool => $record->status === 'disetujui')
+            Action::make('disburse')->label('Cairkan')->requiresConfirmation()
+                ->visible(fn (Pinjaman $record): bool => auth()->user()?->role === 'admin' && $record->status === 'disetujui')
                 ->successNotificationTitle('Pinjaman dicairkan dan jadwal angsuran dibuat.')
                 ->action(function (Pinjaman $record, Action $action): void {
                     try {
@@ -88,7 +109,7 @@ class PinjamanResource extends AdminResource
             TextColumn::make('metode_bayar')->label('Metode bayar')->toggleable(isToggledHiddenByDefault: true)->formatStateUsing(fn (string $state): string => $state === 'potong_gaji' ? 'Potong Gaji' : 'Tunjangan Kinerja'),
             TextColumn::make('status')->badge()->color(fn (string $state): string => match ($state) {
                 'diajukan' => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
-            })->formatStateUsing(fn (string $state): string => ucfirst($state)),
+            })->formatStateUsing(fn (Pinjaman $record): string => LoanWorkflow::label($record)),
             TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
             DateRangeFilter::make('tanggal_pengajuan', 'Tanggal pengajuan'),
@@ -110,7 +131,7 @@ class PinjamanResource extends AdminResource
             TextEntry::make('metode_bayar')->label('Metode bayar')->formatStateUsing(fn (string $state): string => $state === 'potong_gaji' ? 'Potong Gaji' : 'Tunjangan Kinerja'),
             TextEntry::make('status')->badge()->color(fn (string $state): string => match ($state) {
                 'diajukan' => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
-            })->formatStateUsing(fn (string $state): string => ucfirst($state)),
+            })->formatStateUsing(fn (Pinjaman $record): string => LoanWorkflow::label($record)),
             TextEntry::make('tanggal_pengajuan')->label('Tanggal pengajuan')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y')),
             TextEntry::make('tanggal_disetujui')->label('Tanggal disetujui')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->placeholder('-'),
             TextEntry::make('tanggal_pencairan')->label('Dicairkan pada')->date('d M Y')->visible(fn (Pinjaman $record): bool => $record->tanggal_pencairan !== null),
@@ -122,7 +143,7 @@ class PinjamanResource extends AdminResource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['anggota.user', 'jenis']);
+        return LoanWorkflow::visibleTo(parent::getEloquentQuery()->with(['anggota.user', 'jenis']), auth()->user());
     }
 
     public static function getRelations(): array
