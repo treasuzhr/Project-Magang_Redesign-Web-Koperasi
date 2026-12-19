@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +26,19 @@ class Produk extends Model
             'harga' => 'integer',
             'aktif' => 'boolean',
         ];
+    }
+
+    protected function foto(): Attribute
+    {
+        return Attribute::get(function (?string $path): ?string {
+            if ($path !== 'images/demo/product-generic.png') {
+                return $path;
+            }
+
+            $bundled = config('bundled_images.products')[$this->nama] ?? null;
+
+            return $bundled === null ? $path : 'assets/images/shared/'.$bundled;
+        });
     }
 
     public function kategori(): BelongsTo

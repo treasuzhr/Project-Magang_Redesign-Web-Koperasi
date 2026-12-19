@@ -34,8 +34,10 @@ class KategoriSeederTest extends TestCase
             ]);
         }
 
-        $photo = Kategori::where('slug', 'perawatan-diri')->value('foto');
-        $this->assertSame(asset('assets/images/categories/Perawatan%20Diri.jpeg'), app(PublicImageUrl::class)->resolve($photo));
+        foreach (Kategori::all() as $category) {
+            $photo = 'assets/images/shared/'.config('bundled_images.categories')[$category->slug];
+            $this->assertSame(asset($photo), app(PublicImageUrl::class)->resolve($category->foto));
+        }
         $this->assertDatabaseCount('kategoris', count($photos));
     }
 
@@ -49,9 +51,9 @@ class KategoriSeederTest extends TestCase
         $this->seed(KategoriSeeder::class);
         $this->seed(KategoriSeeder::class);
 
-        $this->assertSame('assets/images/categories/Perawatan Diri.jpeg', $withoutPhoto->refresh()->foto);
+        $this->assertSame('assets/images/categories/Perawatan Diri.jpeg', $withoutPhoto->refresh()->getRawOriginal('foto'));
         $this->assertSame('Perawatan Diri Uji', $withoutPhoto->nama);
-        $this->assertSame('assets/images/categories/sembako.png', $emptyPhoto->refresh()->foto);
+        $this->assertSame('assets/images/categories/sembako.png', $emptyPhoto->refresh()->getRawOriginal('foto'));
         $this->assertSame('kategori/unggahan-uji.jpg', $uploadedPhoto->refresh()->foto);
         $this->assertSame('Minuman Uji', $uploadedPhoto->nama);
         $this->assertNull($other->refresh()->foto);

@@ -34,7 +34,6 @@ if (portal) {
     let subscribed = false;
     let expired = false;
     let pending = false;
-    let pendingPoll = false;
     let refreshing = false;
     let sessionCheck;
     let noticeTimer;
@@ -92,7 +91,6 @@ if (portal) {
         const fragment = new DOMParser().parseFromString(html, 'text/html');
         const incoming = new Map([...fragment.querySelectorAll(regionSelector)]
             .map((region) => [region.dataset.memberRegion, region]));
-        let changed = false;
 
         portal.querySelectorAll(regionSelector).forEach((current) => {
             const name = current.dataset.memberRegion;
@@ -115,9 +113,7 @@ if (portal) {
             const newScroll = replacement.querySelector('.member-table-wrap, .withdrawal-table-wrap');
             if (newScroll) newScroll.scrollLeft = scrollLeft;
             rendered.set(name, markup);
-            changed = true;
         });
-        return changed;
     };
 
     const refresh = async () => {
@@ -126,8 +122,6 @@ if (portal) {
         pending = false;
         const notices = [...pendingNotices];
         pendingNotices.clear();
-        const fromPoll = pendingPoll;
-        pendingPoll = false;
         let completed = false;
 
         try {
@@ -147,9 +141,8 @@ if (portal) {
             const html = await response.text();
             if (expired || editing()) return;
 
-            const changed = applyRegions(html);
+            applyRegions(html);
             if (notices.length) showNotice(notices.join(' '));
-            else if (fromPoll && changed && !pendingNotices.size) showNotice('Data Anda diperbarui');
             completed = true;
         } catch (error) {
             // A later poll or event retries the failed request.
@@ -158,7 +151,6 @@ if (portal) {
             refreshing = false;
             if (!completed && !expired) {
                 notices.forEach((notice) => pendingNotices.add(notice));
-                pendingPoll ||= fromPoll;
                 pending = true;
             }
             if (completed && pending) refresh();
@@ -192,8 +184,8 @@ if (portal) {
         channel.listen('.data.changed', ({ type, id }) => {
             if (typeof type !== 'string' || !areas[config.memberRealtime].includes(type.split('.')[0])) return;
             if (config.memberRecord && Number(config.memberRecord) !== id) return;
-            const notice = memberRealtimeNotice(type) ?? 'Data Anda diperbarui';
-            pendingNotices.add(notice);
+            const notice = memberRealtimeNotice(type);
+            if (notice !== null) pendingNotices.add(notice);
             pending = true;
             refresh();
         });
@@ -206,10 +198,7 @@ if (portal) {
             if (!valid) return;
             if (reverbReady && !echo) connect();
         }
-        if (!subscribed) {
-            pending = true;
-            pendingPoll = true;
-        }
+        if (!subscribed) pending = true;
         refresh();
     };
 

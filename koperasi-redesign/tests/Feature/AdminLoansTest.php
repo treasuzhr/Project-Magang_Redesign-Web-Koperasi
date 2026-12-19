@@ -19,12 +19,14 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
+use ZipArchive;
 
 class AdminLoansTest extends TestCase
 {
@@ -59,6 +61,44 @@ class AdminLoansTest extends TestCase
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey($field, $exception->errors());
         }
+    }
+
+    public function test_admin_can_replace_the_word_akad_template_downloaded_by_members(): void
+    {
+        Storage::fake('local');
+        $this->admin();
+        $queue = Livewire::test(ListPinjamans::class)->assertActionVisible('akadTemplate');
+
+        foreach (['Versi pertama', 'Versi pengganti'] as $revision) {
+            $path = tempnam(sys_get_temp_dir(), 'akad-test-');
+            try {
+                $zip = new ZipArchive;
+                $this->assertTrue($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE));
+                $zip->addFromString('[Content_Types].xml', '<Types/>');
+                $zip->addFromString('word/document.xml', '<document>'.$revision.'</document>');
+                $zip->close();
+                $contents = file_get_contents($path);
+            } finally {
+                unlink($path);
+            }
+
+            $file = UploadedFile::fake()->createWithContent('akad.docx', $contents)
+                ->mimeType('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+            $queue->callAction('akadTemplate', data: ['template' => $file])->assertHasNoActionErrors();
+            $this->assertSame($contents, Storage::disk('local')->get('templates/akad-murabahah.docx'));
+        }
+
+        $queue->callAction('akadTemplate', data: ['template' => UploadedFile::fake()->create('rusak.docx', mimeType: 'application/zip')])
+            ->assertHasActionErrors(['template']);
+        $this->assertSame(['templates/akad-murabahah.docx'], Storage::disk('local')->allFiles('templates'));
+        $bytes = Storage::disk('local')->get('templates/akad-murabahah.docx');
+        $this->assertSame($contents, $bytes);
+
+        $member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
+        $download = $this->actingAs($member->user)->get(route('anggota.pinjaman.akad-template'));
+        $download->assertDownload('template-akad-murabahah.docx');
+        $this->assertSame($bytes, $download->baseResponse->getFile()->getContent());
+        $this->get(PinjamanResource::getUrl('index'))->assertForbidden();
     }
 
     public function test_loan_date_range_filters_submissions_inside_the_active_tab(): void

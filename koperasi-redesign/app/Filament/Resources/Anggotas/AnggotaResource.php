@@ -89,9 +89,11 @@ class AnggotaResource extends Resource
             TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (string $state): string => ucfirst($state))
                 ->color(fn (string $state): string => $state === 'aktif' ? 'success' : 'gray'),
         ])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada anggota yang sesuai')
+            ->searchPlaceholder('Cari nama, NIP/NRP, atau nomor anggota')
             ->emptyStateDescription('Coba ubah kata pencarian atau filter status. Anda juga dapat menambahkan anggota baru.')
             ->defaultSort('nama')->filters([
-                SelectFilter::make('status')->label('Status')->options(array_combine(Anggota::STATUSES, array_map('ucfirst', Anggota::STATUSES))),
+                SelectFilter::make('status')->label('Status')->native(false)
+                    ->options(array_combine(Anggota::STATUSES, array_map('ucfirst', Anggota::STATUSES))),
             ])->recordActions([
                 ViewAction::make()->label('Detail'),
                 EditAction::make()->label('Ubah'),

@@ -4,25 +4,51 @@
 @source '../../../../resources/views/filament/**/*';
 
 :root { --font-sans: 'Figtree', sans-serif; --color-primary-600: #4C7A10; }
-.fi-body { background: #F3F6EE; font-family: 'Figtree', sans-serif; }
+.fi-body {
+    --admin-ink: #15241c;
+    --admin-muted: #52635a;
+    --admin-green: #0e3b2b;
+    --admin-green-soft: #edf7dd;
+    --admin-divider: #e5ece1;
+    --admin-card-shadow: 0 14px 28px rgb(21 36 28 / 6%);
+    --topbar-height: 3.5rem;
+    background: #f3f6ee;
+    color: var(--admin-ink);
+    font-family: 'Figtree', sans-serif;
+}
 .fi-header-heading, .fi-section-header-heading, .fi-wi-stats-overview-stat-value, .primkop-admin-brand { font-family: 'Bricolage Grotesque', sans-serif; }
-.fi-section, .fi-ta-ctn, .fi-wi-stats-overview-stat { border-radius: 1.25rem; }
-.fi-btn, .fi-input-wrp { border-radius: .8rem; }
-.fi-sidebar { background: #0E3B2B; }
-.fi-sidebar-nav .fi-sidebar-item-label, .fi-sidebar-nav .fi-sidebar-item-icon { color: #F3F6EE; }
-.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: #4C7A10; }
-.fi-sidebar .fi-sidebar-item-btn:hover, .fi-sidebar .fi-sidebar-item-btn:focus-visible { background: #4C7A10; }
-.fi-topbar { border-bottom: 1px solid #86B23933; }
-.primkop-admin-brand { display: flex; align-items: center; gap: .75rem; color: #0E3B2B; font-size: 1.15rem; font-weight: 700; }
-.primkop-admin-brand img { width: 7rem; height: auto; }
-.fi-sidebar .primkop-admin-brand { color: #F3F6EE; }
-.fi-wi-stats-overview-stat { border-top: 3px solid #86B239; }
-.fi-body-has-topbar .fi-sidebar-header { background: #0E3B2B; }
-.fi-sidebar-group-label { color: #F3F6EE; }
-/* Preserve the original card appearance without editing the stats widget. */
+.fi-header-heading {
+    color: var(--admin-ink);
+    font-size: clamp(2rem, 3vw, 3rem);
+    line-height: 1.1;
+    letter-spacing: -.06em;
+    overflow-wrap: anywhere;
+}
+.fi-header-subheading, .fi-breadcrumbs-item-label { color: var(--admin-muted); }
+.fi-section-header-heading { color: var(--admin-ink); font-size: 1.15rem; letter-spacing: -.03em; }
+.fi-section, .fi-ta-ctn, .fi-wi-stats-overview-stat {
+    --tw-ring-color: var(--admin-divider);
+    border-radius: clamp(1.125rem, 2vw, 1.875rem);
+    --tw-shadow: var(--admin-card-shadow);
+}
+.fi-section-header { border-color: var(--admin-divider); }
+.fi-ta-table > thead { background: #f6f8f3; }
+.fi-ta-header-cell-label { color: var(--admin-ink); font-weight: 700; }
+.fi-btn { border-radius: 999px; }
+.fi-input-wrp { border-radius: .875rem; }
+.fi-sidebar { background: #fff; }
+.fi-sidebar-nav .fi-sidebar-item-label, .fi-sidebar-nav .fi-sidebar-item-icon { color: var(--admin-ink); }
+.fi-sidebar .fi-sidebar-item:not(.fi-active) > .fi-sidebar-item-btn:is(:hover, :focus-visible) { background: var(--admin-green-soft); }
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: var(--admin-green); }
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn :is(.fi-sidebar-item-label, .fi-sidebar-item-icon) { color: #fff; }
+.fi-sidebar .fi-sidebar-item-btn:focus-visible { outline: 2px solid #6a9632; outline-offset: 2px; }
 .fi-wi-stats-overview-stat-label-ctn > .fi-icon { display: none; }
 
 @media (min-width: 64rem) {
+    .fi-body .fi-sidebar.fi-main-sidebar {
+        border-inline-end: 1px solid var(--admin-divider);
+    }
+
     .fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-sidebar { transition: width 220ms ease; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -30,30 +56,36 @@
 }
 
 /* Admin shell: retain native drawer, persisted collapse state, and tooltips. */
-.fi-body { --topbar-height: 3.5rem; }
-.fi-topbar { height: var(--topbar-height); min-height: var(--topbar-height); padding-inline: 14px; }
-.fi-body-has-topbar .fi-sidebar-header { display: flex; flex: 0 0 var(--topbar-height); height: var(--topbar-height); min-height: var(--topbar-height); padding-inline: 14px; border-bottom: 1px solid #86B23933; box-shadow: none; }
-.primkop-admin-brand { gap: 10px; white-space: nowrap; font-size: 1.05rem; }
+.fi-sidebar .fi-sidebar-header { gap: 4px; padding-inline: 12px; border-bottom: 1px solid var(--admin-divider); }
+.fi-sidebar .fi-sidebar-header .fi-logo { margin-inline-start: 0; }
+.fi-sidebar .fi-sidebar-header .fi-icon-btn { order: 1; color: var(--admin-green); }
+.fi-sidebar .fi-sidebar-header .fi-icon-btn:hover,
+.fi-sidebar .fi-sidebar-header .fi-icon-btn:focus-visible { background: var(--admin-green-soft); }
+.fi-sidebar .fi-sidebar-header-controls { padding: 10px 12px 0; }
+.fi-sidebar .fi-sidebar-header-controls::after { border-color: var(--admin-divider); }
+.fi-sidebar .fi-sidebar-footer { flex-shrink: 0; border-color: var(--admin-divider); }
+.fi-sidebar .fi-user-menu-trigger { min-width: 0; border-radius: 1rem; color: var(--admin-green); }
+.fi-sidebar .fi-user-menu-trigger:hover,
+.fi-sidebar .fi-user-menu-trigger:focus-visible { background: var(--admin-green-soft); }
+.fi-sidebar .fi-user-menu-trigger .fi-user-menu-trigger-text { display: block; min-width: 0; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-sidebar .fi-user-menu-trigger > .fi-icon { color: var(--admin-muted); }
+.fi-sidebar .fi-user-menu-trigger:focus-visible { outline: 2px solid #6a9632; outline-offset: 2px; }
+.primkop-admin-brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; color: var(--admin-green); font-size: 1.05rem; font-weight: 700; }
 .primkop-admin-brand img { width: 32px; height: 32px; object-fit: contain; }
-.primkop-admin-brand-compact { display: flex; flex: 0 0 100%; align-items: center; justify-content: center; width: 100%; min-width: 0; height: 100%; overflow: hidden; }
-.primkop-admin-brand-compact img { display: block; width: 28px; height: 28px; max-width: 100%; max-height: 100%; object-fit: contain; }
-.fi-sidebar-nav { padding: 8px 12px; gap: 8px; scrollbar-width: thin; scrollbar-color: #86B23966 #0E3B2B; scrollbar-gutter: auto; }
+.primkop-admin-brand-compact { display: flex; flex: none; align-items: center; width: 24px; }
+.primkop-admin-brand-compact img { display: block; width: 24px; height: 24px; object-fit: contain; }
+.fi-sidebar-nav { padding: 8px 12px; gap: 10px; scrollbar-width: thin; scrollbar-color: #b6c9ac #fff; scrollbar-gutter: auto; }
 .fi-sidebar-nav::-webkit-scrollbar { width: 5px; }
-.fi-sidebar-nav::-webkit-scrollbar-track { background: #0E3B2B; }
-.fi-sidebar-nav::-webkit-scrollbar-thumb { background: #86B23966; border-radius: 8px; }
+.fi-sidebar-nav::-webkit-scrollbar-track { background: #fff; }
+.fi-sidebar-nav::-webkit-scrollbar-thumb { background: #b6c9ac; border-radius: 8px; }
 .fi-sidebar-nav-groups { gap: 8px; margin-inline: 0; }
 .fi-sidebar-group { gap: 2px; }
 .fi-sidebar-group-btn { min-height: 16px; padding: 1px 8px; }
-.fi-sidebar-group-label { color: #F3F6EE99; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; }
+.fi-sidebar-group-label { color: #527d28; font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
 .fi-sidebar-group-items { gap: 2px; }
-.fi-sidebar-item-btn { min-height: 38px; padding: 7px 10px; gap: 8px; }
+.fi-sidebar-item-btn { min-height: 40px; padding: 8px 10px; gap: 9px; border-radius: 1rem; }
 .fi-sidebar-item-label { font-size: 13px; line-height: 20px; }
 .fi-sidebar-item-icon { width: 19px; height: 19px; }
-.primkop-sidebar-toggle { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: #0E3B2B; cursor: pointer; }
-.primkop-sidebar-toggle:hover { background: #E9F0E0; }
-.primkop-sidebar-toggle:focus-visible { outline: 2px solid #86B239; outline-offset: 2px; }
-.primkop-admin-topbar .fi-topbar-end { min-width: 0; gap: 16px; }
-.primkop-admin-topbar .fi-global-search-ctn { min-width: 0; }
 .fi-wi-stats-overview .fi-section-content { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
 .fi-wi-stats-overview .fi-section-content > .fi-sc-component { min-width: 0; }
 .fi-wi-stats-overview-stat { min-height: 0; padding: 12px; transition: background-color 150ms ease; }
@@ -118,7 +150,7 @@
 }
 .fi-body .fi-tabs-item.fi-active,
 .primkop-tab.is-active {
-    background: #123D2A;
+    background: var(--admin-green);
     color: #fff;
 }
 .fi-body .fi-tabs-item .fi-tabs-item-label { color: inherit; }
@@ -157,6 +189,26 @@
 
 .site-settings-tabs .fi-section-content {
     gap: 1rem;
+}
+
+.banner-image-order .filepond--item[data-banner-position]::after {
+    position: absolute;
+    z-index: 3;
+    inset-inline-start: .75rem;
+    bottom: .75rem;
+    padding: .25rem .625rem;
+    border-radius: 999px;
+    background: #fff;
+    color: #15241c;
+    content: 'Urutan ' attr(data-banner-position);
+    font: 700 .8125rem/1.25 'Figtree', sans-serif;
+    pointer-events: none;
+}
+
+.banner-image-order .filepond--item[data-banner-position='1']::after {
+    background: #0e3b2b;
+    color: #fff;
+    content: '1 · Tampil pertama';
 }
 
 .fi-body .fi-tabs-item .fi-badge,
@@ -206,9 +258,6 @@
 }
 @media (max-width: 39.99rem) {
     .fi-wi-stats-overview .fi-section-content { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 39.99rem) {
-    .primkop-admin-topbar .fi-topbar-end { gap: 8px; }
 }
 @media (min-width: 64rem) {
     .fi-body-has-sidebar-collapsible-on-desktop .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-header {
@@ -365,26 +414,45 @@
     justify-content: flex-start;
 }
 
+.fi-resource-list-records-page:is(.fi-resource-kategori, .fi-resource-anggota) .fi-ta-header-toolbar > .fi-ta-actions:not(:has(> *)) {
+    display: none;
+}
+
+.fi-resource-list-records-page:is(.fi-resource-kategori, .fi-resource-anggota) .fi-ta-header-toolbar > div:has(> .fi-ta-search-field) {
+    flex: 1 1 100%;
+    min-width: 0;
+    gap: 12px;
+    margin-inline-start: 0;
+}
+
+.fi-resource-list-records-page:is(.fi-resource-kategori, .fi-resource-anggota) .fi-ta-header-toolbar .fi-ta-search-field {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 32rem;
+    margin-inline-end: auto;
+}
+
 /* Improve form control contrast without affecting schema layout. */
 .fi-body .fi-input-wrp:not(.fi-invalid) {
-    --tw-ring-color: #B8B1A5;
+    --tw-ring-color: #c0cec0;
 }
 
 .fi-body .fi-input-wrp:not(.fi-disabled):not(.fi-invalid):not(:has(.fi-input-wrp-actions :focus)):focus-within {
-    --tw-ring-color: #4C7A10;
+    --tw-ring-color: #6a9632;
 }
 
 .fi-body .fi-fo-file-upload .filepond--root:not([data-disabled='disabled']) {
-    --tw-ring-color: #B8B1A5;
+    --tw-ring-color: #c0cec0;
 }
 
 .fi-body .fi-fo-file-upload .filepond--root:not([data-disabled='disabled']):focus-within {
-    --tw-ring-color: #4C7A10;
+    --tw-ring-color: #6a9632;
 }
 
 /* Keep primary form actions legible against the cooperative green palette. */
 .fi-body .fi-btn.fi-color-primary:not(.fi-outlined) {
-    --color-600: #123D2A;
+    --color-600: var(--admin-green);
     --color-700: #0E3324;
 }
 

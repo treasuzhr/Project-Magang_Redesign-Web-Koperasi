@@ -242,6 +242,7 @@ class KategoriResource extends AdminResource
                     ->action(fn (Kategori $record, array $data): int => app(AdminCatalog::class)->mergeCategory($record, $data['kategori_id']))->successNotificationTitle('Kategori digabungkan'),
             ])->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
         ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultPaginationPageOption(25)
+            ->searchPlaceholder('Cari nama kategori')
             ->emptyStateHeading('Belum ada kategori')
             ->emptyStateDescription('Tambahkan kategori agar produk dapat dikelompokkan dengan rapi.');
     }

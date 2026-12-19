@@ -114,6 +114,25 @@ class MemberAvatarTest extends TestCase
             ->assertSee('AF');
     }
 
+    public function test_bundled_demo_avatar_is_available_without_storage_and_can_be_removed(): void
+    {
+        Storage::fake('public');
+        $this->memberSession();
+        $member = auth()->user()->anggota;
+        $member->update(['nomor_anggota' => 'DEMO-001']);
+        $bundled = config('member-avatar.bundled')['DEMO-001'];
+
+        $this->assertFileExists(public_path($bundled));
+        $this->get('/anggota/ubah-avatar')->assertOk()->assertSee(asset($bundled), false);
+
+        $member->update(['avatar_path' => 'avatars/'.basename($bundled)]);
+        $this->get('/anggota/ubah-avatar')->assertOk()->assertSee(asset($bundled), false);
+
+        $this->delete('/anggota/ubah-avatar')->assertRedirect('/anggota/ubah-avatar')
+            ->assertSessionHas('status', 'Foto profil berhasil dihapus.');
+        $this->get('/anggota/ubah-avatar')->assertOk()->assertDontSee(asset($bundled), false);
+    }
+
     public function test_replacing_avatar_removes_the_previous_file(): void
     {
         Storage::fake('public');

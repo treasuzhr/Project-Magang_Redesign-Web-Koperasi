@@ -14,30 +14,23 @@ class PublicImageUrl
 
     public function resolve(?string $path): string
     {
-        if (! $this->exists($path)) {
-            return asset(self::PLACEHOLDER);
-        }
+        $path = $this->availablePath($path);
 
-        if (str_starts_with($path, 'assets/') || str_starts_with($path, 'images/demo/')) {
-            $encodedPath = implode('/', array_map('rawurlencode', explode('/', $path)));
-
-            return asset($encodedPath);
-        }
-
-        return Storage::disk('public')->url($path);
+        return $path === null ? asset(self::PLACEHOLDER) : $this->urlForPath($path);
     }
 
     /** @return array{name: string, size: int, type: string, url: string}|null */
     public function uploadedFile(string $path): ?array
     {
-        if (! $this->exists($path)) {
+        $path = $this->availablePath($path);
+        if ($path === null) {
             return null;
         }
 
         $storage = Storage::disk('public');
         $isPublicAsset = str_starts_with($path, 'assets/') || str_starts_with($path, 'images/demo/');
         $absolutePath = $isPublicAsset ? realpath(public_path($path)) : null;
-        $url = $this->resolve($path);
+        $url = $this->urlForPath($path);
         $defaultStorageUrl = rtrim((string) config('app.url'), '/').'/storage/';
 
         if (! $isPublicAsset && $url === $defaultStorageUrl.$path) {
@@ -55,28 +48,51 @@ class PublicImageUrl
 
     public function exists(?string $path): bool
     {
+        return $this->availablePath($path) !== null;
+    }
+
+    private function availablePath(?string $path): ?string
+    {
         if (! is_string($path) || $path === '' || preg_match('~(?:^|/)\.\.(?:/|$)~', $path) === 1 || str_contains($path, '\\') || str_starts_with($path, '/') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $path)) {
-            return false;
+            return null;
         }
 
         if (! in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::EXTENSIONS, true)) {
-            return false;
+            return null;
         }
 
         if (str_starts_with($path, 'assets/') || str_starts_with($path, 'images/demo/')) {
-            $publicRoot = realpath(public_path());
-            $resolved = realpath(public_path($path));
-
-            return $resolved !== false
-                && $publicRoot !== false
-                && str_starts_with($resolved, $publicRoot.DIRECTORY_SEPARATOR)
-                && is_file($resolved)
-                && in_array((string) mime_content_type($resolved), self::MIME_TYPES, true);
+            return $this->validPublicAsset($path) ? $path : null;
         }
 
         $storage = Storage::disk('public');
+        if ($storage->exists($path) && in_array((string) $storage->mimeType($path), self::MIME_TYPES, true)) {
+            return $path;
+        }
 
-        return $storage->exists($path)
-            && in_array((string) $storage->mimeType($path), self::MIME_TYPES, true);
+        $bundled = 'assets/images/shared/'.$path;
+
+        return preg_match('~^(?:produk|kategori|site-content)/[^/]+$~', $path) && $this->validPublicAsset($bundled) ? $bundled : null;
+    }
+
+    private function validPublicAsset(string $path): bool
+    {
+        $publicRoot = realpath(public_path());
+        $resolved = realpath(public_path($path));
+
+        return $resolved !== false
+            && $publicRoot !== false
+            && str_starts_with($resolved, $publicRoot.DIRECTORY_SEPARATOR)
+            && is_file($resolved)
+            && in_array((string) mime_content_type($resolved), self::MIME_TYPES, true);
+    }
+
+    private function urlForPath(string $path): string
+    {
+        if (str_starts_with($path, 'assets/') || str_starts_with($path, 'images/demo/')) {
+            return asset(implode('/', array_map('rawurlencode', explode('/', $path))));
+        }
+
+        return Storage::disk('public')->url($path);
     }
 }

@@ -6,6 +6,7 @@ use App\Events\AdminOrderCancelled;
 use App\Events\AdminQueueCreated;
 use App\Events\MemberDataChanged;
 use App\Http\Requests\StoreLoanApplicationRequest;
+use App\LoanAkadTemplate;
 use App\LoanApplication;
 use App\LoanSimulator;
 use App\MemberOverview;
@@ -99,14 +100,16 @@ class AnggotaController extends Controller
         abort_unless($anggota !== null, 403);
 
         $path = $anggota->avatar_path;
-        if (! $path) {
+        $bundled = config('member-avatar.bundled')[$anggota->nomor_anggota] ?? null;
+        if (blank($path) && ! ($path === null && $bundled !== null)) {
             return redirect()->route('anggota.avatar.edit')->with('status', 'Belum ada foto profil untuk dihapus.');
         }
 
-        $anggota->avatar_path = null;
+        // An empty path records that the member removed the bundled demo avatar.
+        $anggota->avatar_path = $bundled === null ? null : '';
         $anggota->save();
 
-        if (str_starts_with($path, 'avatars/')) {
+        if (is_string($path) && str_starts_with($path, 'avatars/')) {
             Storage::disk('public')->delete($path);
         }
 
@@ -513,7 +516,7 @@ class AnggotaController extends Controller
         ]));
     }
 
-    public function loanApplication(Request $request, MemberOverview $overview, LoanSimulator $simulator): View
+    public function loanApplication(Request $request, MemberOverview $overview, LoanSimulator $simulator, LoanAkadTemplate $template): View
     {
         $kinds = PinjamanJenis::whereIn('kode', PinjamanJenis::KODE)->orderBy('id')->get();
         $member = $request->user()->anggota;
@@ -536,7 +539,17 @@ class AnggotaController extends Controller
             'interestEstimate' => $estimate === null ? '-' : $currency($estimate['interest']),
             'monthlyTotalEstimate' => $estimate === null ? '-' : $currency($estimate['total']),
             'formattedLoanTotal' => $amount !== null && filter_var($amount, FILTER_VALIDATE_INT) !== false ? $currency((int) $amount) : '',
+            'showAkadField' => $kind?->butuh_dokumen_akad ?? false,
+            'akadTemplateAvailable' => $template->activePath() !== null,
         ]);
+    }
+
+    public function loanAkadTemplate(LoanAkadTemplate $template): BinaryFileResponse
+    {
+        $path = $template->activePath();
+        abort_if($path === null, 404);
+
+        return response()->download($path, 'template-'.basename($path));
     }
 
     public function simulateLoan(StoreLoanApplicationRequest $request, LoanSimulator $simulator): JsonResponse

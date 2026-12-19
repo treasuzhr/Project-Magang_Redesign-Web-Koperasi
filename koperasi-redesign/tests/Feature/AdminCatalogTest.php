@@ -308,6 +308,28 @@ class AdminCatalogTest extends TestCase
         $this->assertSame('http://127.0.0.1:8000/storage/kategori/kategori.jpg', $images->uploadedFile($path)['url']);
     }
 
+    public function test_bundled_catalog_photos_work_without_uploaded_files_and_prefer_local_uploads(): void
+    {
+        Storage::fake('public');
+        $images = app(PublicImageUrl::class);
+        $photos = config('bundled_images.products');
+
+        foreach ($photos as $name => $path) {
+            $product = new Produk(['nama' => $name, 'foto' => 'images/demo/product-generic.png']);
+            $url = asset('assets/images/shared/'.$path);
+            $this->assertSame($url, $images->resolve($product->foto));
+            $this->assertSame($url, $images->resolve($path));
+            $this->assertSame($url, $images->uploadedFile($path)['url']);
+        }
+
+        $path = $photos['ADEM SARI CHINGKU'];
+        Storage::disk('public')->put($path, UploadedFile::fake()->image('foto.jpg')->getContent());
+        $product = new Produk(['nama' => 'ADEM SARI CHINGKU', 'foto' => $path]);
+        $this->assertSame(Storage::disk('public')->url($path), $images->resolve($product->foto));
+        $product->foto = null;
+        $this->assertSame(asset('images/demo/placeholder.png'), $images->resolve($product->foto));
+    }
+
     public function test_category_image_rejects_svg_and_files_over_two_megabytes(): void
     {
         Storage::fake('public');

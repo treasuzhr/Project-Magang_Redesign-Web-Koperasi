@@ -381,6 +381,7 @@ class AdminPanelTest extends TestCase
         $this->assertArrayNotHasKey('password_hash', $columns);
         $this->assertArrayHasKey('tanggal_keluar', $columns);
         $this->assertTrue($columns['tanggal_keluar']->isToggledHiddenByDefault());
+        $this->assertFalse($table->instance()->getTable()->getFilter('status')->isNative());
         $table->assertSee('NIP/NRP')->assertDontSee($one->user->password)->assertDontSee($two->user->password);
         Livewire::test(ListAnggotas::class)->searchTable('TEST-ANGGOTA')->assertCanSeeTableRecords([$one])->assertCanNotSeeTableRecords([$two]);
         Livewire::test(ListAnggotas::class)->searchTable('Orang Kedua')->assertCanSeeTableRecords([$two])->assertCanNotSeeTableRecords([$one]);

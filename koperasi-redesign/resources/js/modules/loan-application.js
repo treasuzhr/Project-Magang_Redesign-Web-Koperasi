@@ -5,12 +5,19 @@ if (form) {
     const totalHelp = form.querySelector('[data-loan-total-help]');
     const termInput = form.querySelector('[data-loan-term]');
     const typeInput = form.querySelector('[name="loan_type"]');
+    const akadFields = form.querySelector('[data-loan-akad]');
     const values = [...form.querySelectorAll('.loan-simulation-row strong')];
     const kinds = JSON.parse(form.dataset.loanKinds || '{}');
     const currency = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
     let timer;
     let pending;
     let revision = 0;
+
+    const updateAkadFields = () => {
+        const showAkad = kinds[typeInput.value]?.butuh_dokumen_akad === true;
+        akadFields.hidden = !showAkad;
+        akadFields.disabled = !showAkad;
+    };
 
     const updateSimulation = () => {
         clearTimeout(timer);
@@ -50,6 +57,8 @@ if (form) {
     totalInput.addEventListener('input', updateSimulation);
     termInput.addEventListener('input', updateSimulation);
     typeInput.addEventListener('change', updateSimulation);
+    typeInput.addEventListener('change', updateAkadFields);
+    updateAkadFields();
     updateSimulation();
     form.querySelector('[aria-invalid="true"]')?.focus({ preventScroll: true });
     form.addEventListener('submit', () => {
@@ -57,6 +66,7 @@ if (form) {
         form.querySelector('[data-loan-submit-label]').textContent = 'Mengirim...';
     });
     window.addEventListener('pageshow', () => {
+        updateAkadFields();
         form.querySelector('[data-loan-submit]').disabled = false;
         form.querySelector('[data-loan-submit-label]').textContent = 'Ajukan pinjaman';
     });

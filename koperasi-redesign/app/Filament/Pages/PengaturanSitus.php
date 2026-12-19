@@ -77,12 +77,15 @@ class PengaturanSitus extends Page
                             PublicImageUpload::make('hero_images', 'Gambar banner', 'site-content')
                                 ->hiddenLabel()
                                 ->multiple()
+                                ->appendFiles()
+                                ->maxParallelUploads(1)
                                 ->reorderable()
+                                ->extraAttributes(['class' => 'banner-image-order'])
                                 ->panelLayout('grid')
                                 ->imagePreviewHeight('130')
                                 ->minFiles(1)
                                 ->maxFiles(5)
-                                ->helperText('Gambar pertama tampil lebih dulu. Urutkan dengan menyeret gambar. Format JPG, PNG, atau WebP.'),
+                                ->helperText('Gambar nomor 1 tampil pertama di Beranda. Foto baru masuk di urutan terakhir. Setelah unggahan selesai, seret foto untuk mengubah urutannya. Format JPG, PNG, atau WebP.'),
                         ]),
                 ]),
                 Tab::make('Tentang')->icon(Heroicon::OutlinedInformationCircle)->schema([

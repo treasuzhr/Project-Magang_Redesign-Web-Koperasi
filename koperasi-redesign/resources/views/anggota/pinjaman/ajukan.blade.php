@@ -31,6 +31,7 @@
             <form
                 class="loan-form-grid"
                 method="POST"
+                enctype="multipart/form-data"
                 action="{{ route('anggota.pinjaman.submit') }}"
                 novalidate
                 data-loan-form
@@ -77,6 +78,28 @@
                             :error="$errors->has('loan_term') ? $errors->first('loan_term') : null"
                             data-loan-term
                         />
+
+                        <fieldset class="loan-akad" data-loan-akad @disabled(! $showAkadField) @if (! $showAkadField) hidden @endif>
+                            <legend>Akad murabahah</legend>
+                            @if ($akadTemplateAvailable)
+                                <a class="loan-akad__download" href="{{ route('anggota.pinjaman.akad-template') }}">
+                                    <x-heroicon-o-arrow-down-tray aria-hidden="true" />
+                                    <span>Unduh template akad</span>
+                                </a>
+                            @else
+                                <p class="loan-field__help">Template akad belum tersedia.</p>
+                            @endif
+
+                            <x-anggota.form-field
+                                id="loan-akad-document"
+                                name="akad_document"
+                                label="Unggah akad yang sudah diisi"
+                                type="file"
+                                accept=".pdf,application/pdf"
+                                help="Opsional. Format PDF, maksimal 2 MB."
+                                :error="$errors->first('akad_document') ?: null"
+                            />
+                        </fieldset>
 
                         <x-anggota.form-field
                             id="payment-method"

@@ -7,6 +7,7 @@ use App\Models\Anggota;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\SiteContent;
+use Filament\Forms\Components\FileUpload;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -25,8 +26,8 @@ class SiteContentTest extends TestCase
             ->assertSee('Mengenal koperasi yang melayani anggota di lingkungan Pusdatin Kemhan.')
             ->assertSee('assets/images/hero/hero-utama.jpg')
             ->assertSee('data-member-count aria-hidden="true">0</span>', false);
-        $response->assertDontSee('data-hero-slider', false)
-            ->assertDontSee('data-hero-slide-to', false);
+        $response->assertSee('data-hero-slider', false)
+            ->assertSeeInOrder(array_map(fn (string $path): string => '/assets/images/shared/'.$path, config('bundled_images.banners')));
 
         $this->get('/kontak')->assertOk()
             ->assertSee('Jalan RS Fatmawati Nomor 1')
@@ -136,13 +137,13 @@ class SiteContentTest extends TestCase
             ->assertHasErrors(['data.hero_images']);
     }
 
-    public function test_empty_and_legacy_banner_settings_fall_back_to_the_default_image(): void
+    public function test_empty_banner_settings_show_bundled_images_and_legacy_banner_stays_static(): void
     {
         SiteSetting::query()->create(['id' => 1, 'hero_images' => []]);
 
         $this->get('/')->assertOk()
             ->assertSee('assets/images/hero/hero-utama.jpg')
-            ->assertDontSee('data-hero-slider', false);
+            ->assertSee('data-hero-slider', false);
 
         SiteSetting::query()->update([
             'hero_images' => null,
@@ -182,7 +183,7 @@ class SiteContentTest extends TestCase
             ])
             ->assertDontSee('/storage/site-content/missing.png')
             ->assertSee('data-hero-slider', false)
-            ->assertSee('data-hero-interval="6000"', false)
+            ->assertSee('data-hero-interval="5000"', false)
             ->assertSee('data-hero-slide-to="2"', false);
         $this->assertSame(3, preg_match_all('/data-hero-slide(?=\s|>)/', $response->getContent()));
     }
@@ -205,9 +206,13 @@ class SiteContentTest extends TestCase
     public function test_admin_can_save_banner_uploads_in_the_selected_order(): void
     {
         Storage::fake('public');
+        SiteSetting::query()->create(['id' => 1, 'hero_images' => ['assets/images/hero/hero-utama.jpg']]);
         $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
 
         Livewire::actingAs($admin)->test(PengaturanSitus::class)
+            ->assertFormFieldExists('hero_images', form: 'form', checkFieldUsing: fn (FileUpload $upload): bool => $upload->shouldAppendFiles()
+                && $upload->getMaxParallelUploads() === 1
+                && $upload->isReorderable())
             ->set('data.hero_images', [
                 UploadedFile::fake()->image('first.png', 10, 10),
                 UploadedFile::fake()->image('second.png', 20, 20),
@@ -225,10 +230,11 @@ class SiteContentTest extends TestCase
         ));
 
         $response = $this->get('/')->assertOk()
-            ->assertSeeInOrder(array_map(
-                fn (string $path): string => '/storage/'.$path,
-                array_slice($savedImages, 1),
-            ));
+            ->assertSeeInOrder([
+                'class="hero__slide is-active"',
+                $savedImages[0],
+                ...array_map(fn (string $path): string => '/storage/'.$path, array_slice($savedImages, 1)),
+            ], false);
         $this->assertSame(4, preg_match_all('/data-hero-slide(?=\s|>)/', $response->getContent()));
     }
 }

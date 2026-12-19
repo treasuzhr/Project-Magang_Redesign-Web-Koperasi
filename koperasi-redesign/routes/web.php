@@ -2,12 +2,12 @@
 
 use App\DatabaseNewsSource;
 use App\DatabaseProductSource;
-use App\Http\Controllers\AdminXlsxExportController;
 use App\Http\Controllers\AdminLoanDocumentController;
 use App\Http\Controllers\AdminProductTemplateController;
 use App\Http\Controllers\AdminQueueSessionController;
 use App\Http\Controllers\AdminSavingsTemplateController;
 use App\Http\Controllers\AdminShuTemplateController;
+use App\Http\Controllers\AdminXlsxExportController;
 use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
@@ -131,6 +131,7 @@ Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:anggota'])->g
 
     Route::get('/anggota/pinjaman', [AnggotaController::class, 'loanIndex'])->name('anggota.pinjaman.index');
     Route::get('/anggota/pinjaman/ajukan', [AnggotaController::class, 'loanApplication'])->name('anggota.pinjaman.ajukan');
+    Route::get('/anggota/pinjaman/template-akad', [AnggotaController::class, 'loanAkadTemplate'])->name('anggota.pinjaman.akad-template');
     Route::get('/anggota/pinjaman/simulasi', [AnggotaController::class, 'simulateLoan'])->middleware('throttle:60,1')->name('anggota.pinjaman.simulasi');
     Route::post('/anggota/pinjaman/ajukan', [AnggotaController::class, 'submitLoanApplication'])->middleware('throttle:loan-application')->name('anggota.pinjaman.submit');
     Route::get('/anggota/pinjaman/riwayat', [AnggotaController::class, 'loanHistory'])->name('anggota.pinjaman.riwayat');

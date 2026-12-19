@@ -2,7 +2,6 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\AdminTopbar;
 use App\Filament\Pages\AkunSaya;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\PengaturanSitus;
@@ -33,6 +32,8 @@ use App\Http\Middleware\SetAdminLocale;
 use App\Http\Responses\AdminLogoutResponse;
 use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
+use Filament\Enums\GlobalSearchPosition;
+use Filament\Enums\UserMenuPosition;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -76,7 +77,9 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->sidebarWidth('16rem')
             ->collapsedSidebarWidth('4.5rem')
-            ->topbarLivewireComponent(AdminTopbar::class)
+            ->topbar(false)
+            ->globalSearch(position: GlobalSearchPosition::Sidebar)
+            ->userMenu(position: UserMenuPosition::Sidebar)
             // The queue script uses Filament's Echo factory after checking Reverb availability.
             ->broadcasting(false)
             ->renderHook(PanelsRenderHook::BODY_END, fn () => auth()->user()?->role === 'admin' ? view('filament.admin.queue-script') : '')
