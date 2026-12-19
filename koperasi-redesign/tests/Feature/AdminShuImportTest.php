@@ -150,6 +150,7 @@ class AdminShuImportTest extends TestCase
         }
 
         $this->upload($this->csv($rows))->call('confirmImport');
+        $period = ShuPeriode::where('tahun', 2035)->firstOrFail();
 
         Livewire::test(ListShuPeriodes::class)
             ->assertSee('Menampilkan 1-25 dari 26 data')
@@ -167,7 +168,11 @@ class AdminShuImportTest extends TestCase
             ->assertSet('paginators.shu_page', 1)
             ->assertSee('Menampilkan 1-1 dari 1 data')
             ->assertSee('<td class="px-3 py-2">Anggota Paginasi 26</td>', false)
-            ->assertDontSee('<td class="px-3 py-2">Anggota Paginasi 01</td>', false);
+            ->assertDontSee('<td class="px-3 py-2">Anggota Paginasi 01</td>', false)
+            ->assertSeeHtml('aria-controls="shu-detail-'.$period->id.'-'.$members[25]->id.'"')
+            ->assertSeeHtml('data-fi-modal-id="shu-detail-'.$period->id.'-'.$members[25]->id.'"')
+            ->assertSee('Detail SHU 2035')
+            ->assertDontSee('Lihat rincian');
     }
 
     private function upload(string $csv)

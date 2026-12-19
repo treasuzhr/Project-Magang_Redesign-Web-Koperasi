@@ -23,8 +23,10 @@ use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -87,16 +89,18 @@ class AnggotaResource extends Resource
             TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (string $state): string => ucfirst($state))
                 ->color(fn (string $state): string => $state === 'aktif' ? 'success' : 'gray'),
         ])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada anggota yang sesuai')
+            ->searchPlaceholder('Cari nama, NIP/NRP, atau nomor anggota')
             ->emptyStateDescription('Coba ubah kata pencarian atau filter status. Anda juga dapat menambahkan anggota baru.')
             ->defaultSort('nama')->filters([
-            SelectFilter::make('status')->label('Status')->options(array_combine(Anggota::STATUSES, array_map('ucfirst', Anggota::STATUSES))),
-        ])->recordActions([
-            ViewAction::make()->label('Detail'),
-            EditAction::make()->label('Ubah'),
-            ActionGroup::make([static::resetPasswordAction()])
-                ->icon(Heroicon::OutlinedEllipsisVertical)
-                ->tooltip('Aksi lainnya'),
-        ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->toolbarActions([]);
+                SelectFilter::make('status')->label('Status')->native(false)
+                    ->options(array_combine(Anggota::STATUSES, array_map('ucfirst', Anggota::STATUSES))),
+            ])->recordActions([
+                ViewAction::make()->label('Detail'),
+                EditAction::make()->label('Ubah'),
+                ActionGroup::make([static::resetPasswordAction()])
+                    ->icon(Heroicon::OutlinedEllipsisVertical)
+                    ->tooltip('Aksi lainnya'),
+            ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->toolbarActions([]);
     }
 
     public static function resetPasswordAction(): Action
@@ -155,13 +159,31 @@ class AnggotaResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([
-            TextEntry::make('nama')->label('Nama'),
-            TextEntry::make('user.nip')->label('Username'),
-            RepeatableEntry::make('saldo')->label('Saldo simpanan')->state(fn (Anggota $record): array => collect(app(MemberOverview::class)->savings($record)['summary'])->map(fn (int $saldo, string $jenis): array => ['jenis' => ucfirst($jenis), 'saldo' => $saldo])->values()->all())->schema([
-                TextEntry::make('jenis'),
-                TextEntry::make('saldo')->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
-            ])->columns(2),
+        return $schema->columns(['default' => 1, 'lg' => 2])->components([
+            Section::make('Identitas anggota')->schema([
+                TextEntry::make('nama')->label('Nama lengkap'),
+                TextEntry::make('user.nip')->label('Username'),
+                TextEntry::make('nomor_anggota')->label('Nomor anggota')->placeholder('—'),
+                TextEntry::make('pangkat_golongan')->label('Pangkat / golongan')->placeholder('—'),
+            ])->columns(['default' => 1, 'sm' => 2]),
+            Section::make('Keanggotaan')->schema([
+                TextEntry::make('status')->badge()
+                    ->formatStateUsing(fn (string $state): string => ucfirst($state))
+                    ->color(fn (string $state): string => $state === 'aktif' ? 'success' : 'gray'),
+                TextEntry::make('tanggal_masuk')->label('Tanggal masuk')->date('d M Y'),
+                TextEntry::make('tanggal_keluar')->label('Tanggal keluar')->date('d M Y')->placeholder('—'),
+            ])->columns(['default' => 1, 'sm' => 2]),
+            Section::make('Saldo simpanan')->schema([
+                RepeatableEntry::make('saldo')->hiddenLabel()
+                    ->state(fn (Anggota $record): array => collect(app(MemberOverview::class)->savings($record)['summary'])
+                        ->map(fn (int $saldo, string $jenis): array => ['jenis' => ucfirst($jenis), 'saldo' => $saldo])->values()->all())
+                    ->grid(['default' => 1, 'sm' => 2, 'xl' => 4])
+                    ->schema([
+                        TextEntry::make('jenis')->hiddenLabel(),
+                        TextEntry::make('saldo')->hiddenLabel()->size('lg')->weight(FontWeight::SemiBold)
+                            ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
+                    ]),
+            ])->columnSpanFull(),
         ]);
     }
 

@@ -15,7 +15,29 @@ if (form) {
 
     const getDigits = (value) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
     const formatDigits = (value) => getDigits(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    const readBalance = () => document.querySelector('[data-count-up]')?.dataset.countUp ?? '0';
+    const readBalance = () => form.closest('.withdrawal-card').querySelector('[data-available-balance]').dataset.availableBalance;
+    const helpId = `${amountInput.id}-help`;
+
+    const showAmountError = (message) => {
+        amountError.textContent = message;
+        amountError.hidden = !message;
+        amountInput.classList.toggle('is-invalid', Boolean(message));
+        if (message) {
+            amountInput.setAttribute('aria-invalid', 'true');
+            amountInput.setAttribute('aria-describedby', `${helpId} ${amountError.id}`);
+        } else {
+            amountInput.removeAttribute('aria-invalid');
+            amountInput.setAttribute('aria-describedby', helpId);
+        }
+    };
+
+    const validateAmount = (digits) => {
+        if (!digits) return 'Jumlah penarikan wajib diisi.';
+        if (digits === '0') return 'Jumlah penarikan harus lebih dari Rp 0.';
+        const balance = readBalance();
+        if (BigInt(digits) <= BigInt(balance)) return '';
+        return `Jumlah melebihi saldo tersedia Rp ${formatDigits(balance)}.`;
+    };
 
     const cursorAfterDigits = (value, digitCount) => {
         if (digitCount === 0) return 0;
@@ -37,7 +59,10 @@ if (form) {
         amountInput.setSelectionRange(nextCursor, nextCursor);
     };
 
-    amountInput.addEventListener('input', formatInput);
+    amountInput.addEventListener('input', () => {
+        formatInput();
+        if (!amountError.hidden) showAmountError('');
+    });
     amountInput.addEventListener('keydown', (event) => {
         if ((event.key !== 'Backspace' && event.key !== 'Delete')
             || amountInput.selectionStart !== amountInput.selectionEnd) return;
@@ -72,12 +97,6 @@ if (form) {
 
     resetButton.addEventListener('click', () => {
         amountInput.value = '';
-        amountInput.classList.remove('is-invalid');
-        amountInput.removeAttribute('aria-invalid');
-        if (amountError) amountError.hidden = true;
-        if (amountInput.hasAttribute('aria-describedby')) {
-            amountInput.setAttribute('aria-describedby', 'withdrawal-amount-help');
-        }
         amountInput.dispatchEvent(new Event('input', { bubbles: true }));
         amountInput.focus();
     });
@@ -90,10 +109,15 @@ if (form) {
         }
 
         event.preventDefault();
-        const rawValue = amountInput.value;
-        const isGroupedAmount = /^[0-9]{1,3}(?:\.[0-9]{3})+$/.test(rawValue);
-        const digits = isGroupedAmount ? rawValue.replace(/\./g, '') : rawValue;
-        confirmAmount.textContent = `Rp ${digits || '0'}`;
+        const digits = getDigits(amountInput.value);
+        const message = validateAmount(digits);
+        showAmountError(message);
+        if (message) {
+            amountInput.focus();
+            return;
+        }
+
+        confirmAmount.textContent = `Rp ${formatDigits(digits)}`;
         dialog.showModal();
     });
 

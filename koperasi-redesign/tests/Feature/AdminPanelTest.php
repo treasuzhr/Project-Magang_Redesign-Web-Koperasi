@@ -4,23 +4,27 @@ namespace Tests\Feature;
 
 use App\AdminMemberAccounts;
 use App\AdminOverview;
+use App\Filament\Pages\AkunSaya;
 use App\Filament\Resources\Anggotas\AnggotaResource;
 use App\Filament\Resources\Anggotas\Pages\CreateAnggota;
 use App\Filament\Resources\Anggotas\Pages\EditAnggota;
 use App\Filament\Resources\Anggotas\Pages\ListAnggotas;
-use App\Filament\Pages\AkunSaya;
 use App\Filament\Widgets\AdminStats;
 use App\Models\Anggota;
+use App\Models\Berita;
+use App\Models\Dokumen;
+use App\Models\Pesanan;
+use App\Models\Pinjaman;
 use App\Models\User;
 use Database\Seeders\CooperativeDemoSeeder;
 use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Log\Events\MessageLogged;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -48,6 +52,29 @@ class AdminPanelTest extends TestCase
     {
         return array_merge(['nip' => 'TEST-ANGGOTA-001', 'nama' => 'Anggota Pengujian', 'nomor_anggota' => 'TEST-001',
             'pangkat_golongan' => 'III/a', 'tanggal_masuk' => '2026-01-01', 'tanggal_keluar' => null, 'status' => 'aktif', 'password' => 'AwalTesting123'], $extra);
+    }
+
+    public function test_admin_record_pages_return_to_the_filtered_list(): void
+    {
+        $this->seed(CooperativeDemoSeeder::class);
+        $this->admin();
+        $member = Anggota::query()->firstOrFail();
+
+        foreach ([
+            'pinjaman' => Pinjaman::query()->firstOrFail()->id,
+            'pesanan' => Pesanan::query()->firstOrFail()->id,
+            'berita' => Berita::query()->firstOrFail()->id.'/edit',
+            'dokumen' => Dokumen::query()->firstOrFail()->id.'/edit',
+            'anggota' => $member->id,
+        ] as $resource => $recordPath) {
+            $listUrl = url('/admin/'.$resource).'?tableSearch=uji&page=2';
+            $this->get('/admin/'.$resource.'/'.$recordPath, ['Referer' => $listUrl])->assertOk()
+                ->assertSeeText('Kembali')->assertSeeHtml('href="'.e($listUrl).'"');
+        }
+
+        $this->get('/admin/anggota/'.$member->id, ['Referer' => 'https://example.test/anggota'])->assertOk()
+            ->assertSeeText('Identitas anggota')->assertSeeText('Keanggotaan')->assertSeeText('Saldo simpanan')
+            ->assertSeeHtml('href="'.url('/admin/anggota').'"')->assertDontSee('https://example.test/anggota');
     }
 
     public function test_panel_uses_existing_login_and_blocks_members_and_forces_admin_password_change(): void
@@ -354,6 +381,7 @@ class AdminPanelTest extends TestCase
         $this->assertArrayNotHasKey('password_hash', $columns);
         $this->assertArrayHasKey('tanggal_keluar', $columns);
         $this->assertTrue($columns['tanggal_keluar']->isToggledHiddenByDefault());
+        $this->assertFalse($table->instance()->getTable()->getFilter('status')->isNative());
         $table->assertSee('Username')->assertDontSee($one->user->password)->assertDontSee($two->user->password);
         Livewire::test(ListAnggotas::class)->searchTable('TEST-ANGGOTA')->assertCanSeeTableRecords([$one])->assertCanNotSeeTableRecords([$two]);
         Livewire::test(ListAnggotas::class)->searchTable('Orang Kedua')->assertCanSeeTableRecords([$two])->assertCanNotSeeTableRecords([$one]);

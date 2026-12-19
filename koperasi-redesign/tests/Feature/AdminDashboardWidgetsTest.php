@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\AdminOverview;
-use App\Filament\AdminTopbar;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Resources\Anggotas\Pages\ListAnggotas;
 use App\Filament\Resources\PengajuanTariks\Pages\ListPengajuanTariks;
@@ -22,6 +21,7 @@ use App\Models\Pesanan;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
 use App\Models\User;
+use Filament\Enums\GlobalSearchPosition;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -55,9 +55,12 @@ class AdminDashboardWidgetsTest extends TestCase
         return $member->pesanans()->create(['kode' => 'UJI-O-'.(Pesanan::count() + 1), 'tanggal' => $date, 'status' => $status, 'total' => 500]);
     }
 
-    public function test_admin_shell_has_grouped_icon_navigation_and_account_only_in_avatar_menu(): void
+    public function test_admin_shell_has_grouped_icon_navigation_and_account_in_sidebar_footer(): void
     {
-        $this->get('/admin')->assertOk()->assertSee('Dashboard Admin')->assertSee('Primkop Admin');
+        $this->get('/admin')->assertOk()->assertSee('Dashboard Admin')->assertSee('Primkop Admin')
+            ->assertDontSee('fi-topbar-ctn', false)
+            ->assertSee('fi-layout-sidebar-toggle-btn', false)
+            ->assertSeeInOrder(['id="fi-main-sidebar"', 'fi-global-search-ctn', 'class="fi-sidebar-footer"', 'Admin Pengujian', 'Akun saya', 'Keluar'], false);
         $groups = Filament::getNavigation();
         $this->assertSame(['Utama', 'Keuangan', 'Toko', 'Konten'], array_map(fn ($group) => $group->getLabel(), $groups));
         $labels = [];
@@ -68,13 +71,13 @@ class AdminDashboardWidgetsTest extends TestCase
             }
         }
         $this->assertNotContains('Akun saya', $labels);
-        $this->assertCount(13, $labels);
+        $this->assertCount(14, $labels);
+        $this->assertContains('Akun Pengurus', $labels);
         $this->assertContains('Pengurus', $labels);
         $this->assertContains('Pengaturan Situs', $labels);
         $this->assertContains('Pengajuan Tarik', $labels);
         $this->assertTrue(Filament::getPanel('admin')->isSidebarCollapsibleOnDesktop());
-        $topbar = Livewire::test(AdminTopbar::class)->assertSee('Buka atau tutup sidebar')->assertDontSee('Primkop Admin');
-        $topbar->assertSee('Admin Pengujian')->assertSee('Akun saya')->assertSee('Keluar');
+        $this->assertSame(GlobalSearchPosition::Sidebar, Filament::getPanel('admin')->getGlobalSearchPosition());
         $this->assertSame([AdminStats::class, AdminActions::class, SavingsChart::class, OrdersChart::class, LoanStatusChart::class, SavingsTypeChart::class], (new Dashboard)->getWidgets());
     }
 

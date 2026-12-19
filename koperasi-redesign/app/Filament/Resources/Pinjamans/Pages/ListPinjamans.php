@@ -4,6 +4,10 @@ namespace App\Filament\Resources\Pinjamans\Pages;
 
 use App\Filament\Concerns\RefreshesAdminQueueTable;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
+use App\LoanAkadTemplate;
+use Filament\Actions\Action;
+use Filament\Forms\Components\FileUpload;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
@@ -26,6 +30,38 @@ class ListPinjamans extends ListRecords
         return auth()->user()?->isLoanOfficer()
             ? view('filament.admin.payroll-page-header', ['title' => 'Daftar', 'accent' => 'pinjaman'])
             : parent::getHeader();
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('akadTemplate')
+                ->label('Kelola template akad')
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('gray')
+                ->visible(fn (): bool => auth()->user()?->role === 'admin')
+                ->modalHeading('Template akad murabahah')
+                ->modalDescription(fn (): string => 'Anggota mengunduh template ini saat mengajukan pinjaman USP Khusus. '.(app(LoanAkadTemplate::class)->activePath() === null
+                    ? 'Belum ada template.'
+                    : 'Template tersedia. Simpan file baru untuk menggantinya.'))
+                ->modalSubmitActionLabel('Simpan template')
+                ->schema([
+                    FileUpload::make('template')
+                        ->label('File template akad')
+                        ->required()
+                        ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'])
+                        ->maxSize(LoanAkadTemplate::MAX_SIZE_KB)
+                        ->storeFiles(false)
+                        ->previewable(false)
+                        ->helperText('Format Word (.docx), maksimal 2 MB.'),
+                ])
+                ->action(function (array $data): void {
+                    $statePath = $this->getMountedActionSchema()->getStatePath();
+                    app(LoanAkadTemplate::class)->save($data['template'] ?? null, $statePath.'.template');
+
+                    Notification::make()->title('Template akad berhasil disimpan')->success()->send();
+                }),
+        ];
     }
 
     #[Unexposed]

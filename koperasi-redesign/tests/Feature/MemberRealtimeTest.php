@@ -250,6 +250,32 @@ class MemberRealtimeTest extends TestCase
         $this->get('/anggota/ubah-avatar', $header)->assertOk()->assertHeaderMissing('X-Member-Refresh');
     }
 
+    public function test_fragments_keep_the_shop_link_and_show_current_order_and_loan_status(): void
+    {
+        $this->withoutVite();
+        $member = $this->member();
+        $this->actingAs($member->user);
+        $this->get('/anggota/pesanan')->assertOk();
+        $headers = ['X-Member-Refresh' => '1'];
+
+        $this->get('/anggota/pesanan', $headers)->assertOk()
+            ->assertSeeHtml('data-member-region="orders-table"')->assertSeeHtml('data-orders-shop');
+
+        $order = $this->order($member, 'PESANAN-UJI');
+        $this->get('/anggota/pesanan', $headers)->assertOk()
+            ->assertSeeHtml('data-member-region="orders-table"')->assertDontSeeHtml('data-orders-shop');
+        $this->get('/anggota/pesanan/'.$order->id, $headers)->assertOk()
+            ->assertSeeHtml('data-member-region="order-cancel"')->assertSeeHtml('data-order-cancel-open');
+        $order->update(['status' => 'diproses']);
+        $this->get('/anggota/pesanan/'.$order->id, $headers)->assertOk()
+            ->assertSeeHtml('data-member-region="order-cancel"')->assertDontSeeHtml('data-order-cancel-open');
+
+        $loan = $this->loan($member, 'PINJAMAN-UJI');
+        $loan->update(['status' => 'ditolak']);
+        $this->get('/anggota/pinjaman/'.$loan->id, $headers)->assertOk()
+            ->assertSeeHtml('data-member-region="loan-status"')->assertSeeHtml('data-member-region="loan-summary"')->assertSee('Ditolak');
+    }
+
     public function test_background_requests_enforce_both_session_limits_without_renewing_activity(): void
     {
         $this->withoutVite();

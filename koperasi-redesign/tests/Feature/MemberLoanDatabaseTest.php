@@ -64,9 +64,21 @@ class MemberLoanDatabaseTest extends TestCase
         $response->assertSee('name="status" value="berjalan"', false)->assertSee('Unit Simpan Pinjam')->assertDontSee('data-member-table=', false);
         $active = $this->get('/anggota/pinjaman?per_page=25')->assertOk()->assertDontSee('Ditolak');
         $this->assertCount(25, $active->viewData('activeLoans'));
-        $this->get('/anggota/pinjaman/riwayat?jenis=toko&status=ditolak')->assertOk()->assertSee('Toko')->assertSee('Ditolak');
+        $rejected = $this->get('/anggota/pinjaman/riwayat?jenis=toko&status=ditolak')->assertOk()->assertSee('Toko')->assertSee('Ditolak');
+        $this->assertMatchesRegularExpression('/<span[^>]+class="[^\"]*member-loan-status--rejected[^\"]*"[^>]*>Ditolak<\/span>/', $rejected->getContent());
         $this->getJson('/anggota/pinjaman/riwayat?jenis=usp')->assertUnprocessable();
         $this->getJson('/anggota/pinjaman/riwayat?status=unknown')->assertUnprocessable();
+    }
+
+    public function test_loan_history_sorts_by_submission_date_then_id_descending(): void
+    {
+        $member = $this->member();
+        $latest = $this->loan($member, 'berjalan', 'usipa', ['tanggal_pengajuan' => '2025-09-17']);
+        $old = $this->loan($member);
+        $sameDate = $this->loan($member, 'lunas', 'usipa', ['tanggal_pengajuan' => '2025-09-17']);
+
+        $rows = $this->actingAs($member->user)->get('/anggota/pinjaman/riwayat')->assertOk()->viewData('rows');
+        $this->assertSame([$sameDate->id, $latest->id, $old->id], array_column($rows, 'id'));
     }
 
     public function test_detail_totals_schedule_and_derived_overdue_do_not_write_to_database(): void
@@ -104,6 +116,9 @@ class MemberLoanDatabaseTest extends TestCase
         foreach (['diajukan', 'ditolak', 'disetujui'] as $status) {
             $loan = $this->loan($member, $status);
             $response = $this->get('/anggota/pinjaman/'.$loan->id)->assertOk()->assertSee(ucfirst($status))->assertSee('Belum ada jadwal angsuran.');
+            if ($status === 'ditolak') {
+                $this->assertMatchesRegularExpression('/<span[^>]+class="[^\"]*member-loan-status--rejected[^\"]*"[^>]*>Ditolak<\/span>/', $response->getContent());
+            }
             $this->assertSame([], $response->viewData('loan')['schedule']);
             $this->assertSame(0, $response->viewData('loan')['paid_total']);
         }

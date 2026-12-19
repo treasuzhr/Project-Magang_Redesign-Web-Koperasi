@@ -87,6 +87,7 @@ class ListShuPeriodes extends ListRecords
                 }
                 $importedValues = $report['import_rows'][$memberId] ?? null;
                 $rows[] = [
+                    'detail_key' => $period->id.'-'.$memberId,
                     'name' => $member->nama,
                     'nip' => $member->user->nip,
                     'year' => $period->tahun,

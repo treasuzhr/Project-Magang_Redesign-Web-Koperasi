@@ -270,5 +270,9 @@ class AdminSavingsWithdrawalTest extends TestCase
         Livewire::test(ViewPengajuanTarik::class, ['record' => (string) $application->id])
             ->assertActionVisible('approve')
             ->assertActionVisible('reject');
+
+        $listUrl = PengajuanTarikResource::getUrl('index', ['activeTab' => 'menunggu', 'page' => 2]);
+        $this->get(PengajuanTarikResource::getUrl('view', ['record' => $application]), ['Referer' => $listUrl])
+            ->assertOk()->assertSeeText('Kembali')->assertSeeHtml('href="'.e($listUrl).'"');
     }
 }

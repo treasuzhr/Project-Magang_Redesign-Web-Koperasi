@@ -165,6 +165,59 @@
             min-width: 0;
         }
 
+        .loan-akad {
+            min-width: 0;
+            margin: 0;
+            padding: 12px 14px 14px;
+            border: 1px solid #cfdacd;
+            border-radius: 14px;
+        }
+
+        .loan-akad legend {
+            padding: 0 6px;
+            color: #25382d;
+            font-weight: 700;
+        }
+
+        .loan-akad__download {
+            display: inline-flex;
+            min-height: 44px;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border: 1px solid #bfd2b4;
+            border-radius: 12px;
+            background: #edf4e8;
+            color: #214b35;
+            font-size: .9rem;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .loan-akad__download svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        .loan-akad__download:hover {
+            background: #e1edd9;
+        }
+
+        .loan-akad__download:focus-visible {
+            outline: 2px solid #427849;
+            outline-offset: 2px;
+        }
+
+        .loan-akad > .loan-field {
+            margin-top: 12px;
+        }
+
+        .loan-akad .loan-field__control {
+            box-sizing: border-box;
+        }
+
         .loan-field__label {
             display: block;
             margin-bottom: 8px;
@@ -381,6 +434,11 @@
             font-weight: 700;
         }
 
+        .member-badge.member-loan-status--rejected {
+            background: #fde9e7;
+            color: #9c2d25;
+        }
+
         .member-table--stack-mobile {
             width: 100%;
         }
@@ -485,6 +543,10 @@
         }
 
         @media (max-width: 640px) {
+            .loan-akad__download {
+                display: flex;
+            }
+
             .loan-action-grid,
             .loan-form-grid {
                 grid-template-columns: 1fr;

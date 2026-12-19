@@ -15,7 +15,7 @@ class LoginCaptchaTest extends TestCase
         $response = $this->get('/login');
         $captchaCode = session('captcha_answer');
 
-        $response->assertOk()->assertSee('NIP/NRP')->assertSee('id="captchaCode"', false)->assertSee(route('login.captcha'), false)
+        $response->assertOk()->assertSeeHtml('<label for="memberId">Username</label>')->assertSee('id="captchaCode"', false)->assertSee(route('login.captcha'), false)
             ->assertSeeHtml('type="button" class="captcha-refresh" id="refreshCaptcha" aria-label="Segarkan kode"');
         $this->assertMatchesRegularExpression('/\A[A-HJ-NP-Z2-9]{6}\z/', $captchaCode);
         $this->assertIsInt(session('captcha_answer_created_at'));

@@ -6,6 +6,7 @@ use App\AdminCatalog;
 use App\Filament\Resources\Kategoris\KategoriResource;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 
 class EditKategori extends EditRecord
@@ -27,8 +28,20 @@ class EditKategori extends EditRecord
         return parent::getSaveFormAction()->livewireTarget('save,data.foto');
     }
 
+    protected function getFormActions(): array
+    {
+        return [$this->getSaveFormAction()];
+    }
+
     protected function getHeaderActions(): array
     {
-        return [KategoriResource::deletionAction()];
+        return [
+            Action::make('backToCategories')
+                ->label('Kembali')
+                ->icon(Heroicon::OutlinedArrowLeft)
+                ->color('gray')
+                ->outlined()
+                ->url($this->getRedirectUrl()),
+        ];
     }
 }

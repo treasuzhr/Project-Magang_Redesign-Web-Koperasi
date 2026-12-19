@@ -19,12 +19,8 @@
             width: 9%;
         }
 
-        .member-documents-table th:nth-child(2) {
-            width: 61%;
-        }
-
         .member-documents-table th:nth-child(3) {
-            width: 18%;
+            width: 11.5rem;
         }
 
         .member-documents-table th:nth-child(4) {
@@ -44,6 +40,7 @@
 
         .member-documents .member-table-actions {
             display: flex;
+            min-width: 0;
             flex-wrap: wrap;
             justify-content: center;
             gap: 8px;
@@ -53,6 +50,7 @@
             min-height: 44px;
             border-color: #b7d19c;
             color: #173d2b;
+            white-space: nowrap;
             transition: background-color .15s ease, border-color .15s ease;
         }
 
@@ -188,11 +186,12 @@
             }
 
             .member-documents .member-documents-table tbody tr[data-table-row] td[data-column="action"] {
-                justify-content: stretch;
+                flex-wrap: wrap;
+                justify-content: space-between;
             }
 
-            .member-documents .member-documents-table .member-table-action--document {
-                width: 100%;
+            .member-documents .member-table-actions {
+                justify-content: flex-start;
             }
         }
     </style>

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Pinjamans\Pages;
 
+use App\Filament\Concerns\HasResourceBackAction;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
 use App\LoanWorkflow;
 use Filament\Actions\Action;
@@ -9,13 +10,14 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\On;
 
 class ViewPinjaman extends ViewRecord
 {
+    use HasResourceBackAction;
+
     protected static string $resource = PinjamanResource::class;
 
     public function getHeading(): HtmlString
@@ -37,7 +39,7 @@ class ViewPinjaman extends ViewRecord
         return view('filament.admin.payroll-loan-header', [
             'code' => $this->getRecord()->kode,
             'status' => LoanWorkflow::label($this->getRecord()),
-            'backUrl' => PinjamanResource::getUrl('index'),
+            'backUrl' => $this->resourceBackUrl ?? PinjamanResource::getUrl('index'),
         ]);
     }
 
@@ -65,8 +67,7 @@ class ViewPinjaman extends ViewRecord
         }
 
         return [
-            Action::make('backToLoans')->label('Kembali')->icon(Heroicon::OutlinedArrowLeft)->color('gray')->outlined()
-                ->url(fn (): string => PinjamanResource::getUrl('index')),
+            $this->resourceBackAction(),
             ...$this->loanWorkflowActions(),
         ];
     }

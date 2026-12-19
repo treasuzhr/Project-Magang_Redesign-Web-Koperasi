@@ -8,7 +8,7 @@ document.querySelectorAll('[data-hero-slider]').forEach((slider) => {
     const configuredInterval = Number(slider.dataset.heroInterval);
     const interval = Number.isFinite(configuredInterval) && configuredInterval > 0
         ? configuredInterval
-        : 6000;
+        : 5000;
     let activeIndex = slides.findIndex((slide) => slide.classList.contains('is-active'));
     let timer = null;
     let keyboardFocused = false;

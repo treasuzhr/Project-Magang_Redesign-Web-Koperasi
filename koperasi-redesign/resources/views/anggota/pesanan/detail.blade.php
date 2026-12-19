@@ -22,6 +22,9 @@
             @if (session('status'))
                 <x-anggota.info-box>{{ session('status') }}</x-anggota.info-box>
             @endif
+            @error('status')
+                <x-anggota.info-box role="alert">{{ $message }}</x-anggota.info-box>
+            @enderror
             @if (session('checkout.clear_cart'))
                 <span hidden data-checkout-success></span>
             @endif
@@ -30,6 +33,27 @@
             <x-anggota.info-box data-member-region="order-status">
                 Status: @include('anggota.pesanan.status-badge', ['status' => $order['status']])
             </x-anggota.info-box>
+            @if ($order['can_cancel'])
+                <div class="member-order-cancel" data-member-region="order-cancel">
+                    <button type="button" class="member-table-action member-order-cancel__danger" data-order-cancel-open
+                        aria-haspopup="dialog" aria-controls="order-cancel-dialog">Batalkan pesanan</button>
+                    <dialog class="member-order-cancel__dialog" id="order-cancel-dialog" aria-labelledby="order-cancel-title">
+                        <h2 id="order-cancel-title">Batalkan pesanan?</h2>
+                        <p>Status pesanan tanggal {{ $order['date'] }} akan berubah menjadi Batal.</p>
+                        <div class="member-order-cancel__actions">
+                            <form method="dialog">
+                                <button type="submit" class="member-table-action" autofocus>Kembali</button>
+                            </form>
+                            <form method="POST" action="{{ route('anggota.pesanan.cancel', ['id' => $order['id']]) }}">
+                                @csrf
+                                <button type="submit" class="member-table-action member-order-cancel__danger">Ya, batalkan pesanan</button>
+                            </form>
+                        </div>
+                    </dialog>
+                </div>
+            @else
+                <template data-member-region="order-cancel"></template>
+            @endif
             @if (!empty($order['completed_date']))
                 <x-anggota.info-box data-member-region="order-completed">Selesai pada: {{ $order['completed_date'] }}</x-anggota.info-box>
             @else

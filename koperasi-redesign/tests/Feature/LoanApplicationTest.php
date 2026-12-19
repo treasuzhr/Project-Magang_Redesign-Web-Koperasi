@@ -9,7 +9,9 @@ use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class LoanApplicationTest extends TestCase
@@ -37,16 +39,57 @@ class LoanApplicationTest extends TestCase
         return array_merge(['loan_type' => 'usipa', 'loan_total' => '12.000.000', 'loan_term' => 12, 'payment_method' => 'potong_gaji'], $extra);
     }
 
-    public function test_form_uses_database_types_and_limits_without_adding_an_upload_field(): void
+    public function test_form_uses_database_types_and_shows_akad_fields_for_special_loans(): void
     {
+        Storage::fake('local');
         $this->kind->update(['plafon_maks' => 21000000, 'tenor_maks' => 17, 'bunga_persen_per_bulan' => '1.2500']);
         $response = $this->get('/anggota/pinjaman/ajukan')->assertOk()->assertSee('name="_token"', false)
             ->assertSee('USP Khusus')->assertSee('value="usipa"', false)->assertSee('value="potong_gaji"', false)
             ->assertSee('Simulasi bersifat estimasi, hasil final mengikuti persetujuan koperasi.')
-            ->assertDontSee('type="file"', false);
+            ->assertSee('enctype="multipart/form-data"', false);
+        $this->assertMatchesRegularExpression('/<fieldset[^>]*data-loan-akad\s+disabled\s+hidden\b/', $response->getContent());
         $this->assertSame(21000000, $response->viewData('loanKindData')['usipa']['plafon_maks']);
         $this->assertSame(17, $response->viewData('loanKindData')['usipa']['tenor_maks']);
         $this->assertSame('1.2500', $response->viewData('loanKindData')['usipa']['bunga_persen_per_bulan']);
+
+        $templateUrl = route('anggota.pinjaman.akad-template');
+        $bundledDownload = $this->get($templateUrl)->assertDownload('template-akad-murabahah.docx');
+        $this->assertSame(realpath(resource_path('templates/akad-murabahah.docx')), $bundledDownload->baseResponse->getFile()->getRealPath());
+        Storage::disk('local')->put('templates/akad-murabahah.pdf', '%PDF-1.4');
+        $response = $this->withSession(['_old_input' => ['loan_type' => 'usipa_khusus']])
+            ->get('/anggota/pinjaman/ajukan')->assertOk()
+            ->assertSeeInOrder(['Tenor bulan', 'Unduh template akad', 'Unggah akad yang sudah diisi', 'Metode pembayaran']);
+        $this->assertMatchesRegularExpression('/<fieldset[^>]*data-loan-akad\s*>/', $response->getContent());
+        $this->get($templateUrl)->assertDownload('template-akad-murabahah.pdf');
+        auth()->logout();
+        $this->get($templateUrl)->assertRedirect('/login');
+    }
+
+    public function test_special_loan_accepts_only_pdf_attachments_within_the_size_limit(): void
+    {
+        Storage::fake('local');
+        $form = route('anggota.pinjaman.ajukan');
+        $validPdf = UploadedFile::fake()->createWithContent('akad.pdf', '%PDF-1.4');
+
+        $this->from($form)->post($form, $this->payload(['akad_document' => $validPdf]))
+            ->assertRedirect($form)->assertSessionHasErrors('akad_document');
+
+        $nonPdf = UploadedFile::fake()->createWithContent('akad.pdf', 'Bukan PDF');
+        $renamedFile = new UploadedFile($nonPdf->getPathname(), 'akad.pdf', test: true);
+        foreach ([$renamedFile, UploadedFile::fake()->create('besar.pdf', 2049, 'application/pdf')] as $file) {
+            $this->from($form)->post($form, $this->payload(['loan_type' => 'usipa_khusus', 'akad_document' => $file]))
+                ->assertRedirect($form)->assertSessionHasErrors('akad_document');
+        }
+        $this->assertDatabaseCount('pinjamans', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $this->post($form, $this->payload(['loan_type' => 'usipa_khusus', 'akad_document' => $validPdf]))
+            ->assertRedirect(route('anggota.pinjaman.riwayat'));
+        $loan = Pinjaman::sole();
+        $this->assertNotNull($loan->dokumen_akad_path);
+        Storage::disk('local')->assertExists($loan->dokumen_akad_path);
+        $this->assertSame('%PDF-1.4', Storage::disk('local')->get($loan->dokumen_akad_path));
+        $this->get(route('anggota.pinjaman.akad', $loan->id))->assertDownload($loan->kode.'.pdf');
     }
 
     public function test_flat_simulation_uses_database_interest_and_returns_rounded_rupiah(): void

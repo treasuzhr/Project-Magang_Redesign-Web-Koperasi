@@ -472,7 +472,7 @@
         @endif
 
         @fragment('withdrawal-balance')
-        <div class="withdrawal-balance" data-member-region="withdrawal-balance">
+        <div class="withdrawal-balance" data-member-region="withdrawal-balance" data-available-balance="{{ $withdrawalBalance }}">
             <p class="withdrawal-balance__label">SALDO SUKARELA TERSEDIA</p>
             <strong class="withdrawal-balance__amount">
                 Rp <span data-count-up="{{ $withdrawalBalance }}">{{ number_format($withdrawalBalance, 0, ',', '.') }}</span>
@@ -499,6 +499,7 @@
                 prefix="Rp"
                 help="Maksimal sebesar saldo tersedia."
                 :error="$errors->has('jumlah') ? $errors->first('jumlah') : null"
+                :dynamic-error="true"
                 required
                 data-withdrawal-amount
             />

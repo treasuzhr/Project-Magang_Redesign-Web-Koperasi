@@ -45,11 +45,15 @@ class MemberOverview
     {
         $anggota->loadMissing('user');
         $name = $anggota->nama;
+        $path = $anggota->avatar_path;
+        $bundled = config('member-avatar.bundled')[$anggota->nomor_anggota] ?? null;
         $avatarUrl = null;
-        if (is_string($anggota->avatar_path) && Storage::disk('public')->exists($anggota->avatar_path)) {
-            $avatarUrl = url()->query(Storage::disk('public')->url($anggota->avatar_path), [
+        if (filled($path) && Storage::disk('public')->fileExists($path)) {
+            $avatarUrl = url()->query(Storage::disk('public')->url($path), [
                 'v' => $anggota->updated_at?->getTimestamp() ?? 0,
             ]);
+        } elseif ($bundled !== null && ($path === null || $path === 'avatars/'.basename($bundled)) && $this->images->exists($bundled)) {
+            $avatarUrl = $this->images->resolve($bundled);
         }
 
         return [
@@ -296,6 +300,7 @@ class MemberOverview
 
         return [
             'completed_date' => $order->selesai_pada?->locale('id')->translatedFormat('j F Y H:i'),
+            'can_cancel' => $order->status === 'baru',
             'id' => $order->id, 'date' => $order->tanggal->locale('id')->translatedFormat('d F Y'),
             'status' => $order->status === 'siap' ? 'Siap diambil' : ucfirst($order->status), 'items' => $items, 'total' => (int) $order->items->sum('subtotal'),
         ];

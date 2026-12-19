@@ -11,7 +11,6 @@
             'Tenor' => $loan['term'].' bulan',
             'Bunga per bulan' => rtrim(rtrim($loan['interest_rate'], '0'), '.').'%',
             'Metode bayar' => $loan['payment_method'],
-            'Status' => $loan['status'],
             'Tanggal pengajuan' => \Illuminate\Support\Carbon::parse($loan['date'])->locale('id')->translatedFormat('j F Y'),
             'Tanggal disetujui' => $loan['approved_date'],
             ...(!empty($loan['disbursed_date']) ? ['Dicairkan pada' => $loan['disbursed_date']] : []),
@@ -40,6 +39,9 @@
                 </x-slot:actions>
             </x-anggota.page-header>
             @fragment('loan-summary')
+            <x-anggota.info-box data-member-region="loan-status">
+                Status: @include('anggota.pinjaman.status-badge', ['status' => $loan['status']])
+            </x-anggota.info-box>
             <x-anggota.data-table table-id="loan-summary" realtime-region="loan-summary" caption="Ringkasan pinjaman" title="Ringkasan pinjaman" :columns="$summaryColumns" :rows="$summaryRows" :show-controls="false" />
             @endfragment
             @if ($loan['needs_akad'] || $loan['akad_available'])

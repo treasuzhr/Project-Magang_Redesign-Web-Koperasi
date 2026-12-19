@@ -32,6 +32,7 @@ class StoreLoanApplicationRequest extends FormRequest
             'loan_total' => ['bail', 'required', 'integer', 'min:1', 'max:'.($kind?->plafon_maks ?? PHP_INT_MAX)],
             'loan_term' => ['bail', 'required', 'integer', 'min:1', 'max:'.($kind?->tenor_maks ?? 65535)],
             'payment_method' => [$this->routeIs('anggota.pinjaman.simulasi') ? 'sometimes' : 'required', Rule::in(Pinjaman::METODE_BAYAR)],
+            'akad_document' => ['bail', Rule::prohibitedIf(fn (): bool => ! $this->routeIs('anggota.pinjaman.submit') || ! $kind?->butuh_dokumen_akad), 'nullable', 'file', 'mimes:pdf', 'extensions:pdf', 'max:2048'],
         ];
     }
 
@@ -50,6 +51,12 @@ class StoreLoanApplicationRequest extends FormRequest
             'loan_term.max' => 'Tenor melebihi batas jenis pinjaman yang dipilih.',
             'payment_method.required' => 'Pilih metode pembayaran dulu.',
             'payment_method.in' => 'Pilih metode pembayaran dulu.',
+            'akad_document.prohibited' => 'Dokumen akad hanya dapat diunggah untuk jenis pinjaman yang menggunakan akad.',
+            'akad_document.file' => 'Pilih berkas PDF untuk dokumen akad.',
+            'akad_document.mimes' => 'Dokumen akad harus berupa PDF.',
+            'akad_document.extensions' => 'Dokumen akad harus berupa PDF.',
+            'akad_document.max' => 'Ukuran dokumen akad maksimal 2 MB.',
+            'akad_document.uploaded' => 'Dokumen akad gagal diunggah. Pilih kembali berkas PDF maksimal 2 MB.',
         ];
     }
 }

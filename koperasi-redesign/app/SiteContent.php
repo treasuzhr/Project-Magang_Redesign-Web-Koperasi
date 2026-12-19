@@ -22,7 +22,10 @@ class SiteContent
         $heroImages = $record?->hero_images;
         if (! is_array($heroImages) || $heroImages === []) {
             $legacyImage = $record?->hero_image;
-            $heroImages = filled($legacyImage) ? [$legacyImage] : [$values['hero_image']];
+            $heroImages = filled($legacyImage) ? [$legacyImage] : [
+                $values['hero_image'],
+                ...array_map(fn (string $path): string => 'assets/images/shared/'.$path, config('bundled_images.banners', [])),
+            ];
         }
         $values['hero_images'] = $heroImages;
 
