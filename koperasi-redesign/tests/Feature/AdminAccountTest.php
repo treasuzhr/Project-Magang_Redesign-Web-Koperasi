@@ -51,6 +51,23 @@ class AdminAccountTest extends TestCase
         }
     }
 
+    public function test_chair_password_change_reloads_the_page_with_the_new_csrf_token(): void
+    {
+        $chair = $this->loanOfficer('ketua_primkop');
+        $this->actingAs($chair)->get('/admin/akun-saya')->assertOk();
+        $oldToken = session()->token();
+
+        Livewire::test(AkunSaya::class)->fillForm([
+            'current_password' => 'password',
+            'password' => 'SandiBaru-Uji-2026',
+            'password_confirmation' => 'SandiBaru-Uji-2026',
+        ])->call('save')->assertHasNoFormErrors()->assertRedirect(AkunSaya::getUrl());
+
+        $this->assertNotSame($oldToken, session()->token());
+        $this->assertTrue(Hash::check('SandiBaru-Uji-2026', $chair->refresh()->password));
+        $this->get('/admin/akun-saya')->assertOk()->assertSeeHtml('data-csrf="'.session()->token().'"');
+    }
+
     public function test_only_admin_can_open_account_page(): void
     {
         $this->get('/admin/akun-saya')->assertOk()->assertDontSee('Email');

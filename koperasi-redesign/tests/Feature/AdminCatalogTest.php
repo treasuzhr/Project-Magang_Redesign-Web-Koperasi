@@ -413,7 +413,9 @@ class AdminCatalogTest extends TestCase
         $loans = app(AdminLoans::class);
         $this->approveLoan($loan);
         $loans->disburse($loan);
+        $this->actingAs($this->loanOfficer('juru_bayar'));
         $loans->markPaid($loan, [$loan->angsurans()->firstOrFail()->id], today()->toDateString());
+        $this->actingAs($admin);
         $order = $first->anggota->pesanans()->where('status', 'baru')->firstOrFail();
         foreach (['diproses', 'siap', 'selesai'] as $target) {
             app(AdminOrders::class)->transition($order, $target);

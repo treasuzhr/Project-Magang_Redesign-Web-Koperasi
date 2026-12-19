@@ -1,10 +1,11 @@
 <?php
 
+use App\AdminLoanOfficerAccounts;
 use App\Models\PinjamanJenis;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -29,27 +30,25 @@ Artisan::command('pinjaman:buat-petugas', function (): int {
     }
     $input = [
         'name' => trim((string) $this->ask('Nama petugas')),
-        'nip' => trim((string) $this->ask('NIP/NRP petugas')),
-        'password' => $this->secret('Kata sandi sementara'),
+        'nip' => trim((string) $this->ask('Username petugas')),
+        'role' => $role,
+        'unit_pinjaman_id' => $unit,
     ];
-    $validator = Validator::make($input, [
-        'name' => ['required', 'string', 'max:255'],
-        'nip' => ['required', 'string', 'max:255', 'unique:users,nip'],
-        'password' => ['required', 'string', 'min:12', 'max:72'],
-    ]);
-    if ($validator->fails()) {
-        foreach ($validator->errors()->all() as $message) {
+    $password = $this->secret('Kata sandi sementara');
+
+    try {
+        app(AdminLoanOfficerAccounts::class)->provisionFromConsole($input + [
+            'password' => $password,
+            'password_confirmation' => $password,
+        ]);
+    } catch (ValidationException $exception) {
+        foreach ($exception->validator->errors()->all() as $message) {
             $this->error($message);
         }
 
         return 1;
     }
 
-    User::create($validator->validated() + [
-        'role' => $role,
-        'unit_pinjaman_id' => $unit,
-        'must_change_password' => true,
-    ]);
     $this->info('Akun petugas pinjaman dibuat.');
 
     return 0;

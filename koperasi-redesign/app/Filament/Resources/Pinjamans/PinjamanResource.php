@@ -15,9 +15,11 @@ use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -73,12 +75,19 @@ class PinjamanResource extends AdminResource
             Action::make('reject')->label('Tolak')->color('danger')->visible(fn (Pinjaman $record): bool => LoanWorkflow::canReject($record, auth()->user()))
                 ->schema([Textarea::make('catatan_admin')->label('Catatan penolakan')->required()->maxLength(10000)])
                 ->action(fn (Pinjaman $record, array $data): Pinjaman => app(AdminLoans::class)->reject($record, $data['catatan_admin']))->successNotificationTitle('Pengajuan ditolak.'),
-            Action::make('disburse')->label('Cairkan')->requiresConfirmation()
+            Action::make('disburse')->label('Catat pencairan')->requiresConfirmation()
                 ->visible(fn (Pinjaman $record): bool => auth()->user()?->role === 'admin' && $record->status === 'disetujui')
-                ->successNotificationTitle('Pinjaman dicairkan dan jadwal angsuran dibuat.')
-                ->action(function (Pinjaman $record, Action $action): void {
+                ->schema([
+                    DatePicker::make('tanggal_pencairan')->label('Tanggal pencairan')->required()
+                        ->default(fn (): string => Carbon::today('Asia/Jakarta')->toDateString())
+                        ->minDate(fn (Pinjaman $record): ?string => $record->tanggal_disetujui?->toDateString())
+                        ->maxDate(fn (): string => Carbon::today('Asia/Jakarta')->toDateString())
+                        ->helperText('Gunakan tanggal dana benar-benar disalurkan.'),
+                ])
+                ->successNotificationTitle('Pencairan dicatat dan jadwal angsuran dibuat.')
+                ->action(function (Pinjaman $record, Action $action, array $data): void {
                     try {
-                        app(AdminLoans::class)->disburse($record);
+                        app(AdminLoans::class)->disburse($record, $data['tanggal_pencairan']);
 
                         return;
                     } catch (ValidationException $exception) {
@@ -89,7 +98,7 @@ class PinjamanResource extends AdminResource
                     }
 
                     $action->failureNotification(Notification::make()
-                        ->title('Pinjaman belum dapat dicairkan')
+                        ->title('Pencairan belum dapat dicatat')
                         ->body($message)
                         ->danger());
                     $action->failure();
@@ -123,11 +132,14 @@ class PinjamanResource extends AdminResource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([
-            TextEntry::make('kode')->label('Kode'), TextEntry::make('anggota.nama')->label('Anggota'),
-            TextEntry::make('anggota.user.nip')->label('NIP/NRP'), TextEntry::make('jenis.nama')->label('Jenis'),
-            TextEntry::make('jumlah')->label('Jumlah')->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')), TextEntry::make('tenor_bulan')->label('Tenor (bulan)'),
-            TextEntry::make('bunga_persen_per_bulan')->label('Bunga (% per bulan)'),
+        $summary = [
+            TextEntry::make('kode')->label('Kode'),
+            TextEntry::make('anggota.nama')->label('Anggota'),
+            TextEntry::make('anggota.user.nip')->label('NIP/NRP'),
+            TextEntry::make('jenis.nama')->label('Jenis pinjaman'),
+            TextEntry::make('jumlah')->label('Jumlah pinjaman')->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
+            TextEntry::make('tenor_bulan')->label('Tenor')->formatStateUsing(fn (int $state): string => $state.' bulan'),
+            TextEntry::make('bunga_persen_per_bulan')->label('Bunga per bulan')->formatStateUsing(fn (string $state): string => (float) $state.'%'),
             TextEntry::make('metode_bayar')->label('Metode bayar')->formatStateUsing(fn (string $state): string => $state === 'potong_gaji' ? 'Potong Gaji' : 'Tunjangan Kinerja'),
             TextEntry::make('status')->badge()->color(fn (string $state): string => match ($state) {
                 'diajukan' => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
@@ -136,9 +148,22 @@ class PinjamanResource extends AdminResource
             TextEntry::make('tanggal_disetujui')->label('Tanggal disetujui')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->placeholder('-'),
             TextEntry::make('tanggal_pencairan')->label('Dicairkan pada')->date('d M Y')->visible(fn (Pinjaman $record): bool => $record->tanggal_pencairan !== null),
             TextEntry::make('catatan_admin')->label('Catatan admin')->placeholder('-'),
-            TextEntry::make('akad')->label('Dokumen akad')->state(fn (Pinjaman $record): string => app(MemberOverview::class)->privateDocumentPath($record->dokumen_akad_path) ? 'Unduh dokumen akad' : 'Dokumen akad belum tersedia.')
-                ->url(fn (Pinjaman $record): ?string => app(MemberOverview::class)->privateDocumentPath($record->dokumen_akad_path) ? route('admin.pinjaman.akad', $record) : null),
-        ])->columns(2);
+        ];
+
+        return $schema->components([
+            Section::make('Ringkasan pinjaman')
+                ->extraAttributes(['class' => 'primkop-loan-summary'])
+                ->schema(array_map(fn (TextEntry $entry): TextEntry => $entry->inlineLabel(), $summary))
+                ->columnSpanFull(),
+            Section::make('Dokumen akad')
+                ->visible(fn (Pinjaman $record): bool => $record->jenis->butuh_dokumen_akad || filled($record->dokumen_akad_path))
+                ->schema([
+                    TextEntry::make('akad')->hiddenLabel()
+                        ->state(fn (Pinjaman $record): string => app(MemberOverview::class)->privateDocumentPath($record->dokumen_akad_path) ? 'Unduh dokumen akad' : 'Dokumen akad belum tersedia.')
+                        ->url(fn (Pinjaman $record): ?string => app(MemberOverview::class)->privateDocumentPath($record->dokumen_akad_path) ? route('admin.pinjaman.akad', $record) : null),
+                ])
+                ->columnSpanFull(),
+        ]);
     }
 
     public static function getEloquentQuery(): Builder

@@ -15,6 +15,16 @@ class PinjamanJenis extends Model
 
     public const USP_KHUSUS = 'usipa_khusus';
 
+    public function kanitTitle(): string
+    {
+        return match ($this->kode) {
+            'toko' => 'Kanit Toko',
+            'usipa' => 'Kanit USP',
+            self::USP_KHUSUS => 'Kanit USP Khusus',
+            default => 'Kanit '.$this->nama,
+        };
+    }
+
     protected function casts(): array
     {
         return [

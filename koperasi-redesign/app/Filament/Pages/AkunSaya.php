@@ -10,6 +10,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -31,6 +32,13 @@ class AkunSaya extends Page
     public static function canAccess(): bool
     {
         return auth()->user()?->hasStaffAccess() ?? false;
+    }
+
+    public function getHeader(): ?View
+    {
+        return auth()->user()?->isLoanOfficer()
+            ? view('filament.admin.payroll-page-header', ['title' => 'Akun', 'accent' => 'saya'])
+            : parent::getHeader();
     }
 
     public function mount(): void
@@ -75,5 +83,6 @@ class AkunSaya extends Page
         $this->form->fill();
         $this->resetValidation();
         Notification::make()->title('Password berhasil diubah.')->success()->send();
+        $this->redirect(static::getUrl());
     }
 }

@@ -9,6 +9,8 @@ class AdminTopbar extends Topbar
 {
     public function render(): View
     {
-        return view('filament.admin.topbar');
+        return view(auth()->user()?->isLoanOfficer()
+            ? 'filament.admin.payroll-topbar'
+            : 'filament.admin.topbar');
     }
 }

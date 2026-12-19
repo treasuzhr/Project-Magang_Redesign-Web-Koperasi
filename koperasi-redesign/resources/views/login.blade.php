@@ -933,7 +933,7 @@
 
                 <div class="login-header">
                     <h2>Masuk ke akun anggota</h2>
-                    <p>Masuk dengan NIP/NRP yang terdaftar.</p>
+                    <p>Masuk dengan username yang terdaftar.</p>
                 </div>
 
                 @if (session('status'))
@@ -950,12 +950,12 @@
                     </div>
 
                     <div class="field-group">
-                        <label for="memberId">NIP/NRP</label>
+                        <label for="memberId">Username</label>
                         <div class="input-wrap">
                             <span class="field-icon" aria-hidden="true">
                                 <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.5-3.5 2.8-5.3 7-5.3s6.5 1.8 7 5.3"></path></svg>
                             </span>
-                            <input id="memberId" name="member_id" type="text" placeholder="Masukkan NIP/NRP" autocomplete="username" value="{{ old('member_id') }}" required @if ($errors->has('member_id')) aria-invalid="true" aria-describedby="memberIdError" @endif>
+                            <input id="memberId" name="member_id" type="text" placeholder="Masukkan username" autocomplete="username" value="{{ old('member_id') }}" required @if ($errors->has('member_id')) aria-invalid="true" aria-describedby="memberIdError" @endif>
                         </div>
                         @if ($errors->has('member_id'))
                             <p class="field-error" id="memberIdError">{{ $errors->first('member_id') }}</p>

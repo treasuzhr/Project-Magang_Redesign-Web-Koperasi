@@ -1,0 +1,91 @@
+.fi-body:has(.primkop-payroll-topbar) {
+    background: #f4f7ef;
+    color: #14281e;
+}
+
+.primkop-payroll-topbar {
+    overflow: visible;
+    border-bottom: 1px solid #dce6d4;
+    background: #fff;
+}
+
+.primkop-payroll-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1.25rem;
+    max-width: 90rem;
+    min-height: 4.5rem;
+    margin-inline: auto;
+    padding: .65rem clamp(1rem, 3vw, 2rem);
+}
+
+.primkop-payroll-brand .primkop-admin-brand {
+    color: #284c39;
+}
+
+.primkop-payroll-brand .primkop-admin-brand img {
+    width: 2.25rem;
+    height: 2.25rem;
+}
+
+.primkop-payroll-nav a:focus-visible {
+    outline: 2px solid #4c7a10;
+    outline-offset: 2px;
+}
+
+:is(.primkop-payroll-page-hero, .primkop-payroll-loan-header) {
+    padding: clamp(1rem, 2vw, 1.75rem);
+    border: 1px solid #dce6d4;
+    border-radius: 1.5rem;
+    background: linear-gradient(120deg, #fff 20%, #eaf2da);
+    color: #14281e;
+}
+
+:is(.primkop-payroll-page-hero, .primkop-payroll-loan-heading) h1 {
+    font: 800 clamp(1.625rem, 2.8vw, 2.25rem)/1.15 'Bricolage Grotesque', sans-serif;
+    letter-spacing: -.04em;
+}
+
+:is(.primkop-payroll-page-hero, .primkop-payroll-loan-heading) h1 span {
+    color: #4c7a10;
+}
+
+.fi-body:has(.primkop-payroll-topbar) :is(.fi-section, .fi-ta-ctn) {
+    border-radius: 1.5rem;
+}
+
+.fi-body:has(.primkop-payroll-topbar) :is(.fi-btn, .fi-input-wrp) {
+    border-radius: 999px;
+}
+
+.fi-body:has(.primkop-payroll-topbar) .fi-ta-table > thead {
+    background: #f0f5e9;
+}
+
+.fi-body:has(.primkop-payroll-topbar) .primkop-tab.is-active {
+    font-weight: 700;
+}
+
+@media (max-width: 63.99rem) {
+    .primkop-payroll-topbar {
+        position: static;
+    }
+}
+
+@media (max-width: 40rem) {
+    .primkop-payroll-nav {
+        gap: .5rem;
+    }
+
+    .primkop-payroll-brand .primkop-admin-brand {
+        gap: .45rem;
+        font-size: .9rem;
+    }
+
+    .primkop-payroll-brand .primkop-admin-brand img {
+        width: 1.75rem;
+        height: 1.75rem;
+    }
+}

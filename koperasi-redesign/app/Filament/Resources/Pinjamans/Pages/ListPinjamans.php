@@ -12,6 +12,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 
 class ListPinjamans extends ListRecords
@@ -19,6 +20,13 @@ class ListPinjamans extends ListRecords
     use RefreshesAdminQueueTable;
 
     protected static string $resource = PinjamanResource::class;
+
+    public function getHeader(): ?View
+    {
+        return auth()->user()?->isLoanOfficer()
+            ? view('filament.admin.payroll-page-header', ['title' => 'Daftar', 'accent' => 'pinjaman'])
+            : parent::getHeader();
+    }
 
     #[Unexposed]
     public function content(Schema $schema): Schema
@@ -33,8 +41,17 @@ class ListPinjamans extends ListRecords
     public function getTabs(): array
     {
         $counts = PinjamanResource::getEloquentQuery()->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status')->all();
+        $tabs = [];
+        if (auth()->user()?->role === 'juru_bayar') {
+            $pendingReview = fn (Builder $query): Builder => $query->where('status', 'diajukan')->whereNull('diperiksa_pada');
+            $tabs['perlu_diperiksa'] = Tab::make('Perlu diperiksa')
+                ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                ->badge($pendingReview(PinjamanResource::getEloquentQuery())->count())
+                ->badgeColor('warning')
+                ->modifyQueryUsing($pendingReview);
+        }
 
-        return ['diajukan' => Tab::make('Perlu diproses')->icon(Heroicon::OutlinedDocumentText)->badge($counts['diajukan'] ?? 0)->badgeColor('warning')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'diajukan')),
+        return $tabs + ['diajukan' => Tab::make('Perlu diproses')->icon(Heroicon::OutlinedDocumentText)->badge($counts['diajukan'] ?? 0)->badgeColor('warning')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'diajukan')),
             'disetujui' => Tab::make('Siap dicairkan')->icon(Heroicon::OutlinedBanknotes)->badge($counts['disetujui'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'disetujui')),
             'berjalan' => Tab::make('Berjalan')->icon(Heroicon::OutlinedArrowPath)->badge($counts['berjalan'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'berjalan')),
             'lunas' => Tab::make('Lunas')->icon(Heroicon::OutlinedCheckCircle)->badge($counts['lunas'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'lunas')),

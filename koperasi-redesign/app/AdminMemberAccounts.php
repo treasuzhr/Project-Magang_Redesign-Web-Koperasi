@@ -25,7 +25,7 @@ class AdminMemberAccounts
             'status' => ['required', Rule::in(Anggota::STATUSES)],
             ...($member === null ? ['password' => ['required', 'string', 'min:8', 'max:1024']] : []),
         ], [
-            'nip.required' => 'NIP wajib diisi.', 'nip.unique' => 'NIP sudah digunakan.',
+            'nip.required' => 'Username wajib diisi.', 'nip.unique' => 'Username sudah digunakan.',
             'nama.required' => 'Nama wajib diisi.', 'nomor_anggota.unique' => 'Nomor anggota sudah digunakan.',
             'tanggal_masuk.required' => 'Tanggal masuk wajib diisi.', 'tanggal_masuk.date' => 'Tanggal masuk tidak valid.',
             'tanggal_keluar.date' => 'Tanggal keluar tidak valid.', 'tanggal_keluar.after_or_equal' => 'Tanggal keluar tidak boleh sebelum tanggal masuk.',

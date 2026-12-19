@@ -57,7 +57,7 @@ class AuthenticationTest extends TestCase
 
         $destination = route('anggota.pinjaman.ajukan');
         $this->get($destination)->assertRedirect('/login')->assertSessionHas('url.intended', $destination);
-        $this->get('/login')->assertOk();
+        $this->get('/login')->assertOk()->assertSeeHtml('<label for="memberId">Username</label>');
         $this->login($this->member())->assertRedirect($destination)->assertSessionMissing('url.intended');
         $this->get($destination)->assertOk();
     }
@@ -80,7 +80,7 @@ class AuthenticationTest extends TestCase
         foreach ([[$user->nip, 'incorrect'], ['DOES-NOT-EXIST', 'password']] as [$nip, $password]) {
             $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->from('/login')->post('/login', [
                 'member_id' => $nip, 'password' => $password, 'captcha' => 'AB2CDE',
-            ])->assertRedirect('/login')->assertSessionHasErrors(['member_id' => 'NIP atau password tidak sesuai'])
+            ])->assertRedirect('/login')->assertSessionHasErrors(['member_id' => 'Username atau password tidak sesuai'])
                 ->assertSessionMissing('_old_input.password')->assertSessionMissing('_old_input.captcha');
             $this->assertGuest();
         }
@@ -89,11 +89,11 @@ class AuthenticationTest extends TestCase
     public function test_inactive_members_and_accounts_without_a_member_profile_cannot_login(): void
     {
         foreach (['keluar', 'pensiun', 'pindah'] as $status) {
-            $this->login($this->member([], $status))->assertSessionHasErrors(['member_id' => 'NIP atau password tidak sesuai']);
+            $this->login($this->member([], $status))->assertSessionHasErrors(['member_id' => 'Username atau password tidak sesuai']);
             $this->assertGuest();
         }
         $user = User::factory()->create(['must_change_password' => false]);
-        $this->login($user)->assertSessionHasErrors(['member_id' => 'NIP atau password tidak sesuai']);
+        $this->login($user)->assertSessionHasErrors(['member_id' => 'Username atau password tidak sesuai']);
         $this->assertGuest();
     }
 
@@ -195,6 +195,22 @@ class AuthenticationTest extends TestCase
         }
     }
 
+    public function test_loan_staff_password_change_uses_the_staff_layout_and_returns_to_loans(): void
+    {
+        $staff = $this->loanOfficer('juru_bayar');
+        $staff->update(['must_change_password' => true]);
+
+        $this->actingAs($staff)->get('/admin/pinjaman')->assertRedirect('/ganti-password');
+        $this->get('/ganti-password')->assertOk()
+            ->assertSeeHtml('member-shell page-width account-password--admin')
+            ->assertSee('Anda wajib mengganti password');
+        $this->post('/ganti-password', [
+            'password' => 'NewPassword123!', 'password_confirmation' => 'NewPassword123!',
+        ])->assertRedirect('/admin/pinjaman');
+        $this->assertFalse($staff->refresh()->must_change_password);
+        $this->get('/admin/pinjaman')->assertOk();
+    }
+
     public function test_session_idle_limits_are_role_specific_and_absolute_limit_is_eight_hours(): void
     {
         foreach ([
@@ -290,7 +306,7 @@ class AuthenticationTest extends TestCase
                     ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
                     ->from('/login')->post('/login', [
                         'member_id' => $user->nip, 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
-                    ])->assertSessionHasErrors(['member_id' => 'NIP atau password tidak sesuai']);
+                    ])->assertSessionHasErrors(['member_id' => 'Username atau password tidak sesuai']);
             }
         }
 
@@ -310,7 +326,7 @@ class AuthenticationTest extends TestCase
                 ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
                 ->from('/login')->post('/login', [
                     'member_id' => 'UNKNOWN-NIP-'.$attempt, 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
-                ])->assertSessionHasErrors(['member_id' => 'NIP atau password tidak sesuai']);
+                ])->assertSessionHasErrors(['member_id' => 'Username atau password tidak sesuai']);
         }
 
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.40'])
@@ -340,7 +356,7 @@ class AuthenticationTest extends TestCase
     {
         $this->from('/login')->post('/login', ['member_id' => [], 'password' => [], 'captcha' => []])
             ->assertRedirect('/login')->assertSessionHasErrors([
-                'member_id' => 'NIP wajib diisi.', 'password' => 'Password wajib diisi.', 'captcha' => 'Kode verifikasi wajib diisi.',
+                'member_id' => 'Username wajib diisi.', 'password' => 'Password wajib diisi.', 'captcha' => 'Kode verifikasi wajib diisi.',
             ])->assertSessionMissing('_old_input.password');
     }
 

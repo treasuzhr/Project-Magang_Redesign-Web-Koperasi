@@ -78,7 +78,7 @@ class AdminLoans
     public function reject(Pinjaman $record, string $note): Pinjaman
     {
         $actor = auth()->user();
-        abort_unless($actor?->hasStaffAccess(), 403);
+        abort_unless($actor?->isLoanOfficer(), 403);
         $data = Validator::make(['catatan_admin' => trim($note)], ['catatan_admin' => ['required', 'string', 'max:10000']], [
             'catatan_admin.required' => 'Catatan penolakan wajib diisi.',
             'catatan_admin.max' => 'Catatan maksimal 10000 karakter.',
@@ -86,9 +86,7 @@ class AdminLoans
         DB::transaction(function () use ($record, $data, $actor): void {
             $loan = Pinjaman::query()->lockForUpdate()->findOrFail($record->id);
             $this->requireStatus($loan, 'diajukan');
-            if ($actor->role !== 'admin') {
-                $this->requireReviewStage($loan, $actor);
-            }
+            $this->requireReviewStage($loan, $actor);
             $loan->forceFill(['status' => 'ditolak', 'catatan_admin' => $data['catatan_admin'], 'ditolak_oleh' => $actor->id])->save();
             event(new MemberDataChanged($loan->anggota_id, 'loan.ditolak', $loan->id));
         });
@@ -96,17 +94,30 @@ class AdminLoans
         return $record->refresh();
     }
 
-    public function disburse(Pinjaman $record): Pinjaman
+    public function disburse(Pinjaman $record, ?string $disbursementDate = null): Pinjaman
     {
         $this->authorize();
-        DB::transaction(function () use ($record): void {
+        $today = CarbonImmutable::today('Asia/Jakarta')->toDateString();
+        $data = Validator::make(['tanggal_pencairan' => $disbursementDate ?? $today], [
+            'tanggal_pencairan' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
+        ], [
+            'tanggal_pencairan.date_format' => 'Tanggal pencairan tidak valid.',
+            'tanggal_pencairan.before_or_equal' => 'Tanggal pencairan tidak boleh lebih dari hari ini.',
+        ])->validate();
+
+        DB::transaction(function () use ($record, $data): void {
             $loan = Pinjaman::query()->lockForUpdate()->findOrFail($record->id);
             $this->requireStatus($loan, 'disetujui');
+            $disbursedAt = CarbonImmutable::parse($data['tanggal_pencairan']);
+            if ($loan->tanggal_disetujui?->gt($disbursedAt)) {
+                throw ValidationException::withMessages(['tanggal_pencairan' => 'Tanggal pencairan tidak boleh lebih awal dari persetujuan pinjaman.']);
+            }
+
             if ($loan->angsurans()->exists()) {
                 throw ValidationException::withMessages(['status' => 'Jadwal angsuran sudah tersedia.']);
             }
-            $loan->tanggal_pencairan = CarbonImmutable::today();
-            $schedule = $this->simulator->schedule($loan->jumlah, $loan->tenor_bulan, $loan->bunga_persen_per_bulan, $loan->tanggal_pencairan->toImmutable());
+            $loan->tanggal_pencairan = $disbursedAt;
+            $schedule = $this->simulator->schedule($loan->jumlah, $loan->tenor_bulan, $loan->bunga_persen_per_bulan, $disbursedAt);
             $loan->angsurans()->createMany($schedule);
             $loan->status = 'berjalan';
             $loan->save();

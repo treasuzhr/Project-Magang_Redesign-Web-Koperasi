@@ -90,7 +90,7 @@ class ErrorPagesAndValidationTest extends TestCase
         $this->assertSame('alamat email harus berupa alamat email yang valid.', $email);
 
         $this->from('/login')->post('/login', [])->assertRedirect('/login')
-            ->assertSessionHasErrors(['member_id' => 'NIP wajib diisi.', 'password' => 'Password wajib diisi.', 'captcha' => 'Kode verifikasi wajib diisi.']);
+            ->assertSessionHasErrors(['member_id' => 'Username wajib diisi.', 'password' => 'Password wajib diisi.', 'captcha' => 'Kode verifikasi wajib diisi.']);
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::bootCurrentPanel();

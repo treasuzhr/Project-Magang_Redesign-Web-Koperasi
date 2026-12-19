@@ -45,7 +45,7 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'max:1024'],
             'captcha' => ['required', 'string', 'size:6', 'alpha_num:ascii'],
         ], [
-            'member_id.required' => 'NIP wajib diisi.', 'member_id.string' => 'NIP harus berupa teks.', 'member_id.max' => 'NIP maksimal 255 karakter.',
+            'member_id.required' => 'Username wajib diisi.', 'member_id.string' => 'Username harus berupa teks.', 'member_id.max' => 'Username maksimal 255 karakter.',
             'password.required' => 'Password wajib diisi.', 'password.string' => 'Password harus berupa teks.', 'password.max' => 'Password terlalu panjang.',
             'captcha.required' => 'Kode verifikasi wajib diisi.', 'captcha.string' => 'Kode verifikasi tidak sesuai.',
             'captcha.size' => 'Kode verifikasi harus berisi 6 karakter.', 'captcha.alpha_num' => 'Kode verifikasi tidak sesuai.',
@@ -64,7 +64,7 @@ class AuthController extends Controller
         if (! $authenticated) {
             RateLimiter::hit($nipKey, 900);
 
-            return back()->withErrors(['member_id' => 'NIP atau password tidak sesuai'])->withInput($request->only('member_id'));
+            return back()->withErrors(['member_id' => 'Username atau password tidak sesuai'])->withInput($request->only('member_id'));
         }
         RateLimiter::clear($key);
         RateLimiter::clear($nipKey);

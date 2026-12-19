@@ -6,6 +6,7 @@ use App\Filament\AdminTopbar;
 use App\Filament\Pages\AkunSaya;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\PengaturanSitus;
+use App\Filament\Resources\AkunPetugas\AkunPetugasResource;
 use App\Filament\Resources\Anggotas\AnggotaResource;
 use App\Filament\Resources\Beritas\BeritaResource;
 use App\Filament\Resources\Beritas\Pages\ListBeritas;
@@ -68,14 +69,23 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->brandName('Primkop Admin')
+            ->brandName(function (): string {
+                $user = auth()->user();
+
+                return match ($user?->role) {
+                    'juru_bayar' => 'Primkop Juru Bayar',
+                    'kepala_unit' => 'Primkop '.($user->loanUnit?->kanitTitle() ?? 'Kanit'),
+                    'ketua_primkop' => 'Ketua Primkop',
+                    default => 'Primkop Admin',
+                };
+            })
             ->brandLogo(fn () => view('filament.admin.brand'))
             ->homeUrl(fn (): string => auth()->user()?->isLoanOfficer() ? PinjamanResource::getUrl('index') : Dashboard::getUrl())
             ->brandLogoHeight('2.75rem')
             ->favicon(asset('favicon.svg'))
             ->darkMode(false)
             ->font('Figtree')
-            ->sidebarCollapsibleOnDesktop()
+            ->sidebarCollapsibleOnDesktop(fn (): bool => ! auth()->user()?->isLoanOfficer())
             ->sidebarWidth('16rem')
             ->collapsedSidebarWidth('4.5rem')
             ->topbarLivewireComponent(AdminTopbar::class)
@@ -93,8 +103,13 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListProduks::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListBeritas::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.resource-tabs-toolbar'), ListDokumens::class)
-            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder->groups([
-                NavigationGroup::make('Utama')->collapsible(false)->items(Dashboard::canAccess() ? Dashboard::getNavigationItems() : []),
+            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder|bool => auth()->user()?->isLoanOfficer()
+                ? false
+                : $builder->groups([
+                NavigationGroup::make('Utama')->collapsible(false)->items([
+                    ...(Dashboard::canAccess() ? Dashboard::getNavigationItems() : []),
+                    ...(AkunPetugasResource::canAccess() ? AkunPetugasResource::getNavigationItems() : []),
+                ]),
                 NavigationGroup::make('Keuangan')->collapsible(false)->items([
                     ...(AnggotaResource::canAccess() ? array_map(fn (NavigationItem $item): NavigationItem => $item->icon(Heroicon::OutlinedUsers), AnggotaResource::getNavigationItems()) : []),
                     ...(SimpananTransaksiResource::canAccess() ? SimpananTransaksiResource::getNavigationItems() : []),

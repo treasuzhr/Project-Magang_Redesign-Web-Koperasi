@@ -3,7 +3,7 @@
 @section('member-content')
     @include('anggota.partials.password-styles')
 
-    <div class="member-shell page-width {{ auth()->user()->role === 'admin' ? 'account-password--admin' : '' }}">
+    <div class="member-shell page-width {{ auth()->user()->hasStaffAccess() ? 'account-password--admin' : '' }}">
         @if (auth()->user()->role === 'anggota')
             <x-anggota.sidebar active="none" />
         @endif

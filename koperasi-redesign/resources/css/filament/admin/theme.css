@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Figtree:wght@400;500;600;700&display=swap');
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import './payroll-preview.css';
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 
@@ -84,6 +85,70 @@
     box-shadow: none;
 }
 .fi-body .fi-tabs.fi-vertical { align-items: flex-start; }
+
+.fi-resource-view-record-page.fi-resource-pinjaman .primkop-loan-heading-accent {
+    color: #4c7a10;
+}
+
+.primkop-loan-summary .fi-sc {
+    row-gap: 0;
+}
+
+.primkop-loan-summary .fi-in-entry {
+    padding-block: .75rem;
+}
+
+.primkop-loan-summary .fi-grid-col:not(:last-child) .fi-in-entry {
+    border-bottom: 1px solid #e5ece0;
+}
+
+.primkop-loan-summary .fi-in-entry-label {
+    color: #425a4a;
+}
+
+.primkop-payroll-loan-header .fi-link {
+    color: #284c39;
+}
+
+.primkop-payroll-loan-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.primkop-payroll-loan-heading > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.primkop-payroll-loan-heading h1 + p {
+    margin-top: .6rem;
+    color: #425a4a;
+}
+
+.primkop-payroll-loan-status {
+    padding: .45rem .85rem;
+    border-radius: 999px;
+    background: #fff;
+    color: #284c39;
+    font-weight: 700;
+}
+
+.primkop-payroll-loan-review {
+    padding: 1.5rem;
+    border: 1px solid #dce6d4;
+    border-radius: 1.25rem;
+    background: #eaf2da;
+    color: #14281e;
+}
+
+.primkop-payroll-loan-review .fi-btn {
+    border-radius: 999px;
+}
+
 .fi-body .fi-tabs-item,
 .primkop-tab {
     display: inline-flex;

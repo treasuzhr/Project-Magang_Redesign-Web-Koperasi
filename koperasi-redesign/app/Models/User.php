@@ -9,6 +9,7 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -29,6 +30,7 @@ class User extends Authenticatable implements FilamentUser
     public function isLoanOfficer(): bool
     {
         return in_array($this->role, self::LOAN_OFFICER_ROLES, true)
+            && $this->loan_officer_disabled_at === null
             && ($this->role !== 'kepala_unit' || $this->unit_pinjaman_id !== null);
     }
 
@@ -40,6 +42,11 @@ class User extends Authenticatable implements FilamentUser
     public function anggota(): HasOne
     {
         return $this->hasOne(Anggota::class);
+    }
+
+    public function loanUnit(): BelongsTo
+    {
+        return $this->belongsTo(PinjamanJenis::class, 'unit_pinjaman_id');
     }
 
     /** @use HasFactory<UserFactory> */
@@ -56,6 +63,7 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'must_change_password' => 'boolean',
+            'loan_officer_disabled_at' => 'datetime',
         ];
     }
 }

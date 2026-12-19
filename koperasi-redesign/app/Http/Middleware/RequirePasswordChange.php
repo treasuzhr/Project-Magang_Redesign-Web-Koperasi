@@ -17,7 +17,7 @@ class RequirePasswordChange
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->withErrors(['member_id' => 'NIP atau password tidak sesuai']);
+            return redirect()->route('login')->withErrors(['member_id' => 'Username atau password tidak sesuai']);
         }
         if ($user?->must_change_password && ! $request->routeIs('password.*', 'anggota.password.*', 'logout')) {
             return redirect()->route('password.edit');

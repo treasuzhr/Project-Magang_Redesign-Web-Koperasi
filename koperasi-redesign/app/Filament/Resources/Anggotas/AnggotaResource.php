@@ -49,11 +49,11 @@ class AnggotaResource extends Resource
         return $schema->components([
             TextInput::make('nomor_anggota')->label('Nomor anggota')->maxLength(255)->unique(ignoreRecord: true),
             TextInput::make('nama')->label('Nama')->required()->maxLength(255),
-            TextInput::make('nip')->label('NIP/NRP')->default(null)->autocomplete('off')
+            TextInput::make('nip')->label('Username')->default(null)->autocomplete('off')
                 ->extraInputAttributes(['name' => 'cooperative_member_reference', 'data-form-type' => 'other'])
                 ->required()->maxLength(255)
                 ->unique(table: 'users', column: 'nip', ignorable: fn (?Anggota $record) => $record?->user, ignoreRecord: false)
-                ->validationMessages(['unique' => 'NIP sudah digunakan.']),
+                ->validationMessages(['unique' => 'Username sudah digunakan.']),
             TextInput::make('password')->label('Kata sandi awal')->default(null)->password()->autocomplete('new-password')
                 ->extraInputAttributes(['data-lpignore' => 'true', 'data-1p-ignore' => 'true', 'data-bwignore' => 'true'])
                 ->revealable()->minLength(8)->maxLength(1024)
@@ -80,7 +80,7 @@ class AnggotaResource extends Resource
         return $table->columns([
             TextColumn::make('nomor_anggota')->label('Nomor anggota')->searchable()->placeholder('-')->wrap(false),
             TextColumn::make('nama')->label('Nama')->searchable()->sortable()->wrap(false),
-            TextColumn::make('user.nip')->label('NIP/NRP')->searchable()->wrap(false),
+            TextColumn::make('user.nip')->label('Username')->searchable()->wrap(false),
             TextColumn::make('pangkat_golongan')->label('Pangkat / golongan')->toggleable(isToggledHiddenByDefault: true)->placeholder('-'),
             TextColumn::make('tanggal_masuk')->label('Tanggal masuk')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable(),
             TextColumn::make('tanggal_keluar')->label('Tanggal keluar')->date('d M Y')->placeholder('-')->sortable()->toggleable(isToggledHiddenByDefault: true),
@@ -157,7 +157,7 @@ class AnggotaResource extends Resource
     {
         return $schema->components([
             TextEntry::make('nama')->label('Nama'),
-            TextEntry::make('user.nip')->label('NIP/NRP'),
+            TextEntry::make('user.nip')->label('Username'),
             RepeatableEntry::make('saldo')->label('Saldo simpanan')->state(fn (Anggota $record): array => collect(app(MemberOverview::class)->savings($record)['summary'])->map(fn (int $saldo, string $jenis): array => ['jenis' => ucfirst($jenis), 'saldo' => $saldo])->values()->all())->schema([
                 TextEntry::make('jenis'),
                 TextEntry::make('saldo')->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),

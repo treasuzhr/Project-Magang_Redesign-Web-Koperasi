@@ -11,6 +11,10 @@ class LoanWorkflow
 {
     public static function visibleTo(Builder $query, ?User $user): Builder
     {
+        if (! $user?->hasStaffAccess()) {
+            return $query->whereRaw('1 = 0');
+        }
+
         return match ($user?->role) {
             'admin', 'juru_bayar' => $query,
             'kepala_unit' => $query->where('pinjaman_jenis_id', $user->unit_pinjaman_id),
@@ -21,6 +25,10 @@ class LoanWorkflow
 
     public static function canView(Pinjaman $loan, ?User $user): bool
     {
+        if (! $user?->hasStaffAccess()) {
+            return false;
+        }
+
         return match ($user?->role) {
             'admin', 'juru_bayar' => true,
             'kepala_unit' => (int) $user->unit_pinjaman_id === (int) $loan->pinjaman_jenis_id,
@@ -49,8 +57,7 @@ class LoanWorkflow
 
     public static function canReject(Pinjaman $loan, ?User $user): bool
     {
-        return $loan->status === 'diajukan' && self::canView($loan, $user)
-            && ($user?->role === 'admin' || self::stage($loan) === $user?->role);
+        return self::canView($loan, $user) && self::stage($loan) === $user?->role;
     }
 
     public static function label(Pinjaman $loan): string
@@ -65,6 +72,6 @@ class LoanWorkflow
 
     public static function canRecordPayment(?User $user): bool
     {
-        return in_array($user?->role, ['admin', 'juru_bayar'], true);
+        return $user?->role === 'juru_bayar' && $user->isLoanOfficer();
     }
 }
