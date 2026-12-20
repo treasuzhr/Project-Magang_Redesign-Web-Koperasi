@@ -17,6 +17,7 @@ use App\Models\PengajuanTarikSimpanan;
 use App\Models\Pesanan;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
+use App\Models\SimpananTransaksi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AnggotaController extends Controller
 {
-    private const SAVINGS_TYPES = ['pokok', 'wajib', 'sukarela', 'khusus', 'setor', 'tarik'];
+    private const NABUNG_TAB = 'sukarela-nabung';
+
+    private const SAVINGS_TYPES = ['pokok', 'wajib', 'sukarela', self::NABUNG_TAB, 'khusus', 'setor', 'tarik'];
 
     public function avatarEdit(Request $request): View
     {
@@ -144,7 +147,14 @@ class AnggotaController extends Controller
             }
             $tipe = $jenis;
         }
-        $savingType = in_array($jenis, ['setor', 'tarik'], true) ? 'sukarela' : $jenis;
+        $savingType = match ($jenis) {
+            'setor', 'tarik' => 'sukarela',
+            self::NABUNG_TAB => SimpananTransaksi::SUKARELA_NABUNG,
+            default => $jenis,
+        };
+        if ($jenis === self::NABUNG_TAB) {
+            $tipe = null;
+        }
         $anggota = $request->user()->anggota;
         $anggota->setRelation('user', $request->user());
         $tahun = isset($filters['tahun']) ? (int) $filters['tahun'] : null;
@@ -153,6 +163,7 @@ class AnggotaController extends Controller
             'pokok' => 'Pokok',
             'wajib' => 'Wajib',
             'sukarela' => 'Sukarela',
+            self::NABUNG_TAB => SimpananTransaksi::jenisLabel(SimpananTransaksi::SUKARELA_NABUNG),
             'khusus' => 'Khusus',
             'setor' => 'Setor',
             'tarik' => 'Tarik',
@@ -161,6 +172,7 @@ class AnggotaController extends Controller
             'pokok' => 'Riwayat simpanan pokok Anda.',
             'wajib' => 'Simpanan wajib per tahun.',
             'sukarela' => 'Simpanan sukarela per tahun.',
+            self::NABUNG_TAB => 'Simpanan sukarela nabung per tahun.',
             'khusus' => 'Simpanan khusus per tahun.',
             'setor' => 'Riwayat setoran simpanan sukarela.',
             'tarik' => 'Riwayat penarikan simpanan sukarela.',
@@ -204,18 +216,23 @@ class AnggotaController extends Controller
                 ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
             ],
         ];
-        $emptyText = $jenis === 'sukarela' ? 'Belum ada transaksi simpanan sukarela.' : 'Belum ada data.';
+        $emptyText = match ($jenis) {
+            'sukarela' => 'Belum ada transaksi simpanan sukarela.',
+            self::NABUNG_TAB => 'Belum ada simpanan sukarela nabung.',
+            default => 'Belum ada data.',
+        };
 
         $paginator = match ($jenis) {
             'tarik' => $this->savingsWithdrawalHistory($request, $anggota, $perPage),
             'sukarela' => $this->savingsVoluntaryYears($anggota, $tipe, $tahun, $perPage),
-            'wajib', 'khusus', 'setor' => $overview->savingsYears($anggota, $savingType, $tipe, $tahun, $perPage),
+            'wajib', self::NABUNG_TAB, 'khusus', 'setor' => $overview->savingsYears($anggota, $savingType, $tipe, $tahun, $perPage),
             default => $overview->savingsHistory($anggota, $savingType, $tipe, $tahun, $perPage),
         };
-        if (in_array($jenis, ['wajib', 'sukarela', 'setor'], true)) {
-            $paginator->through(function (array $row) use ($savingType, $tipe, $perPage): array {
+        if (in_array($jenis, ['wajib', 'sukarela', self::NABUNG_TAB, 'setor'], true)) {
+            $detailType = $jenis === 'setor' ? 'sukarela' : $jenis;
+            $paginator->through(function (array $row) use ($detailType, $tipe, $perPage): array {
                 $row['action_url'] = route('anggota.simpanan.detail', array_filter([
-                    'jenis' => $savingType, 'tahun' => $row['year'], 'tipe' => $tipe, 'per_page' => $perPage,
+                    'jenis' => $detailType, 'tahun' => $row['year'], 'tipe' => $tipe, 'per_page' => $perPage,
                 ], fn ($value): bool => $value !== null));
                 $row['action_aria_label'] = "Lihat detail tahun {$row['year']}";
 
@@ -241,6 +258,14 @@ class AnggotaController extends Controller
                         : null,
             ];
         }
+        if ($jenis === self::NABUNG_TAB) {
+            // TODO: konfirmasi apakah saldo sukarela nabung digabung ke saldo sukarela dan bisa ditarik.
+            $savingsSummary = [
+                'label' => 'Total sukarela nabung',
+                'value' => (int) $anggota->simpananTransaksis()->activeNabungDeposits()->sum('nominal'),
+                'note' => null,
+            ];
+        }
         $withdrawalToken = null;
         if ($jenis === 'tarik' && ! MemberRealtime::isDataRequest($request)) {
             $withdrawalToken = session()->get('savings_withdrawal_form_token');
@@ -254,7 +279,7 @@ class AnggotaController extends Controller
             'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => $typeLabels[$jenis],
             'headingPrefix' => in_array($jenis, ['setor', 'tarik'], true) ? ucfirst($jenis) : 'Simpanan',
             'headingAccent' => in_array($jenis, ['setor', 'tarik'], true) ? 'sukarela' : $typeLabels[$jenis],
-            'subtitle' => $subtitles[$jenis], 'columns' => $columns[$jenis],
+            'subtitle' => $subtitles[$jenis], 'columns' => $columns[$jenis === self::NABUNG_TAB ? 'wajib' : $jenis],
             'rows' => $paginator->items(), 'paginator' => $paginator, 'tabs' => $tabs,
             'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
             'withdrawalBalance' => $withdrawalBalance, 'withdrawalToken' => $withdrawalToken,
@@ -363,12 +388,14 @@ class AnggotaController extends Controller
 
     public function savingsDetail(Request $request, MemberOverview $overview, string $jenis, int $tahun): View|Response
     {
-        abort_unless(in_array($jenis, ['wajib', 'sukarela'], true) && $tahun >= 1900 && $tahun <= 9999, 404);
+        abort_unless(in_array($jenis, ['wajib', 'sukarela', self::NABUNG_TAB], true) && $tahun >= 1900 && $tahun <= 9999, 404);
         $filters = $this->savingsFilters($request);
         $tahun = isset($filters['tahun']) ? (int) $filters['tahun'] : $tahun;
         $anggota = $request->user()->anggota;
         $anggota->setRelation('user', $request->user());
-        $paginator = $overview->savingsHistory($anggota, $jenis, $filters['tipe'] ?? null, $tahun, (int) ($filters['per_page'] ?? 10));
+        $savingType = $jenis === self::NABUNG_TAB ? SimpananTransaksi::SUKARELA_NABUNG : $jenis;
+        $tipe = $jenis === self::NABUNG_TAB ? null : ($filters['tipe'] ?? null);
+        $paginator = $overview->savingsHistory($anggota, $savingType, $tipe, $tahun, (int) ($filters['per_page'] ?? 10));
         $balances = $overview->savings($anggota);
         $detailSummary = null;
         $emptyText = 'Belum ada data.';
@@ -378,6 +405,15 @@ class AnggotaController extends Controller
             ['key' => 'month', 'label' => 'Bulan'],
             ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
         ];
+        if ($jenis === self::NABUNG_TAB) {
+            $emptyText = 'Belum ada simpanan sukarela nabung.';
+            $columns = [
+                $columns[0],
+                $columns[2],
+                ['key' => 'date', 'label' => 'Tanggal', 'format' => 'date'],
+                $columns[3],
+            ];
+        }
         if ($jenis === 'sukarela') {
             $yearTotals = $anggota->simpananTransaksis()->where('jenis', 'sukarela')->whereYear('tanggal', $tahun)
                 ->selectRaw("COALESCE(SUM(CASE WHEN tipe = 'setor' THEN CAST(nominal AS SIGNED) ELSE 0 END), 0) AS deposits")
@@ -405,7 +441,7 @@ class AnggotaController extends Controller
         }
 
         return MemberRealtime::view(view('anggota.simpanan.detail', [
-            'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => ucfirst($jenis),
+            'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => SimpananTransaksi::jenisLabel($savingType),
             'tahun' => $tahun, 'rows' => $paginator->items(), 'paginator' => $paginator,
             'emptyText' => $emptyText, 'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
             'detailSummary' => $detailSummary,

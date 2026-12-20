@@ -27,12 +27,14 @@ class AdminSavings
 
     public function validate(array $input): array
     {
+        $types = SimpananTransaksi::recordableTypes($input['jenis'] ?? null);
+
         return Validator::make($input, [
             'anggota_id' => ['required', 'integer', Rule::exists('anggotas', 'id')],
-            'jenis' => ['required', Rule::in(SimpananTransaksi::JENIS)], 'tipe' => ['required', Rule::in(SimpananTransaksi::TIPE)],
+            'jenis' => ['required', Rule::in(SimpananTransaksi::JENIS_LEDGER)], 'tipe' => ['required', Rule::in(array_keys($types))],
             'nominal' => ['required', 'integer', 'min:1', 'max:'.PHP_INT_MAX],
             'tanggal' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'], 'keterangan' => ['nullable', 'string', 'max:2000'],
-        ], ['nominal.min' => 'Jumlah harus lebih dari nol.', 'tanggal.before_or_equal' => 'Tanggal tidak boleh di masa depan.'])->validate();
+        ], ['tipe.in' => 'Tipe transaksi tidak valid untuk jenis simpanan ini.', 'nominal.min' => 'Jumlah harus lebih dari nol.', 'tanggal.before_or_equal' => 'Tanggal tidak boleh di masa depan.'])->validate();
     }
 
     public function correct(SimpananTransaksi $original, string $reason): SimpananTransaksi

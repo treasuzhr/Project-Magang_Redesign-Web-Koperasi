@@ -65,7 +65,7 @@ class AdminXlsxExportController
         $this->authorizeAdmin();
         $filters = $request->validate([
             'tahun' => ['nullable', 'integer', 'min:1900', 'max:9998'],
-            'jenis' => ['nullable', 'in:pokok,wajib,sukarela,khusus'],
+            'jenis' => ['nullable', Rule::in(SimpananTransaksi::JENIS_LEDGER)],
             'anggota_id' => ['nullable', 'integer', 'exists:anggotas,id'],
             'tipe' => ['nullable', 'in:setor,tarik'],
         ]);

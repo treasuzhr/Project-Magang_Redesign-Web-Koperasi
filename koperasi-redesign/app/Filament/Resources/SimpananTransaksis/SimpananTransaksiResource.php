@@ -14,6 +14,8 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -53,8 +55,13 @@ class SimpananTransaksiResource extends AdminResource
         return [Select::make('anggota_id')->label('Anggota')->required()->searchable()
             ->getSearchResultsUsing(fn (string $search): array => Anggota::query()->with('user')->where(fn (Builder $query) => $query->where('nama', 'like', '%'.$search.'%')->orWhereHas('user', fn (Builder $user) => $user->where('nip', 'like', '%'.$search.'%')))->limit(30)->get()->mapWithKeys(fn (Anggota $member): array => [$member->id => $member->nama.' / '.$member->user->nip])->all())
             ->getOptionLabelUsing(fn ($value): ?string => Anggota::with('user')->find($value)?->nama),
-            Select::make('jenis')->options(array_combine(SimpananTransaksi::JENIS, array_map('ucfirst', SimpananTransaksi::JENIS)))->required(),
-            Select::make('tipe')->options(['setor' => 'Setor', 'tarik' => 'Tarik'])->required(),
+            Select::make('jenis')->options(SimpananTransaksi::jenisOptions())->required()->live()
+                ->afterStateUpdated(function (?string $state, Set $set): void {
+                    if ($state === SimpananTransaksi::SUKARELA_NABUNG) {
+                        $set('tipe', 'setor');
+                    }
+                }),
+            Select::make('tipe')->options(fn (Get $get): array => SimpananTransaksi::recordableTypes($get('jenis')))->required(),
             TextInput::make('nominal')->label('Jumlah (Rp)')->numeric()->rules(['integer'])->minValue(1)->required(),
             DatePicker::make('tanggal')->required()->maxDate(today())->default(today()), Textarea::make('keterangan')->maxLength(2000)];
     }
@@ -63,7 +70,7 @@ class SimpananTransaksiResource extends AdminResource
     {
         return [TextColumn::make('tanggal')->date('d M Y')->sortable(), TextColumn::make('anggota.nama')->label('Anggota')->searchable(),
             TextColumn::make('anggota.user.nip')->label('NIP/NRP')->searchable()->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('jenis')->formatStateUsing(fn (string $state): string => ucfirst($state)), TextColumn::make('tipe')->badge()->color(fn (string $state): string => $state === 'setor' ? 'success' : 'warning')->formatStateUsing(fn (string $state): string => ucfirst($state)),
+            TextColumn::make('jenis')->formatStateUsing(fn (string $state): string => SimpananTransaksi::jenisLabel($state)), TextColumn::make('tipe')->badge()->color(fn (string $state): string => $state === 'setor' ? 'success' : 'warning')->formatStateUsing(fn (string $state): string => ucfirst($state)),
             TextColumn::make('nominal')->label('Jumlah')->alignEnd()->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
             TextColumn::make('keterangan')->wrap()->placeholder('-')->toggleable(),
             TextColumn::make('correction_status')->label('Status koreksi')->badge()
@@ -84,9 +91,9 @@ class SimpananTransaksiResource extends AdminResource
 
         return $table->columns($columns)->filters([
             SelectFilter::make('tahun')->label('Tahun')
-                ->options(fn (): array => collect(app(AdminOverview::class)->savingsYears())->mapWithKeys(fn (int $year): array => [$year => (string) $year])->all())
+                ->options(fn (): array => collect(app(AdminOverview::class)->savingsYears(includeNabung: true))->mapWithKeys(fn (int $year): array => [$year => (string) $year])->all())
                 ->query(fn (Builder $query, array $data): Builder => $query->when($data['value'] ?? null, fn (Builder $query, string $year): Builder => $query->whereYear('tanggal', $year))),
-            SelectFilter::make('jenis')->label('Jenis')->options(array_combine(SimpananTransaksi::JENIS, array_map('ucfirst', SimpananTransaksi::JENIS))),
+            SelectFilter::make('jenis')->label('Jenis')->options(SimpananTransaksi::jenisOptions()),
             Filter::make('anggota')->label('Anggota')->schema([
                 Select::make('anggota_id')->label('Anggota')->searchable()
                     ->getSearchResultsUsing(fn (string $search): array => Anggota::query()->with('user')
@@ -101,7 +108,7 @@ class SimpananTransaksiResource extends AdminResource
         ])->recordActions([
             Action::make('correct')->label('Koreksi')->requiresConfirmation()
                 ->modalHeading('Konfirmasi koreksi transaksi')
-                ->modalDescription(fn (SimpananTransaksi $record): string => 'Transaksi yang akan dibatalkan: '.ucfirst($record->jenis).' '.ucfirst($record->tipe).' Rp '.number_format($record->nominal, 0, ',', '.').' untuk '.$record->anggota->nama.' pada '.$record->tanggal->format('d M Y').'. Tindakan ini membuat transaksi pembalik; transaksi asli tetap tersimpan.')
+                ->modalDescription(fn (SimpananTransaksi $record): string => 'Transaksi yang akan dibatalkan: '.SimpananTransaksi::jenisLabel($record->jenis).' '.ucfirst($record->tipe).' Rp '.number_format($record->nominal, 0, ',', '.').' untuk '.$record->anggota->nama.' pada '.$record->tanggal->format('d M Y').'. Tindakan ini membuat transaksi pembalik; transaksi asli tetap tersimpan.')
                 ->schema([Textarea::make('keterangan')->label('Alasan koreksi')->required()->maxLength(1800)])
                 ->visible(fn (SimpananTransaksi $record): bool => $record->koreksi_dari_id === null && ! $record->dikoreksiOleh()->exists())
                 ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->correct($record, $data['keterangan']), 'keterangan'))

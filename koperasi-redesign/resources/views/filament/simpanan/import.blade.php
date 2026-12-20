@@ -2,7 +2,7 @@
     <div class="space-y-6">
         <x-filament::section heading="Impor transaksi simpanan">
             <div class="mb-5 space-y-2 text-sm text-gray-600 dark:text-gray-300">
-                <p>Unduh template dan isi satu baris per setoran. Kolom <strong>jenis</strong> bisa diisi dengan pokok, wajib, sukarela, atau khusus.</p>
+                <p>Unduh template dan isi satu baris per setoran. Kolom <strong>jenis</strong> bisa diisi dengan pokok, wajib, sukarela, khusus, atau sukarela_nabung.</p>
                 <p>Isi NIP/NRP sebagai teks, jumlah tanpa titik atau Rp, dan tanggal dalam format YYYY-MM-DD.</p>
                 <p>Unggah file Excel atau CSV, periksa pratinjau, lalu konfirmasi untuk menyimpan setoran. Pratinjau berlaku 30 menit.</p>
             </div>
@@ -46,7 +46,7 @@
                                         {{ $row['member_name'] ?? 'Tidak ditemukan' }}<br>
                                         <span class="text-gray-500">{{ $row['nip'] }}</span>
                                     </td>
-                                    <td class="px-3 py-2">{{ $row['data']['jenis'] ?? '-' }}</td>
+                                    <td class="px-3 py-2">{{ isset($row['data']['jenis']) ? \App\Models\SimpananTransaksi::jenisLabel($row['data']['jenis']) : '-' }}</td>
                                     <td class="px-3 py-2">{{ isset($row['data']['nominal']) ? 'Rp '.number_format((int) $row['data']['nominal'], 0, ',', '.') : (isset($row['data']['jumlah']) ? 'Rp '.number_format((int) $row['data']['jumlah'], 0, ',', '.') : '-') }}</td>
                                     <td class="px-3 py-2">{{ $row['data']['tanggal'] ?? '-' }}</td>
                                     <td class="px-3 py-2">{{ $row['data']['keterangan'] ?? '-' }}</td>
