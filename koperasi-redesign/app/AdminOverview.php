@@ -11,6 +11,7 @@ use App\Models\Pesanan;
 use App\Models\Pinjaman;
 use App\Models\SimpananTransaksi;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 class AdminOverview
@@ -20,7 +21,8 @@ class AdminOverview
     {
         return [
             'active_members' => Anggota::where('status', 'aktif')->count(),
-            'savings' => (int) SimpananTransaksi::query()->selectRaw("COALESCE(SUM(CASE WHEN tipe = 'setor' THEN CAST(nominal AS SIGNED) ELSE -CAST(nominal AS SIGNED) END), 0) AS saldo")->value('saldo'),
+            'savings' => (int) SimpananTransaksi::query()->where('jenis', '!=', SimpananTransaksi::SUKARELA_NABUNG)
+                ->selectRaw("COALESCE(SUM(CASE WHEN tipe = 'setor' THEN CAST(nominal AS SIGNED) ELSE -CAST(nominal AS SIGNED) END), 0) AS saldo")->value('saldo'),
             'running_loans' => Pinjaman::where('status', 'berjalan')->count(),
             'pending_loans' => Pinjaman::where('status', 'diajukan')->count(),
             'new_orders' => Pesanan::where('status', 'baru')->count(),
@@ -67,15 +69,18 @@ class AdminOverview
     }
 
     /** @return array<int, int> */
-    public function savingsYears(): array
+    public function savingsYears(bool $includeNabung = false): array
     {
-        return $this->yearsFor('simpanan_transaksis', 'tanggal');
+        $query = DB::table('simpanan_transaksis')
+            ->when(! $includeNabung, fn (Builder $query) => $query->where('jenis', '!=', SimpananTransaksi::SUKARELA_NABUNG));
+
+        return $this->yearsFor($query, 'tanggal');
     }
 
     /** @return array<int, int> */
     public function orderYears(): array
     {
-        return $this->yearsFor('pesanans', 'tanggal');
+        return $this->yearsFor(DB::table('pesanans'), 'tanggal');
     }
 
     /** @return array{labels: array<int, string>, setor: array<int, int>, tarik: array<int, int>, hasData: bool} */
@@ -83,6 +88,7 @@ class AdminOverview
     {
         $monthExpression = $this->monthExpression('tanggal');
         $rows = DB::table('simpanan_transaksis')
+            ->where('jenis', '!=', SimpananTransaksi::SUKARELA_NABUNG)
             ->where('tanggal', '>=', sprintf('%04d-01-01', $year))
             ->where('tanggal', '<', sprintf('%04d-01-01', $year + 1))
             ->selectRaw($monthExpression.' AS month')
@@ -148,12 +154,11 @@ class AdminOverview
     }
 
     /** @return array<int, int> */
-    private function yearsFor(string $table, string $column): array
+    private function yearsFor(Builder $query, string $column): array
     {
         $yearExpression = $this->yearExpression($column);
 
-        return DB::table($table)
-            ->selectRaw($yearExpression.' AS year')
+        return $query->selectRaw($yearExpression.' AS year')
             ->groupByRaw($yearExpression)
             ->orderByDesc('year')
             ->pluck('year')

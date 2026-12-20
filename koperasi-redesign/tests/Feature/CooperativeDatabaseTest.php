@@ -179,7 +179,12 @@ class CooperativeDatabaseTest extends TestCase
         $this->assertSame(100000, $member->saldo_pokok);
         $this->assertSame(1200000, $member->saldo_wajib);
         $this->assertSame(50000, $member->saldo_sukarela);
-        $this->assertSame(230, SimpananTransaksi::count());
+        $this->assertSame(230, SimpananTransaksi::whereIn('jenis', SimpananTransaksi::JENIS)->count());
+        $this->assertSame(235, SimpananTransaksi::count());
+        $nabung = SimpananTransaksi::where('jenis', SimpananTransaksi::SUKARELA_NABUNG)->get();
+        $this->assertCount(5, $nabung);
+        $this->assertSame(['setor'], $nabung->pluck('tipe')->unique()->values()->all());
+        $this->assertSame(950000, $nabung->sum('nominal'));
         $this->assertSame(204, SimpananTransaksi::where('jenis', 'wajib')->count());
         $this->assertSame(17, SimpananTransaksi::where('jenis', 'pokok')->count());
         $this->assertSame(6, SimpananTransaksi::where('jenis', 'sukarela')->where('tipe', 'setor')->count());

@@ -14,7 +14,7 @@ class AdminSavingsTemplateController extends Controller
     public function __invoke(): StreamedResponse
     {
         $type = request()->query('jenis', 'wajib');
-        abort_unless(in_array($type, SimpananTransaksi::JENIS, true), 404);
+        abort_unless(in_array($type, SimpananTransaksi::JENIS_LEDGER, true), 404);
 
         if (request()->query('format') === 'xlsx') {
             abort_unless(in_array($type, ['pokok', 'wajib'], true), 404);

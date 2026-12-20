@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SimpananTransaksis\Pages;
 
 use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
+use App\Models\SimpananTransaksi;
 use App\SavingsCsvImporter;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -14,8 +15,6 @@ use Livewire\Attributes\Locked;
 
 class ImportSimpanan extends Page
 {
-    private const TABS = ['semua' => 'Semua', 'pokok' => 'Pokok', 'wajib' => 'Wajib', 'sukarela' => 'Sukarela', 'khusus' => 'Khusus'];
-
     protected static string $resource = SimpananTransaksiResource::class;
 
     protected string $view = 'filament.simpanan.import';
@@ -31,7 +30,7 @@ class ImportSimpanan extends Page
     {
         abort_unless(auth()->user()?->role === 'admin', 403);
         $type = request()->query('jenis', 'semua');
-        abort_unless(is_string($type) && isset(self::TABS[$type]), 404);
+        abort_unless(is_string($type) && ($type === 'semua' || in_array($type, SimpananTransaksi::JENIS_LEDGER, true)), 404);
         $this->activeType = $type;
         $this->form->fill();
     }
@@ -109,7 +108,7 @@ class ImportSimpanan extends Page
     protected function getViewData(): array
     {
         return [
-            'types' => self::TABS,
+            'types' => ['semua' => 'Semua', ...SimpananTransaksi::jenisOptions()],
             'templateType' => $this->activeType === 'semua' ? 'wajib' : $this->activeType,
             'preview' => $this->previewToken === null ? null : app(SavingsCsvImporter::class)->pendingPreview($this->previewToken),
         ];

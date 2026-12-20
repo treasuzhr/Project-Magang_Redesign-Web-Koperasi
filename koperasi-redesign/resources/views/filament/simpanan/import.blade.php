@@ -14,7 +14,7 @@
                 Baris valid baru disimpan setelah dikonfirmasi. CSV setoran tersedia untuk semua jenis simpanan.
                 Excel koperasi dapat diunggah di tab Pokok atau Wajib. Untuk Wajib, sesuaikan tahun di nama sheet. Sistem memakai tanggal akhir bulan dari kolom JAN–DES.
                 Pratinjau berlaku 30 menit dan hanya dapat dikonfirmasi sekali.
-                Format kolom: NIP/NRP sebagai teks, jenis huruf kecil (pokok / wajib / sukarela / khusus),
+                Format kolom: NIP/NRP sebagai teks, kode jenis huruf kecil ({{ implode(' / ', \App\Models\SimpananTransaksi::JENIS_LEDGER) }}),
                 jumlah angka polos tanpa titik atau Rp, tanggal YYYY-MM-DD. Simpan sebagai CSV.
                 Impor ini mencatat setoran. Simpan NIP/NRP sebagai teks di Excel agar seluruh digit tetap utuh.
             </p>
@@ -63,7 +63,7 @@
                                         {{ $row['member_name'] ?? 'Tidak ditemukan' }}<br>
                                         <span class="text-gray-500">{{ $row['nip'] }}</span>
                                     </td>
-                                    <td class="px-3 py-2">{{ $row['data']['jenis'] ?? '-' }}</td>
+                                    <td class="px-3 py-2">{{ isset($row['data']['jenis']) ? \App\Models\SimpananTransaksi::jenisLabel($row['data']['jenis']) : '-' }}</td>
                                     <td class="px-3 py-2">{{ isset($row['data']['nominal']) ? 'Rp '.number_format((int) $row['data']['nominal'], 0, ',', '.') : (isset($row['data']['jumlah']) ? 'Rp '.number_format((int) $row['data']['jumlah'], 0, ',', '.') : '-') }}</td>
                                     <td class="px-3 py-2">{{ $row['data']['tanggal'] ?? '-' }}</td>
                                     <td class="px-3 py-2">{{ $row['data']['keterangan'] ?? '-' }}</td>

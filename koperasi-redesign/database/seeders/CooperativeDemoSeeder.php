@@ -11,6 +11,7 @@ use App\Models\Kategori;
 use App\Models\PinjamanJenis;
 use App\Models\Produk;
 use App\Models\ShuPeriode;
+use App\Models\SimpananTransaksi;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -141,6 +142,17 @@ class CooperativeDemoSeeder extends Seeder
             [4, '2026-09-15', 25000],
         ] as [$index, $date, $amount]) {
             $this->saving($members[$index], 'sukarela', 'tarik', $amount, $date, 'manual');
+        }
+
+        // TODO: data contoh, ganti dengan data asli.
+        foreach ([
+            [0, '2025-12-23', 150000],
+            [0, '2026-03-18', 50000],
+            [0, '2026-08-24', 400000],
+            [1, '2026-02-21', 250000],
+            [1, '2026-07-09', 100000],
+        ] as [$index, $date, $amount]) {
+            $this->saving($members[$index], SimpananTransaksi::SUKARELA_NABUNG, 'setor', $amount, $date, 'manual');
         }
     }
 

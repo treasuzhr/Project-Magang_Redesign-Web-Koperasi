@@ -15,6 +15,7 @@ use App\Models\Berita;
 use App\Models\Dokumen;
 use App\Models\Pesanan;
 use App\Models\Pinjaman;
+use App\Models\SimpananTransaksi;
 use App\Models\User;
 use Database\Seeders\CooperativeDemoSeeder;
 use Filament\Actions\ActionGroup;
@@ -113,11 +114,13 @@ class AdminPanelTest extends TestCase
         $this->admin();
         $expected = [
             'active_members' => DB::table('anggotas')->where('status', 'aktif')->count(),
-            'savings' => (int) DB::table('simpanan_transaksis')->selectRaw("SUM(CASE WHEN tipe='setor' THEN nominal ELSE -nominal END) AS total")->value('total'),
+            'savings' => (int) DB::table('simpanan_transaksis')->whereIn('jenis', SimpananTransaksi::JENIS)
+                ->selectRaw("SUM(CASE WHEN tipe='setor' THEN nominal ELSE -nominal END) AS total")->value('total'),
             'running_loans' => DB::table('pinjamans')->where('status', 'berjalan')->count(),
             'pending_loans' => DB::table('pinjamans')->where('status', 'diajukan')->count(),
             'new_orders' => DB::table('pesanans')->where('status', 'baru')->count(),
         ];
+        $this->assertSame(22600000, $expected['savings']);
         $this->assertSame($expected, app(AdminOverview::class)->totals());
         Livewire::test(AdminStats::class)->assertSee('Rp '.number_format($expected['savings'], 0, ',', '.'))->assertSee('Anggota aktif')->assertSee('Pesanan baru');
     }

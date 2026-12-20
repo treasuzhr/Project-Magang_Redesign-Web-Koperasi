@@ -12,6 +12,7 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
@@ -62,7 +63,7 @@ class AdminXlsxExportController
         $this->authorizeAdmin();
         $filters = $request->validate([
             'tahun' => ['nullable', 'integer', 'min:1900', 'max:9998'],
-            'jenis' => ['nullable', 'in:pokok,wajib,sukarela,khusus'],
+            'jenis' => ['nullable', Rule::in(SimpananTransaksi::JENIS_LEDGER)],
             'anggota_id' => ['nullable', 'integer', 'exists:anggotas,id'],
             'tipe' => ['nullable', 'in:setor,tarik'],
         ]);

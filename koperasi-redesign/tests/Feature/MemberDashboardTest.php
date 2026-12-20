@@ -7,6 +7,7 @@ use App\Models\Anggota;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
 use App\Models\ShuPeriode;
+use App\Models\SimpananTransaksi;
 use App\Models\User;
 use Database\Seeders\CooperativeDemoSeeder;
 use Illuminate\Database\Eloquent\Model;
@@ -77,8 +78,10 @@ class MemberDashboardTest extends TestCase
         $this->assertSame($user->nip, $response->viewData('memberProfile')['nip']);
         $this->assertSame('Belum diisi', $response->viewData('memberProfile')['jabatan']);
         $direct = DB::table('simpanan_transaksis')->where('anggota_id', $user->anggota->id)
+            ->whereIn('jenis', SimpananTransaksi::JENIS)
             ->selectRaw("SUM(CASE WHEN tipe = 'setor' THEN nominal ELSE -nominal END) AS total")->value('total');
         $this->assertSame((int) $direct, $response->viewData('totalSimpanan'));
+        $this->assertSame(600000, (int) $user->anggota->simpananTransaksis()->activeNabungDeposits()->sum('nominal'));
     }
 
     public function test_all_four_savings_balances_subtract_withdrawals_and_update_both_charts(): void
