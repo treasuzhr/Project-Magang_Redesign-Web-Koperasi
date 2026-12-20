@@ -30,8 +30,8 @@ class ImportShuAnggota extends Page
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            FileUpload::make('csv')->label('File CSV')->required()
-                ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])
+            FileUpload::make('csv')->label('File Excel atau CSV')->required()
+                ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
                 ->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')
                 ->preventFilePathTampering(),
         ])->statePath('data');
@@ -44,7 +44,7 @@ class ImportShuAnggota extends Page
         $path = $state['csv'] ?? null;
 
         if (! is_string($path) || ! str_starts_with($path, 'admin-imports/') || str_contains($path, '..')) {
-            throw ValidationException::withMessages(['data.csv' => 'File CSV tidak valid.']);
+            throw ValidationException::withMessages(['data.csv' => 'File impor SHU tidak valid.']);
         }
 
         try {

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ShuPeriodes\Pages;
 
 use App\Filament\Resources\ShuPeriodes\ShuPeriodeResource;
+use App\Filament\Support\ExportActions;
 use App\Models\Anggota;
 use App\Models\ShuPeriode;
 use Filament\Actions\Action;
@@ -58,10 +59,10 @@ class ListShuPeriodes extends ListRecords
                 ->color('gray')
                 ->url(fn (): string => route('admin.shu.template')),
             Action::make('import')->label('Impor SHU per Anggota')->color('gray')->url(ShuPeriodeResource::getUrl('import')),
-            Action::make('export')->label('Ekspor')->color('gray')->url(fn (self $livewire): string => route('admin.export.shu', array_filter([
+            ExportActions::make('admin.export.shu', fn (self $livewire): array => [
                 'shu_tahun' => $livewire->filterYear ?: null,
                 'shu_anggota' => $livewire->filterMember ?: null,
-            ]))),
+            ]),
         ];
     }
 

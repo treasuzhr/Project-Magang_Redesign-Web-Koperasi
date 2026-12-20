@@ -3,8 +3,9 @@
 namespace App\Filament\Resources\Anggotas\Pages;
 
 use App\Filament\Resources\Anggotas\AnggotaResource;
-use Filament\Actions\CreateAction;
+use App\Filament\Support\ExportActions;
 use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListAnggotas extends ListRecords
@@ -15,10 +16,11 @@ class ListAnggotas extends ListRecords
     {
         return [
             CreateAction::make()->label('Tambah anggota'),
-            Action::make('export')->label('Ekspor')->url(fn (self $livewire): string => route('admin.export.anggota', array_filter([
+            Action::make('importMembers')->label('Impor anggota')->color('gray')->url(AnggotaResource::getUrl('import')),
+            ExportActions::make('admin.export.anggota', fn (self $livewire): array => [
                 'status' => $livewire->getTableFilterState('status')['value'] ?? null,
                 'search' => $livewire->tableSearch ?: null,
-            ]))),
+            ]),
         ];
     }
 }

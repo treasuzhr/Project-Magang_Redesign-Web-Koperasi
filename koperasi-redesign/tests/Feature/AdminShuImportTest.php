@@ -16,6 +16,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Tests\TestCase;
 
 class AdminShuImportTest extends TestCase
@@ -58,6 +60,36 @@ class AdminShuImportTest extends TestCase
         $this->assertSame(1, substr_count($html, 'Unduh Template'));
         $this->assertSame(1, substr_count($html, 'Impor SHU per Anggota'));
         $this->assertLessThan(strpos($html, 'Impor SHU per Anggota'), strpos($html, 'Unduh Template'));
+    }
+
+    public function test_cooperative_workbook_maps_shu_columns_and_preserves_a_text_nip(): void
+    {
+        $nip = '000000000000000123';
+        $member = Anggota::factory()->create(['user_id' => User::factory()->create(['nip' => $nip])->id]);
+        $this->get(route('admin.shu.template', ['format' => 'xlsx']))->assertDownload('templat-shu-koperasi.xlsx');
+        $file = tempnam(sys_get_temp_dir(), 'shu-');
+        $writer = new Writer;
+        $writer->openToFile($file);
+        $writer->getCurrentSheet()->setName('m_anggota');
+        $writer->addRow(Row::fromValues(['NAMA', 'NO_ANGG']));
+        $writer->addNewSheetAndMakeItCurrent()->setName('t_shu_2030');
+        $writer->addRow(Row::fromValues(['NO', ...array_keys(ShuCsvImporter::COOPERATIVE_COLUMNS)]));
+        $values = array_combine(ShuCsvImporter::HEADERS, $this->row($nip, 2030, 13723));
+        $values['jasa_sipa_angg'] = $values['shu_jasa_sipa_angg'] = '';
+        $writer->addRow(Row::fromValues([1, ...array_map(fn (string $key): mixed => $values[$key], ShuCsvImporter::COOPERATIVE_COLUMNS)]));
+        $writer->close();
+
+        try {
+            $page = Livewire::test(ImportShuAnggota::class)
+                ->set('data.csv', UploadedFile::fake()->createWithContent('shu.xlsx', file_get_contents($file)))
+                ->call('preview')->assertHasNoErrors()->assertSee($nip);
+            $this->assertSame(0, ShuAnggota::count());
+
+            $page->call('confirmImport');
+            $this->assertSame(13723, (int) ShuAnggota::where('anggota_id', $member->id)->sum('shu'));
+        } finally {
+            unlink($file);
+        }
     }
 
     public function test_preview_does_not_save_and_confirm_is_single_use_and_updates_existing_member(): void

@@ -14,12 +14,13 @@ use App\Models\SimpananTransaksi;
 use App\Models\User;
 use App\SavingsCsvImporter;
 use Filament\Facades\Filament;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Tests\TestCase;
 
 class AdminSavingsTest extends TestCase
@@ -225,13 +226,43 @@ class AdminSavingsTest extends TestCase
     public function test_savings_import_dialog_explains_csv_template_format(): void
     {
         $this->get('/admin/simpanan/impor')->assertOk()->assertSee([
-                'Unduh templat',
-                'NIP/NRP sebagai Teks',
-                'jenis huruf kecil (pokok / wajib / sukarela)',
-                'jumlah angka polos tanpa titik atau Rp',
-                'tanggal YYYY-MM-DD',
-                'Simpan sebagai CSV',
-            ]);
+            'Unduh templat',
+            'NIP/NRP sebagai teks',
+            'jenis huruf kecil (pokok / wajib / sukarela / khusus)',
+            'jumlah angka polos tanpa titik atau Rp',
+            'tanggal YYYY-MM-DD',
+            'Simpan sebagai CSV',
+        ]);
+    }
+
+    public function test_wajib_workbook_uses_month_end_and_ignores_other_sheets(): void
+    {
+        $member = Anggota::factory()->create();
+        $file = tempnam(sys_get_temp_dir(), 'savings-');
+        $writer = new Writer;
+        $writer->openToFile($file);
+        $writer->getCurrentSheet()->setName('simpanan_wajib_2024');
+        $writer->addRow(Row::fromValues(['nrp_nip', ...array_map('strtoupper', SavingsCsvImporter::MONTH_COLUMNS)]));
+        $writer->addRow(Row::fromValues([$member->user->nip, 0, 100000]));
+        $writer->addNewSheetAndMakeItCurrent()->setName('simpanan_sukarela_2024');
+        $writer->addRow(Row::fromValues([$member->user->nip, 999999]));
+        $writer->close();
+
+        try {
+            $page = Livewire::withQueryParams(['jenis' => 'wajib'])->test(ImportSimpanan::class)
+                ->assertSet('activeType', 'wajib')
+                ->set('data.csv', UploadedFile::fake()->createWithContent('simpanan.xlsx', file_get_contents($file)))
+                ->call('preview')->assertHasNoErrors()->assertSee('2024-02-29');
+            $this->assertSame(0, $member->simpananTransaksis()->count());
+
+            $page->call('confirmImport');
+            $transaction = $member->simpananTransaksis()->sole();
+            $this->assertSame('wajib', $transaction->jenis);
+            $this->assertSame('2024-02-29', $transaction->tanggal->toDateString());
+            $this->assertSame(100000, $transaction->nominal);
+        } finally {
+            unlink($file);
+        }
     }
 
     public function test_savings_import_can_be_cancelled_without_saving_any_rows(): void

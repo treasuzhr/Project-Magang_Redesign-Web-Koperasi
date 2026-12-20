@@ -4,8 +4,8 @@ namespace App\Filament\Resources\Pesanans\Pages;
 
 use App\Filament\Concerns\RefreshesAdminQueueTable;
 use App\Filament\Resources\Pesanans\PesananResource;
+use App\Filament\Support\ExportActions;
 use App\Models\Pesanan;
-use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
@@ -48,14 +48,14 @@ class ListPesanans extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('export')->label('Ekspor')->url(function (self $livewire): string {
+            ExportActions::make('admin.export.pesanan', function (self $livewire): array {
                 $range = $livewire->getTableFilterState('tanggal') ?? [];
 
-                return route('admin.export.pesanan', array_filter([
+                return [
                     'status' => in_array($livewire->activeTab, Pesanan::STATUSES, true) ? $livewire->activeTab : null,
                     'dari' => $range['dari'] ?? null,
                     'sampai' => $range['sampai'] ?? null,
-                ]));
+                ];
             }),
         ];
     }

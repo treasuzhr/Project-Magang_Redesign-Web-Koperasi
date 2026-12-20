@@ -5,21 +5,31 @@ namespace App;
 use App\Events\MemberDataChanged;
 use App\Models\Anggota;
 use App\Models\SimpananTransaksi;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use JsonException;
+use OpenSpout\Common\Exception\IOException;
+use OpenSpout\Reader\Exception\ReaderException;
+use OpenSpout\Reader\XLSX\Reader;
 
 class SavingsCsvImporter
 {
     public const PREVIEW_TTL_MINUTES = 30;
 
+    public const MONTH_COLUMNS = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agst', 'sept', 'okt', 'nov', 'des'];
+
     private const HEADERS = ['nip', 'jenis', 'jumlah', 'tanggal', 'keterangan'];
 
-    public function preview(string $path): array
+    public function preview(string $path, ?string $selectedType = null): array
     {
         abort_unless(auth()->user()?->role === 'admin', 403);
+        if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'xlsx') {
+            return $this->previewWorkbook($path, $selectedType);
+        }
 
         if (! is_file($path) || ! is_readable($path)) {
             throw ValidationException::withMessages(['csv' => 'File CSV tidak dapat dibaca.']);
@@ -30,6 +40,12 @@ class SavingsCsvImporter
             throw ValidationException::withMessages(['csv' => 'File CSV tidak dapat dibuka.']);
         }
 
+        return $this->previewCsv($stream, $selectedType);
+    }
+
+    /** @param resource $stream */
+    private function previewCsv($stream, ?string $selectedType): array
+    {
         try {
             $header = fgetcsv($stream, 0, ',', '"', '');
             if ($header === false) {
@@ -62,6 +78,9 @@ class SavingsCsvImporter
                 }
 
                 $reason = $data === null ? 'Jumlah kolom atau encoding tidak sesuai.' : null;
+                if ($data !== null && $selectedType !== null && $data['jenis'] !== $selectedType) {
+                    $reason = 'Jenis simpanan pada baris ini tidak sesuai tab yang dipilih.';
+                }
                 $member = null;
                 $validated = null;
                 if ($reason === null) {
@@ -107,6 +126,7 @@ class SavingsCsvImporter
                         'reason' => $reason,
                         'data' => $data,
                     ];
+
                     continue;
                 }
 
@@ -138,6 +158,104 @@ class SavingsCsvImporter
         } finally {
             fclose($stream);
         }
+    }
+
+    private function previewWorkbook(string $path, ?string $selectedType): array
+    {
+        if (! in_array($selectedType, ['pokok', 'wajib'], true)) {
+            throw ValidationException::withMessages(['csv' => 'Untuk impor Excel, pilih tab Pokok atau Wajib.']);
+        }
+
+        $stream = tmpfile();
+        if ($stream === false) {
+            throw ValidationException::withMessages(['csv' => 'File impor sementara tidak dapat dibuat.']);
+        }
+
+        $reader = new Reader;
+        $found = false;
+        $count = 0;
+
+        try {
+            fputcsv($stream, self::HEADERS, ',', '"', '');
+            $reader->open($path);
+            foreach ($reader->getSheetIterator() as $sheet) {
+                $name = $sheet->getName();
+                $year = null;
+                if ($selectedType === 'wajib') {
+                    if (! preg_match('/^simpanan_wajib_(\d{4})$/iD', $name, $matches) || (int) $matches[1] < 1900 || (int) $matches[1] > 9998) {
+                        continue;
+                    }
+                    $year = (int) $matches[1];
+                } elseif (strtolower($name) !== 'simpanan_pokok') {
+                    continue;
+                }
+
+                $found = true;
+                $headers = [];
+                foreach ($sheet->getRowIterator() as $line => $row) {
+                    $values = $row->toArray();
+                    if ($headers === []) {
+                        $headers = array_map(fn (mixed $value): string => is_string($value) ? strtolower(trim($value)) : '', $values);
+                        $required = ['nrp_nip', ...($year === null ? ['tanggal', 'jumlah'] : self::MONTH_COLUMNS)];
+                        foreach ($required as $key) {
+                            if (count(array_keys($headers, $key, true)) !== 1) {
+                                throw ValidationException::withMessages(['csv' => 'Periksa kolom '.$key.' pada sheet '.$name.'.']);
+                            }
+                        }
+                        $headers = array_flip($headers);
+
+                        continue;
+                    }
+
+                    $nip = $values[$headers['nrp_nip']] ?? '';
+                    if (! is_string($nip) && (! is_int($nip) || abs($nip) >= 1e15)) {
+                        $nip = '';
+                    }
+                    if ($year === null) {
+                        $date = $values[$headers['tanggal']] ?? '';
+                        $amount = $values[$headers['jumlah']] ?? '';
+                        $entries = [[
+                            match (true) {
+                                $date instanceof DateTimeInterface => $date->format('Y-m-d'),
+                                is_string($date) => $date,
+                                default => '',
+                            },
+                            $amount,
+                        ]];
+                    } else {
+                        $entries = [];
+                        foreach (self::MONTH_COLUMNS as $index => $month) {
+                            $amount = $values[$headers[$month]] ?? '';
+                            if (is_scalar($amount) && trim((string) $amount) !== '' && (string) $amount !== '0') {
+                                $entries[] = [CarbonImmutable::create($year, $index + 1, 1)->endOfMonth()->toDateString(), $amount];
+                            }
+                        }
+                    }
+                    foreach ($entries as [$date, $amount]) {
+                        if (++$count > 10000) {
+                            throw ValidationException::withMessages(['csv' => 'Excel maksimal menghasilkan 10000 baris transaksi.']);
+                        }
+                        $note = $name.' · baris '.$line.($year === null ? '' : ' · tanggal pencatatan akhir bulan');
+                        fputcsv($stream, [$nip, $selectedType, is_scalar($amount) ? $amount : '', $date, $note], ',', '"', '');
+                    }
+                }
+            }
+            if (! $found) {
+                throw ValidationException::withMessages(['csv' => 'Tidak ada sheet Excel untuk jenis simpanan yang dipilih.']);
+            }
+        } catch (IOException|ReaderException) {
+            fclose($stream);
+            throw ValidationException::withMessages(['csv' => 'File Excel tidak dapat dibaca.']);
+        } catch (ValidationException $exception) {
+            fclose($stream);
+            throw $exception;
+        } finally {
+            $reader->close();
+        }
+
+        rewind($stream);
+
+        return $this->previewCsv($stream, $selectedType);
     }
 
     public function storePreview(array $preview): string

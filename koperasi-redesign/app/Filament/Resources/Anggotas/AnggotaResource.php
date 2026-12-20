@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Anggotas;
 use App\AdminMemberAccounts;
 use App\Filament\Resources\Anggotas\Pages\CreateAnggota;
 use App\Filament\Resources\Anggotas\Pages\EditAnggota;
+use App\Filament\Resources\Anggotas\Pages\ImportAnggotas;
 use App\Filament\Resources\Anggotas\Pages\ListAnggotas;
 use App\Filament\Resources\Anggotas\Pages\ViewAnggota;
 use App\Filament\Resources\Anggotas\RelationManagers\SimpananTransaksisRelationManager;
@@ -194,6 +195,6 @@ class AnggotaResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => ListAnggotas::route('/'), 'create' => CreateAnggota::route('/create'), 'edit' => EditAnggota::route('/{record}/edit'), 'view' => ViewAnggota::route('/{record}')];
+        return ['index' => ListAnggotas::route('/'), 'create' => CreateAnggota::route('/create'), 'import' => ImportAnggotas::route('/impor'), 'edit' => EditAnggota::route('/{record}/edit'), 'view' => ViewAnggota::route('/{record}')];
     }
 }

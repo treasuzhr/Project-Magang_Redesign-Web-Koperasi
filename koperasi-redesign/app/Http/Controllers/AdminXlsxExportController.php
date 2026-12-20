@@ -194,6 +194,49 @@ class AdminXlsxExportController
 
     private function download(string $prefix, array $headers, callable $write, array $dateFormats = []): StreamedResponse
     {
+        $format = request()->query('format', 'xlsx');
+        abort_unless(in_array($format, ['xlsx', 'csv', 'print'], true), 404);
+        $filename = $prefix.'-'.now()->format('Y-m-d');
+        $formatValues = static fn (array $values): array => array_map(
+            static fn (mixed $value, int $index): mixed => $value instanceof DateTimeInterface
+                ? $value->format(str_contains($dateFormats[$index] ?? '', 'hh') ? 'Y-m-d H:i' : 'Y-m-d')
+                : $value,
+            $values,
+            array_keys($values),
+        );
+
+        if ($format === 'csv') {
+            return response()->streamDownload(function () use ($headers, $write, $formatValues): void {
+                $file = fopen('php://output', 'wb');
+                try {
+                    fwrite($file, "\xEF\xBB\xBF");
+                    fputcsv($file, $headers, ',', '"', '');
+                    $write(function (array $values) use ($file, $formatValues): void {
+                        $values = array_map(static fn (mixed $value): mixed => is_string($value) && preg_match('/^(?:[\s\p{Cf}]*[=+@-]|[\t\r\n])/u', $value)
+                            ? "'".$value
+                            : $value, $formatValues($values));
+                        fputcsv($file, $values, ',', '"', '');
+                    });
+                } finally {
+                    fclose($file);
+                }
+            }, $filename.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        if ($format === 'print') {
+            return response()->stream(function () use ($prefix, $headers, $write, $formatValues): void {
+                echo view('filament.admin.export-print', ['title' => ucfirst(str_replace('-', ' ', $prefix)), 'headers' => $headers])->render();
+                $write(function (array $values) use ($formatValues): void {
+                    echo '<tr>';
+                    foreach ($formatValues($values) as $value) {
+                        echo '<td>'.e($value).'</td>';
+                    }
+                    echo '</tr>';
+                });
+                echo '</tbody></table></body></html>';
+            }, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store']);
+        }
+
         return response()->streamDownload(function () use ($headers, $write, $dateFormats): void {
             $writer = new Writer;
             $writer->openToFile('php://output');
@@ -225,7 +268,7 @@ class AdminXlsxExportController
             } finally {
                 $writer->close();
             }
-        }, $prefix.'-'.now()->format('Y-m-d').'.xlsx', [
+        }, $filename.'.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }

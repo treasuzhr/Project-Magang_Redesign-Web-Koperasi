@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\Anggotas\Pages\ListAnggotas;
 use App\Filament\Resources\Pesanans\Pages\ListPesanans;
+use App\Filament\Resources\ShuPeriodes\Pages\ImportShuAnggota;
 use App\Filament\Resources\ShuPeriodes\Pages\ListShuPeriodes;
 use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
 use App\Models\Anggota;
-use App\Models\Pesanan;
 use App\Models\ShuAnggota;
 use App\Models\ShuPeriode;
 use App\Models\SimpananTransaksi;
@@ -76,6 +76,28 @@ class AdminXlsxExportTest extends TestCase
         $this->assertSame($member->nama, $rows[1][1]);
         $this->assertStringNotContainsString('password', strtolower(json_encode($rows)));
         $this->assertStringNotContainsString('remember_token', strtolower(json_encode($rows)));
+    }
+
+    public function test_export_choices_keep_member_filters_and_escape_output(): void
+    {
+        $this->admin();
+        $this->member('UJI-EKSPOR-1', ['nama' => '=Uji <b>Ekspor</b>']);
+        $this->member('UJI-LAIN', ['nama' => 'Anggota lain']);
+        $filters = ['search' => 'UJI-EKSPOR'];
+        Livewire::test(ListAnggotas::class)->searchTable('UJI-EKSPOR')
+            ->assertActionHasUrl('exportCsv', route('admin.export.anggota', ['format' => 'csv'] + $filters))
+            ->assertActionHasUrl('exportPrint', route('admin.export.anggota', ['format' => 'print'] + $filters));
+
+        $csv = $this->get(route('admin.export.anggota', ['format' => 'csv'] + $filters))
+            ->assertDownload('anggota-'.now()->format('Y-m-d').'.csv')->streamedContent();
+        $this->assertStringContainsString("'=Uji <b>Ekspor</b>", $csv);
+        $this->assertStringNotContainsString('UJI-LAIN', $csv);
+
+        $html = $this->get(route('admin.export.anggota', ['format' => 'print'] + $filters))
+            ->assertOk()->assertHeader('Content-Type', 'text/html; charset=UTF-8')->streamedContent();
+        $this->assertStringContainsString('Cetak / Simpan PDF', $html);
+        $this->assertStringContainsString('=Uji &lt;b&gt;Ekspor&lt;/b&gt;', $html);
+        $this->assertStringNotContainsString('UJI-LAIN', $html);
     }
 
     public function test_workbook_formats_headers_widths_and_dates_and_keeps_text_literal(): void
@@ -174,7 +196,7 @@ class AdminXlsxExportTest extends TestCase
         $csv = stream_get_contents($stream);
         fclose($stream);
 
-        Livewire::test(\App\Filament\Resources\ShuPeriodes\Pages\ImportShuAnggota::class)
+        Livewire::test(ImportShuAnggota::class)
             ->set('data.csv', UploadedFile::fake()->createWithContent('export-shu.csv', $csv))
             ->call('preview')
             ->assertHasNoErrors()
@@ -263,7 +285,7 @@ class AdminXlsxExportTest extends TestCase
         $csv = stream_get_contents($stream);
         fclose($stream);
 
-        Livewire::test(\App\Filament\Resources\ShuPeriodes\Pages\ImportShuAnggota::class)
+        Livewire::test(ImportShuAnggota::class)
             ->set('data.csv', UploadedFile::fake()->createWithContent('input-shu.csv', $csv))
             ->call('preview')
             ->assertHasNoErrors()

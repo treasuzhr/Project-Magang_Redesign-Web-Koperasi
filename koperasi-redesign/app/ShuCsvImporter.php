@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use JsonException;
+use OpenSpout\Common\Exception\IOException;
+use OpenSpout\Reader\Exception\ReaderException;
+use OpenSpout\Reader\XLSX\Reader;
 
 class ShuCsvImporter
 {
@@ -20,6 +23,24 @@ class ShuCsvImporter
         'simpanan_sukarela', 'shu_simpanan_sukarela', 'jumlah_belanja', 'shu_belanja',
         'jasa_sipa_angg', 'shu_jasa_sipa_angg', 'jasa_sipa_sus', 'shu_jasa_sipa_sus',
         'shu_jasa_umum', 'total_shu',
+    ];
+
+    public const COOPERATIVE_COLUMNS = [
+        'NRP_NIP' => 'nip',
+        'SIMP_POKOK' => 'simpanan_pokok',
+        'JML_TAB_WAJIB' => 'simpanan_wajib',
+        'SHU_TAB_WAJIB_POKOK' => 'shu_simpanan_wajib',
+        'JML_TAB_USIPA' => 'simpanan_sukarela',
+        'SHU_TAB_USIPA' => 'shu_simpanan_sukarela',
+        'JML_BELANJA' => 'jumlah_belanja',
+        'SHU_BELANJA' => 'shu_belanja',
+        'JML_JASA_SIPA_ANGG' => 'jasa_sipa_angg',
+        'SHU_SIPA_ANGG' => 'shu_jasa_sipa_angg',
+        'JML_JASA_SIPA_SUS' => 'jasa_sipa_sus',
+        'SHU_SIPA_SUS' => 'shu_jasa_sipa_sus',
+        'SHU_JASA_UMUM' => 'shu_jasa_umum',
+        'JML_SHU_SELURUHNYA' => 'total_shu',
+        'TAHUN' => 'tahun',
     ];
 
     public const TOTAL_TOLERANCE = 10;
@@ -48,6 +69,10 @@ class ShuCsvImporter
     public function preview(string $path): array
     {
         abort_unless(auth()->user()?->role === 'admin', 403);
+
+        if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'xlsx') {
+            return $this->previewWorkbook($path);
+        }
 
         if (! is_file($path) || ! is_readable($path)) {
             throw ValidationException::withMessages(['csv' => 'File CSV tidak dapat dibaca.']);
@@ -96,6 +121,72 @@ class ShuCsvImporter
         }
 
         return $this->validateRows($parsedRows);
+    }
+
+    private function previewWorkbook(string $path): array
+    {
+        $reader = new Reader;
+        $workbookRows = null;
+        try {
+            $reader->open($path);
+            foreach ($reader->getSheetIterator() as $sheet) {
+                $columns = [];
+                $parsedRows = [];
+                foreach ($sheet->getRowIterator() as $line => $row) {
+                    $values = $row->toArray();
+                    if ($columns === []) {
+                        $headers = array_map(fn (mixed $value): string => is_string($value) ? strtoupper(trim($value)) : '', $values);
+                        if (array_diff(array_keys(self::COOPERATIVE_COLUMNS), $headers) !== []) {
+                            break;
+                        }
+                        if ($workbookRows !== null) {
+                            throw ValidationException::withMessages(['csv' => 'File Excel harus berisi satu sheet SHU per unggahan.']);
+                        }
+                        foreach (self::COOPERATIVE_COLUMNS as $header => $field) {
+                            $indexes = array_keys($headers, $header, true);
+                            if (count($indexes) !== 1) {
+                                throw ValidationException::withMessages(['csv' => 'Kolom '.$header.' muncul lebih dari sekali.']);
+                            }
+                            $columns[$field] = $indexes[0];
+                        }
+
+                        continue;
+                    }
+
+                    if (count($parsedRows) >= 10000) {
+                        throw ValidationException::withMessages(['csv' => 'Excel maksimal 10000 baris SHU.']);
+                    }
+                    $data = [];
+                    foreach ($columns as $field => $index) {
+                        $value = $values[$index] ?? '';
+                        $data[$field] = is_string($value) || is_int($value) || is_float($value) ? trim((string) $value) : '';
+                    }
+                    if ($data['jasa_sipa_angg'] === '' && $data['shu_jasa_sipa_angg'] === '') {
+                        $data['jasa_sipa_angg'] = $data['shu_jasa_sipa_angg'] = '0';
+                    }
+                    $nipValue = $values[$columns['nip']] ?? null;
+                    if ((is_int($nipValue) || is_float($nipValue)) && abs($nipValue) >= 1e15) {
+                        $data['nip'] = '';
+                    }
+                    if (mb_strtoupper($data['nip']) !== 'CONTOH') {
+                        $parsedRows[] = ['line' => $line, 'data' => $data];
+                    }
+                }
+                if ($columns !== []) {
+                    $workbookRows = $parsedRows;
+                }
+            }
+        } catch (IOException|ReaderException) {
+            throw ValidationException::withMessages(['csv' => 'File Excel tidak dapat dibaca.']);
+        } finally {
+            $reader->close();
+        }
+
+        if ($workbookRows === null) {
+            throw ValidationException::withMessages(['csv' => 'Tidak ditemukan sheet dengan kolom SHU koperasi.']);
+        }
+
+        return $this->validateRows($workbookRows);
     }
 
     public function storePreview(array $preview): string

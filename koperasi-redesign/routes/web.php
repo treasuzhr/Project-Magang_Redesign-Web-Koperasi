@@ -3,6 +3,7 @@
 use App\DatabaseNewsSource;
 use App\DatabaseProductSource;
 use App\Http\Controllers\AdminLoanDocumentController;
+use App\Http\Controllers\AdminMemberTemplateController;
 use App\Http\Controllers\AdminProductTemplateController;
 use App\Http\Controllers\AdminQueueSessionController;
 use App\Http\Controllers\AdminSavingsTemplateController;
@@ -175,6 +176,7 @@ Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin', Requi
     Route::get('/admin/produk-template.csv', AdminProductTemplateController::class)->name('admin.produk.template');
     Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)->name('admin.simpanan.template');
     Route::get('/admin/shu-template.csv', AdminShuTemplateController::class)->name('admin.shu.template');
+    Route::get('/admin/anggota-template.xlsx', AdminMemberTemplateController::class)->name('admin.anggota.template');
     Route::get('/admin/export/anggota.xlsx', [AdminXlsxExportController::class, 'members'])->name('admin.export.anggota');
     Route::get('/admin/export/simpanan.xlsx', [AdminXlsxExportController::class, 'savings'])->name('admin.export.simpanan');
     Route::get('/admin/export/shu.xlsx', [AdminXlsxExportController::class, 'shu'])->name('admin.export.shu');
