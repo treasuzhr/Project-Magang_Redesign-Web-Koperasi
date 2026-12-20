@@ -4020,24 +4020,43 @@ html.js .footer-column span {
         box-shadow: 0 12px 28px rgba(24, 38, 10, .12);
     }
 
-    .page-public:not(:has(> .member-portal)) {
-        --mobile-menu-space: min(15rem, calc(100dvh - 5rem));
+    .page-public .navbar {
+        position: relative;
+        flex-wrap: nowrap;
     }
 
-    .page-public:not(:has(> .member-portal)):has(.nav-member-dashboard) {
-        --mobile-menu-space: min(17rem, calc(100dvh - 5rem));
+    .page-public .navbar .brand {
+        min-width: 0;
+        flex-shrink: 1;
     }
 
-    .page-public:not(:has(> .member-portal)) .nav-links {
+    .page-public .site-header:has(.nav-links.is-open)::before {
+        position: fixed;
+        inset: 0;
+        background: rgb(20 37 27 / .24);
+        pointer-events: none;
+        content: "";
+    }
+
+    .page-public .nav-links {
         position: absolute;
-        top: 100%;
-        max-height: var(--mobile-menu-space);
+        inset: calc(100% + 4px) 16px auto;
+        max-height: calc(100dvh - 6rem);
         overflow-y: auto;
+        overscroll-behavior-y: contain;
+        background: #fff;
     }
 
-    .page-public:not(:has(> .member-portal)):has(.nav-links.is-open) {
-        padding-block-start: var(--mobile-menu-space);
-        overflow-anchor: none;
+    .page-public .site-header.is-sticky .nav-links {
+        inset-inline: 0;
+    }
+
+    .page-public .nav-highlight {
+        display: none;
+    }
+
+    .page-public .nav-links:has(.nav-highlight) .nav-link[aria-current="page"] {
+        background: #edf4e5;
     }
 
     .nav-links.is-open {
@@ -4048,6 +4067,24 @@ html.js .footer-column span {
     .nav-link {
         padding: 10px 12px;
         font-size: 13px;
+    }
+
+    .page-public .nav-links .nav-link {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        color: #47574d;
+        font-size: 14px;
+    }
+
+    .page-public .nav-links .nav-link[aria-current="page"] {
+        color: #254c22;
+        font-weight: 700;
+    }
+
+    .page-public .navbar :is(.nav-link, .menu-toggle, .cart-link, .button--login):focus-visible {
+        outline: 2px solid #467128;
+        outline-offset: 2px;
     }
 
     .hero {
@@ -5941,6 +5978,22 @@ html.js .service-card.inview .service-card__copy > *:nth-child(4) {
     }
 }
 
+@media (max-width: 859px) {
+    .page-public .nav-link {
+        font-size: 12px;
+    }
+
+    .page-public .button--login {
+        border-radius: 999px;
+        background: #193d2b;
+        box-shadow: none;
+    }
+
+    .page-public .button--login:hover {
+        background: #28543b;
+    }
+}
+
 @media (max-width: 640px) {
     .page-public .navbar {
         margin: 0 auto;
@@ -5965,6 +6018,10 @@ html.js .service-card.inview .service-card__copy > *:nth-child(4) {
         box-shadow: 0 6px 18px rgba(28, 43, 27, .1);
     }
 
+    .page-public .site-header .navbar:has(.nav-links.is-open) {
+        background: #fff;
+    }
+
     .page-public .site-header.is-sticky .brand {
         width: 104px;
     }
@@ -5973,15 +6030,23 @@ html.js .service-card.inview .service-card__copy > *:nth-child(4) {
         gap: 2px;
     }
 
-    .page-public .site-header.is-sticky .button--login {
-        min-height: 30px;
-        padding-inline: 9px;
-        font-size: 10px;
+    .page-public .site-header .navbar :is(.menu-toggle, .cart-link, .button--login) {
+        min-width: 44px;
+        min-height: 44px;
     }
 
-    .page-public .site-header.is-sticky .menu-toggle {
-        width: 31px;
-        height: 31px;
+    .page-public .navbar .button--login {
+        padding-inline: 15px;
+        font-size: 13px;
+    }
+
+    .page-public .navbar .menu-toggle {
+        border-radius: 50%;
+    }
+
+    .page-public .navbar .menu-toggle[aria-expanded="true"] {
+        border-color: #d4e1cd;
+        background: #edf4e5;
     }
 
     .page-public .site-header.is-sticky .nav-search {
@@ -6275,17 +6340,6 @@ html.js .service-card.inview .service-card__copy > *:nth-child(4) {
 
     .page-public .nav-actions {
         gap: 2px;
-    }
-
-    .page-public .button--login {
-        min-height: 32px;
-        padding-inline: 10px;
-        font-size: 11px;
-    }
-
-    .page-public .menu-toggle {
-        width: 33px;
-        height: 34px;
     }
 }
 

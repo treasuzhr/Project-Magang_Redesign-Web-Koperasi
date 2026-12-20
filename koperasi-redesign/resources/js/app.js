@@ -22,27 +22,32 @@ const menuToggle = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#primary-navigation');
 
 if (menuToggle && navigation) {
-    const closeMenu = () => {
-        menuToggle.setAttribute('aria-expanded', 'false');
-        menuToggle.setAttribute('aria-label', 'Buka menu navigasi');
-        navigation.classList.remove('is-open');
+    const mobileViewport = window.matchMedia('(max-width: 640px)');
+    const isMenuOpen = () => navigation.classList.contains('is-open');
+    const setMenuOpen = (open) => {
+        menuToggle.setAttribute('aria-expanded', String(open));
+        menuToggle.setAttribute('aria-label', open ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+        navigation.classList.toggle('is-open', open);
+    };
+    const closeMenu = () => setMenuOpen(false);
+    const closeMenuFromOutside = (event) => {
+        if (isMenuOpen() && !menuToggle.contains(event.target) && !navigation.contains(event.target)) {
+            closeMenu();
+        }
     };
 
-    menuToggle.addEventListener('click', () => {
-        const isExpanded = menuToggle.getAttribute('aria-expanded') === 'true';
-
-        menuToggle.setAttribute('aria-expanded', String(!isExpanded));
-        menuToggle.setAttribute('aria-label', isExpanded ? 'Buka menu navigasi' : 'Tutup menu navigasi');
-        navigation.classList.toggle('is-open', !isExpanded);
-    });
-
+    menuToggle.addEventListener('click', () => setMenuOpen(!isMenuOpen()));
+    mobileViewport.addEventListener('change', closeMenu);
+    document.addEventListener('pointerdown', closeMenuFromOutside);
+    document.addEventListener('focusin', closeMenuFromOutside);
     navigation.querySelectorAll('a').forEach((link) => {
         link.addEventListener('click', closeMenu);
     });
 
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && isMenuOpen()) {
             closeMenu();
+            menuToggle.focus({ preventScroll: true });
         }
     });
 }

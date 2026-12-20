@@ -204,12 +204,12 @@
     .pc-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     .pc-sidebar { position: static; padding: 0; max-height: none; overflow: visible; }
     .pc-search { height: 48px; }
-    .pc-search input { font-size: 14px; }
+    .pc-search input { font-size: 16px; }
     .pc-enhanced .pc-sidebar .pc-filter-body { display: none; }
     .pc-filter-body { padding-top: 20px; }
     .pc-categories button { font-size: 13px; }
     .pc-price-presets a { min-height: 44px; padding: 8px 12px; font-size: 11px; }
-    .pc-price-inputs input { font-size: 14px; }
+    .pc-price-inputs input { font-size: 16px; }
     .pc-toolbar { gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
     .pc-toolbar-controls { gap: 10px; }
     .pc-enhanced .pc-filter-toggle { display: flex; align-items: center; gap: 7px; margin-left: auto; min-height: 44px; padding: 9px 13px; border: 1px solid var(--pc-line); border-radius: 99px; background: white; color: var(--pc-forest); font: inherit; font-size: 12px; }
@@ -276,6 +276,21 @@
     .pc-product-grid.is-list .pc-quantity button { width: 30px; height: 42px; }
 }
 
+@media (max-width: 380px) {
+    .pc-product-grid:not(.is-list) .pc-card__purchase {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+    }
+
+    .pc-product-grid:not(.is-list) .pc-card__actions {
+        width: 100%;
+        flex-basis: auto;
+    }
+
+    .pc-product-grid:not(.is-list) :is(.pc-add, .pc-quantity) { min-height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .product-catalog *, .product-catalog *::after { animation: none !important; transition: none !important; }
     .pc-card:hover, .pc-card:hover .pc-card__illustration, .pc-categories button:not(:disabled):hover span { transform: none; }
@@ -338,8 +353,10 @@
     .pd-related__header { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
 @media (min-width: 640px) and (max-width: 859px) {
-    .pd-media { max-height: min(38vh, 340px); }
+    .pd-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
     .pd-media img { object-fit: contain; }
+    .pd-description { margin-top: 20px; padding-top: 16px; }
+    .pd-purchase { margin-top: 20px; }
 }
 @media (max-width: 639px) {
     .pd-breadcrumbs { flex-wrap: wrap; row-gap: 4px; }
