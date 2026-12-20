@@ -31,7 +31,8 @@ class LoanStatusChart extends AdminChart
     protected function getOptions(): RawJs
     {
         $animationDuration = $this->getAnimationOptions()['duration'];
+        $legend = $this->legendOptions();
 
-        return RawJs::make("{locale: 'id-ID', animation: {duration: {$animationDuration}}, maintainAspectRatio: false, cutout: '68%', plugins: {legend: {position: 'bottom'}, tooltip: {callbacks: {label: (context) => context.label.replace(/ \\d+$/, '') + ': ' + new Intl.NumberFormat('id-ID').format(context.parsed) + ' pinjaman'}}}}");
+        return RawJs::make("{locale: 'id-ID', animation: {duration: {$animationDuration}}, maintainAspectRatio: false, cutout: '68%', plugins: {legend: {$legend}, tooltip: {callbacks: {label: (context) => context.label.replace(/ \\d+$/, '') + ': ' + new Intl.NumberFormat('id-ID').format(context.parsed) + ' pinjaman'}}}}");
     }
 }
