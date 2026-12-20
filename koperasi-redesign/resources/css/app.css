@@ -2119,7 +2119,7 @@ a:focus-visible {
 .button--login {
     min-height: 36px;
     padding-inline: 19px;
-    border-radius: 7px;
+    border-radius: 999px;
 }
 
 .menu-toggle {
@@ -5984,7 +5984,6 @@ html.js .service-card.inview .service-card__copy > *:nth-child(4) {
     }
 
     .page-public .button--login {
-        border-radius: 999px;
         background: #193d2b;
         box-shadow: none;
     }
