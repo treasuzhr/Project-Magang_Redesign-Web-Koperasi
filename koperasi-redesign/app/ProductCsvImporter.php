@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 class ProductCsvImporter
 {
+    public const HEADERS = ['nama', 'harga', 'kategori'];
+
     private const CHUNK_SIZE = 100;
 
     private const MAX_ROWS = 10000;
@@ -21,16 +23,30 @@ class ProductCsvImporter
         if (! is_file($path) || ! is_readable($path)) {
             throw ValidationException::withMessages(['csv' => 'File CSV tidak dapat dibaca.']);
         }
-        $stream = fopen($path, 'rb');
+        $excel = strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'xlsx';
+        $stream = $excel ? tmpfile() : fopen($path, 'rb');
+        if ($stream === false) {
+            throw ValidationException::withMessages(['csv' => 'File impor produk tidak dapat dibuka.']);
+        }
         try {
+            if ($excel) {
+                $line = 0;
+                foreach (ImportFile::excelRows($path) as $values) {
+                    if (++$line > self::MAX_ROWS + 1) {
+                        throw ValidationException::withMessages(['csv' => 'File impor maksimal 10000 baris.']);
+                    }
+                    fputcsv($stream, $values, ',', '"', '');
+                }
+                rewind($stream);
+            }
             $header = fgetcsv($stream, 0, ',', '"', '');
             if ($header === false) {
-                throw ValidationException::withMessages(['csv' => 'File CSV kosong.']);
+                throw ValidationException::withMessages(['csv' => 'File impor produk kosong.']);
             }
             $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0] ?? '');
             $header = array_map(fn (?string $value): string => strtolower(trim($value ?? '')), $header);
-            if (count($header) !== 3 || count(array_unique($header)) !== 3 || array_diff(['nama', 'harga', 'kategori'], $header)) {
-                throw ValidationException::withMessages(['csv' => 'Kolom CSV harus nama, harga, kategori.']);
+            if (count($header) !== 3 || count(array_unique($header)) !== 3 || array_diff(self::HEADERS, $header)) {
+                throw ValidationException::withMessages(['csv' => 'Kolom file impor harus nama, harga, kategori.']);
             }
             $positions = array_flip($header);
 

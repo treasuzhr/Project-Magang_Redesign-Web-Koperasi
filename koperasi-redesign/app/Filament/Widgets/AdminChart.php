@@ -69,7 +69,7 @@ abstract class AdminChart extends ChartWidget
         {
             position: 'bottom',
             labels: {
-                boxWidth: 8, boxHeight: 8, padding: 4,
+                boxWidth: 8, boxHeight: 8, padding: 10,
                 font: ({chart}) => ({size: chart.width < 410 ? 10 : 11}),
                 generateLabels: (chart) => {
                     const {defaults, overrides} = chart.constructor;

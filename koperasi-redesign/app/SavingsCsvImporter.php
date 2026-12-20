@@ -15,6 +15,7 @@ use JsonException;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Exception\ReaderException;
 use OpenSpout\Reader\XLSX\Reader;
+use OpenSpout\Reader\XLSX\Sheet;
 
 class SavingsCsvImporter
 {
@@ -22,13 +23,13 @@ class SavingsCsvImporter
 
     public const MONTH_COLUMNS = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agst', 'sept', 'okt', 'nov', 'des'];
 
-    private const HEADERS = ['nip', 'jenis', 'jumlah', 'tanggal', 'keterangan'];
+    public const HEADERS = ['nip', 'jenis', 'jumlah', 'tanggal', 'keterangan'];
 
-    public function preview(string $path, ?string $selectedType = null): array
+    public function preview(string $path): array
     {
         abort_unless(auth()->user()?->role === 'admin', 403);
         if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'xlsx') {
-            return $this->previewWorkbook($path, $selectedType);
+            return $this->previewWorkbook($path);
         }
 
         if (! is_file($path) || ! is_readable($path)) {
@@ -40,11 +41,11 @@ class SavingsCsvImporter
             throw ValidationException::withMessages(['csv' => 'File CSV tidak dapat dibuka.']);
         }
 
-        return $this->previewCsv($stream, $selectedType);
+        return $this->previewCsv($stream);
     }
 
     /** @param resource $stream */
-    private function previewCsv($stream, ?string $selectedType): array
+    private function previewCsv($stream): array
     {
         try {
             $header = fgetcsv($stream, 0, ',', '"', '');
@@ -78,9 +79,6 @@ class SavingsCsvImporter
                 }
 
                 $reason = $data === null ? 'Jumlah kolom atau encoding tidak sesuai.' : null;
-                if ($data !== null && $selectedType !== null && $data['jenis'] !== $selectedType) {
-                    $reason = 'Jenis simpanan pada baris ini tidak sesuai tab yang dipilih.';
-                }
                 $member = null;
                 $validated = null;
                 if ($reason === null) {
@@ -160,12 +158,8 @@ class SavingsCsvImporter
         }
     }
 
-    private function previewWorkbook(string $path, ?string $selectedType): array
+    private function previewWorkbook(string $path): array
     {
-        if (! in_array($selectedType, ['pokok', 'wajib'], true)) {
-            throw ValidationException::withMessages(['csv' => 'Untuk impor Excel, pilih tab Pokok atau Wajib.']);
-        }
-
         $stream = tmpfile();
         if ($stream === false) {
             throw ValidationException::withMessages(['csv' => 'File impor sementara tidak dapat dibuat.']);
@@ -173,6 +167,7 @@ class SavingsCsvImporter
 
         $reader = new Reader;
         $found = false;
+        $standardFound = false;
         $count = 0;
 
         try {
@@ -181,13 +176,25 @@ class SavingsCsvImporter
             foreach ($reader->getSheetIterator() as $sheet) {
                 $name = $sheet->getName();
                 $year = null;
-                if ($selectedType === 'wajib') {
-                    if (! preg_match('/^simpanan_wajib_(\d{4})$/iD', $name, $matches) || (int) $matches[1] < 1900 || (int) $matches[1] > 9998) {
-                        continue;
+                if (strtolower($name) === 'setoran') {
+                    if ($found) {
+                        throw ValidationException::withMessages(['csv' => 'Gunakan templat setoran atau sheet koperasi pada file terpisah.']);
                     }
-                    $year = (int) $matches[1];
-                } elseif (strtolower($name) !== 'simpanan_pokok') {
+                    $this->writeStandardSheet($sheet, $stream);
+                    $found = $standardFound = true;
+
                     continue;
+                }
+                if (strtolower($name) === 'simpanan_pokok') {
+                    $type = 'pokok';
+                } elseif (preg_match('/^simpanan_wajib_(\d{4})$/iD', $name, $matches) && (int) $matches[1] >= 1900 && (int) $matches[1] <= 9998) {
+                    $type = 'wajib';
+                    $year = (int) $matches[1];
+                } else {
+                    continue;
+                }
+                if ($standardFound) {
+                    throw ValidationException::withMessages(['csv' => 'Gunakan templat setoran atau sheet koperasi pada file terpisah.']);
                 }
 
                 $found = true;
@@ -236,12 +243,12 @@ class SavingsCsvImporter
                             throw ValidationException::withMessages(['csv' => 'Excel maksimal menghasilkan 10000 baris transaksi.']);
                         }
                         $note = $name.' · baris '.$line.($year === null ? '' : ' · tanggal pencatatan akhir bulan');
-                        fputcsv($stream, [$nip, $selectedType, is_scalar($amount) ? $amount : '', $date, $note], ',', '"', '');
+                        fputcsv($stream, [$nip, $type, is_scalar($amount) ? $amount : '', $date, $note], ',', '"', '');
                     }
                 }
             }
             if (! $found) {
-                throw ValidationException::withMessages(['csv' => 'Tidak ada sheet Excel untuk jenis simpanan yang dipilih.']);
+                throw ValidationException::withMessages(['csv' => 'Tidak ada sheet setoran yang bisa dibaca. Gunakan template impor.']);
             }
         } catch (IOException|ReaderException) {
             fclose($stream);
@@ -255,7 +262,41 @@ class SavingsCsvImporter
 
         rewind($stream);
 
-        return $this->previewCsv($stream, $selectedType);
+        return $this->previewCsv($stream);
+    }
+
+    /** @param resource $stream */
+    private function writeStandardSheet(Sheet $sheet, $stream): void
+    {
+        ftruncate($stream, 0);
+        rewind($stream);
+        $nipColumn = null;
+        $dateColumn = null;
+        $columnCount = 0;
+        $line = 0;
+        foreach ($sheet->getRowIterator() as $row) {
+            if (++$line > 10001) {
+                throw ValidationException::withMessages(['csv' => 'Excel maksimal berisi 10000 baris setoran.']);
+            }
+            $values = $row->toArray();
+            if ($line === 1) {
+                $headers = array_map(static fn (mixed $value): string => is_string($value) ? strtolower(trim($value)) : '', $values);
+                $nipColumn = array_search('nip', $headers, true);
+                $dateColumn = array_search('tanggal', $headers, true);
+                $columnCount = count($headers);
+            } else {
+                $values = array_pad($values, $columnCount, '');
+                $nip = $nipColumn === false ? null : ($values[$nipColumn] ?? null);
+                if (is_float($nip) || (is_int($nip) && abs($nip) >= 1e15)) {
+                    $values[$nipColumn] = '';
+                }
+                if ($dateColumn !== false && ($values[$dateColumn] ?? null) instanceof DateTimeInterface) {
+                    $values[$dateColumn] = $values[$dateColumn]->format('Y-m-d');
+                }
+            }
+            $values = array_map(static fn (mixed $value): string => is_string($value) || is_int($value) || is_float($value) ? (string) $value : '', $values);
+            fputcsv($stream, $values, ',', '"', '');
+        }
     }
 
     public function storePreview(array $preview): string

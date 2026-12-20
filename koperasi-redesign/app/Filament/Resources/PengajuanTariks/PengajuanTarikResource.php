@@ -11,6 +11,7 @@ use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
@@ -104,12 +105,12 @@ class PengajuanTarikResource extends AdminResource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->date('d M Y')->sortable(),
-            TextColumn::make('anggota.nama')->label('Anggota')->searchable()->sortable(),
+            TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->date('d M Y')->sortable()->toggleable(),
+            TextColumn::make('anggota.nama')->label('Anggota')->searchable()->sortable()->toggleable(),
             TextColumn::make('anggota.user.nip')->label('NRP')->searchable()->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('nominal')->label('Nominal')->alignEnd()
+            TextColumn::make('nominal')->label('Nominal')->alignEnd()->toggleable()
                 ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
-            TextColumn::make('status')->badge()->color(fn (string $state): string => match ($state) {
+            TextColumn::make('status')->badge()->toggleable()->color(fn (string $state): string => match ($state) {
                 'menunggu' => 'warning',
                 'disetujui' => 'success',
                 'ditolak' => 'danger',
@@ -126,8 +127,8 @@ class PengajuanTarikResource extends AdminResource
                 array_map('ucfirst', PengajuanTarikSimpanan::STATUSES),
             )),
             Filter::make('tanggal_pengajuan')->label('Tanggal pengajuan')->schema([
-                \Filament\Forms\Components\DatePicker::make('dari')->label('Dari'),
-                \Filament\Forms\Components\DatePicker::make('sampai')->label('Sampai'),
+                DatePicker::make('dari')->label('Dari'),
+                DatePicker::make('sampai')->label('Sampai'),
             ])->query(fn (Builder $query, array $data): Builder => $query
                 ->when($data['dari'] ?? null, fn (Builder $builder, string $date): Builder => $builder->whereDate('tanggal_pengajuan', '>=', $date))
                 ->when($data['sampai'] ?? null, fn (Builder $builder, string $date): Builder => $builder->whereDate('tanggal_pengajuan', '<=', $date))),

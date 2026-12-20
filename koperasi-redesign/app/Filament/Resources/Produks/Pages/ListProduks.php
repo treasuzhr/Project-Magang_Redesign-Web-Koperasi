@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Produks\Pages;
 
 use App\Filament\Resources\Produks\ProdukResource;
+use App\ImportFile;
 use App\Models\Produk;
 use App\ProductCsvImporter;
 use Filament\Actions\Action;
@@ -13,13 +14,13 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Icons\Heroicon;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
-use Filament\View\PanelsRenderHook;
 
 class ListProduks extends ListRecords
 {
@@ -69,32 +70,33 @@ class ListProduks extends ListRecords
     {
         return [
             CreateAction::make()->label('Tambah produk'),
-            Action::make('importProducts')->label('Impor produk')->color('gray')->schema([
-                FileUpload::make('csv')->label('CSV produk')->required()->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')->preventFilePathTampering(),
-            ])->action(function (array $data): void {
-                $path = $data['csv'];
-                if (! is_string($path) || ! str_starts_with($path, 'admin-imports/') || str_contains($path, '..')) {
-                    throw ValidationException::withMessages(['csv' => 'File CSV tidak valid.']);
-                }
-                try {
-                    $this->importResult = app(ProductCsvImporter::class)->import(Storage::disk('local')->path($path));
-                } catch (ValidationException $exception) {
-                    $messages = [];
-                    $statePath = $this->getMountedActionSchema()->getStatePath();
-                    foreach ($exception->errors() as $field => $errors) {
-                        $messages[$statePath.'.'.$field] = $errors;
+            Action::make('importProducts')->label('Impor produk')->color('gray')
+                ->modalContent(fn () => view('filament.admin.product-import-templates'))
+                ->schema([
+                    FileUpload::make('csv')->label('File Excel (.xlsx) atau CSV')->required()->acceptedFileTypes(ImportFile::MIME_TYPES)->rule('extensions:csv,xlsx')->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')->preventFilePathTampering(),
+                ])->action(function (array $data): void {
+                    $path = $data['csv'];
+                    if (! is_string($path) || ! str_starts_with($path, 'admin-imports/') || str_contains($path, '..')) {
+                        throw ValidationException::withMessages(['csv' => 'File impor produk tidak valid.']);
                     }
-                    throw ValidationException::withMessages($messages);
-                } finally {
-                    Storage::disk('local')->delete($path);
-                }
-                $result = $this->importResult;
-                Notification::make()->title('Impor produk selesai')->body("Dibuat: {$result['created']}. Diperbarui: {$result['updated']}. Dilewati: {$result['skipped']}. Rincian tersedia pada Hasil impor terakhir.")->success()->persistent()->send();
-            }),
+                    try {
+                        $this->importResult = app(ProductCsvImporter::class)->import(Storage::disk('local')->path($path));
+                    } catch (ValidationException $exception) {
+                        $messages = [];
+                        $statePath = $this->getMountedActionSchema()->getStatePath();
+                        foreach ($exception->errors() as $field => $errors) {
+                            $messages[$statePath.'.'.$field] = $errors;
+                        }
+                        throw ValidationException::withMessages($messages);
+                    } finally {
+                        Storage::disk('local')->delete($path);
+                    }
+                    $result = $this->importResult;
+                    Notification::make()->title('Impor produk selesai')->body("Dibuat: {$result['created']}. Diperbarui: {$result['updated']}. Dilewati: {$result['skipped']}. Rincian tersedia pada Hasil impor terakhir.")->success()->persistent()->send();
+                }),
             Action::make('importResult')->label('Hasil impor terakhir')->color('gray')->visible(fn (): bool => $this->importResult !== null)
                 ->modalContent(fn () => view('filament.admin.product-import-result', ['result' => $this->importResult]))
                 ->modalSubmitAction(false)->modalCancelActionLabel('Tutup'),
-            Action::make('template')->label('Unduh templat CSV')->color('gray')->url(fn (): string => route('admin.produk.template')),
         ];
     }
 }

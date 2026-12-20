@@ -109,14 +109,14 @@ class PinjamanResource extends AdminResource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('kode')->label('Kode')->searchable(),
-            TextColumn::make('anggota.nama')->label('Anggota')->searchable(),
+            TextColumn::make('kode')->label('Kode')->searchable()->toggleable(),
+            TextColumn::make('anggota.nama')->label('Anggota')->searchable()->toggleable(),
             TextColumn::make('anggota.user.nip')->label('NIP/NRP')->toggleable(isToggledHiddenByDefault: true)->searchable(),
-            TextColumn::make('jenis.nama')->label('Jenis'),
-            TextColumn::make('jumlah')->label('Jumlah')->alignEnd()->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
-            TextColumn::make('tenor_bulan')->label('Tenor (bulan)'),
+            TextColumn::make('jenis.nama')->label('Jenis')->toggleable(),
+            TextColumn::make('jumlah')->label('Jumlah')->alignEnd()->toggleable()->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
+            TextColumn::make('tenor_bulan')->label('Tenor (bulan)')->toggleable(),
             TextColumn::make('metode_bayar')->label('Metode bayar')->toggleable(isToggledHiddenByDefault: true)->formatStateUsing(fn (string $state): string => $state === 'potong_gaji' ? 'Potong Gaji' : 'Tunjangan Kinerja'),
-            TextColumn::make('status')->badge()->color(fn (string $state): string => match ($state) {
+            TextColumn::make('status')->badge()->toggleable()->color(fn (string $state): string => match ($state) {
                 'diajukan' => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
             })->formatStateUsing(fn (Pinjaman $record): string => LoanWorkflow::label($record)),
             TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable()->toggleable(isToggledHiddenByDefault: true),

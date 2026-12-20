@@ -10,6 +10,7 @@ use App\Models\User;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -102,27 +103,29 @@ class AkunPetugasResource extends AdminResource
             EditAction::make()->label('Ubah')->using(fn (Component $livewire, User $record, array $data): User => static::saveFromAction(
                 $livewire, fn (): User => app(AdminLoanOfficerAccounts::class)->update($record, $data),
             )),
-            Action::make('disable')->label('Nonaktifkan')->icon(Heroicon::OutlinedNoSymbol)->color('danger')
-                ->visible(fn (User $record): bool => $record->loan_officer_disabled_at === null)
-                ->requiresConfirmation()->modalDescription('Akses petugas akan dihentikan. Riwayat tindakannya tetap tersimpan.')
-                ->action(fn (User $record) => app(AdminLoanOfficerAccounts::class)->disable($record))
-                ->successNotificationTitle('Akun pengurus dinonaktifkan.'),
-            Action::make('resetPassword')->label('Atur ulang kata sandi')->icon(Heroicon::OutlinedKey)
-                ->visible(fn (User $record): bool => $record->loan_officer_disabled_at === null)
-                ->modalDescription('Petugas wajib mengganti kata sandi sementara saat masuk kembali.')
-                ->schema(static::passwordFields())
-                ->action(fn (Component $livewire, User $record, array $data) => static::saveFromAction(
-                    $livewire, fn () => app(AdminLoanOfficerAccounts::class)->resetPassword($record, $data),
-                ))
-                ->successNotificationTitle('Kata sandi berhasil diatur ulang.'),
-            Action::make('reactivate')->label('Aktifkan kembali')->icon(Heroicon::OutlinedCheckCircle)
-                ->visible(fn (User $record): bool => $record->loan_officer_disabled_at !== null)
-                ->modalDescription('Tetapkan kata sandi sementara baru untuk mengaktifkan akses petugas kembali.')
-                ->schema(static::passwordFields())
-                ->action(fn (Component $livewire, User $record, array $data) => static::saveFromAction(
-                    $livewire, fn () => app(AdminLoanOfficerAccounts::class)->reactivate($record, $data),
-                ))
-                ->successNotificationTitle('Akun pengurus diaktifkan kembali.'),
+            ActionGroup::make([
+                Action::make('resetPassword')->label('Atur ulang kata sandi')->icon(Heroicon::OutlinedKey)
+                    ->visible(fn (User $record): bool => $record->loan_officer_disabled_at === null)
+                    ->modalDescription('Petugas wajib mengganti kata sandi sementara saat masuk kembali.')
+                    ->schema(static::passwordFields())
+                    ->action(fn (Component $livewire, User $record, array $data) => static::saveFromAction(
+                        $livewire, fn () => app(AdminLoanOfficerAccounts::class)->resetPassword($record, $data),
+                    ))
+                    ->successNotificationTitle('Kata sandi berhasil diatur ulang.'),
+                Action::make('disable')->label('Nonaktifkan')->icon(Heroicon::OutlinedNoSymbol)->color('danger')
+                    ->visible(fn (User $record): bool => $record->loan_officer_disabled_at === null)
+                    ->requiresConfirmation()->modalDescription('Akses petugas akan dihentikan. Riwayat tindakannya tetap tersimpan.')
+                    ->action(fn (User $record) => app(AdminLoanOfficerAccounts::class)->disable($record))
+                    ->successNotificationTitle('Akun pengurus dinonaktifkan.'),
+                Action::make('reactivate')->label('Aktifkan kembali')->icon(Heroicon::OutlinedCheckCircle)
+                    ->visible(fn (User $record): bool => $record->loan_officer_disabled_at !== null)
+                    ->modalDescription('Tetapkan kata sandi sementara baru untuk mengaktifkan akses petugas kembali.')
+                    ->schema(static::passwordFields())
+                    ->action(fn (Component $livewire, User $record, array $data) => static::saveFromAction(
+                        $livewire, fn () => app(AdminLoanOfficerAccounts::class)->reactivate($record, $data),
+                    ))
+                    ->successNotificationTitle('Akun pengurus diaktifkan kembali.'),
+            ])->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
         ])->recordActionsColumnLabel('Aksi');
     }
 

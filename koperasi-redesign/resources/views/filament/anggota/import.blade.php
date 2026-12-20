@@ -1,12 +1,12 @@
 <x-filament-panels::page>
     <x-filament::section heading="File daftar anggota">
         <p class="mb-4 text-sm">
-            Unggah Excel berisi sheet m_anggota dan user. Isi TGL_MSK dan STATUS di m_anggota.
-            Gunakan NO_ANGG untuk menghubungkan kedua sheet. Masukkan NO_ANGG dan username sebagai teks agar seluruh digit tetap utuh.
+            Isi satu baris per anggota. Kolom wajibnya NAMA, TGL_MSK, STATUS, NO_ANGG, dan username.
+            Masukkan NO_ANGG dan username sebagai teks agar seluruh digit tetap utuh. File lama dengan sheet user terpisah juga bisa dipakai.
             Data akun yang sudah ada dilewati. Setelah akun baru dibuat, tetapkan kata sandi awal melalui Atur ulang kata sandi.
         </p>
         <x-filament::button tag="a" :href="route('admin.anggota.template')" color="gray" icon="heroicon-m-arrow-down-tray">
-            Unduh templat Excel
+            Unduh template
         </x-filament::button>
         <form wire:submit="preview" class="mt-4 space-y-4">
             {{ $this->form }}

@@ -48,7 +48,7 @@ Dokumen ini mencatat implementasi yang tersedia, keputusan proyek, dan hal yang 
 
 Ketentuan resmi berikut belum diverifikasi.
 
-- **Pinjaman.** Plafon dan tenor maksimal per jenis, tarif jasa flat, serta format resmi potong gaji. Plafon dan tenor di seeder hanya untuk demo. Tarif demo per bulan di `database/seeders/CooperativeDemoSeeder.php` adalah Toko 2%, USP 1%, dan USP Khusus 1%. Konfirmasi pula kebutuhan asuransi dan penggunaan istilah margin murabahah untuk USP Khusus. Portal saat ini menampilkan bagian dokumen akad murabahah di `resources/views/anggota/pinjaman/detail.blade.php`.
+- **Pinjaman.** Plafon dan tenor maksimal Toko masih perlu dikonfirmasi. Seeder demo memakai Rp10 juta dan 12 bulan untuk Toko. Aturan mentor menetapkan USP maksimal Rp15 juta dan 10 bulan serta USP Khusus maksimal Rp100 juta dan 36 bulan. Jasa flat per bulan adalah Toko 2%, USP 1%, dan USP Khusus 1%. Format resmi potong gaji, kebutuhan asuransi, dan istilah margin murabahah untuk USP Khusus masih perlu dikonfirmasi.
 - **Simpanan.** Besaran Simpanan Wajib dan pihak yang menetapkan, aturan tarik sukarela termasuk minimum tarik, batas per periode dan saldo minimum tersisa, serta pencairan saat pensiun, pindah, atau keluar.
 - **Pesanan.** Jam dan prosedur pengambilan, metode pembayaran yang diterima, dan penanda pesanan sudah dibayar di admin.
 - **SHU, pengurus, dan hosting.** Arti komponen “Jasa Sipa Angg” dan “Jasa Sipa Sus”, susunan pengurus terbaru, serta hosting dan deployment.

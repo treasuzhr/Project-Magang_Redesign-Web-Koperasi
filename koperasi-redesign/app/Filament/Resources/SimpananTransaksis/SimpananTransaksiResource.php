@@ -75,7 +75,14 @@ class SimpananTransaksiResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns(static::columns())->filters([
+        $columns = static::columns();
+        foreach ($columns as $column) {
+            if (! $column->isToggleable()) {
+                $column->toggleable();
+            }
+        }
+
+        return $table->columns($columns)->filters([
             SelectFilter::make('tahun')->label('Tahun')
                 ->options(fn (): array => collect(app(AdminOverview::class)->savingsYears())->mapWithKeys(fn (int $year): array => [$year => (string) $year])->all())
                 ->query(fn (Builder $query, array $data): Builder => $query->when($data['value'] ?? null, fn (Builder $query, string $year): Builder => $query->whereYear('tanggal', $year))),

@@ -60,10 +60,12 @@ if (navigation) {
     const positionHighlight = () => {
         cancelAnimationFrame(highlightFrame);
         highlightFrame = requestAnimationFrame(() => {
-            const visible = highlightedLink && getComputedStyle(navigation).display !== 'none';
+            const visible = highlightedLink && highlightedLink.offsetWidth > 0;
             indicator.style.opacity = visible ? '1' : '0';
             if (visible) {
-                indicator.style.transform = `translate(${highlightedLink.offsetLeft}px, ${highlightedLink.offsetTop}px) scale(${highlightedLink.offsetWidth / 100}, ${highlightedLink.offsetHeight / 40})`;
+                indicator.style.width = `${highlightedLink.offsetWidth}px`;
+                indicator.style.height = `${highlightedLink.offsetHeight}px`;
+                indicator.style.transform = `translate(${highlightedLink.offsetLeft}px, ${highlightedLink.offsetTop}px)`;
             }
         });
     };

@@ -28,13 +28,7 @@ class SavingsTypeChart extends AdminChart
             return [];
         }
 
-        $labels = array_map(
-            fn (string $label, int $index): string => $label.' · Rp '.number_format($series['balances'][$index], 0, ',', '.'),
-            $series['labels'],
-            array_keys($series['labels']),
-        );
-
-        return ['labels' => $labels, 'datasets' => [[
+        return ['labels' => $series['labels'], 'datasets' => [[
             'label' => 'Saldo',
             'data' => $series['balances'],
             'backgroundColor' => ['#0E3B2B', '#4C7A10', '#86B239'],
@@ -48,6 +42,6 @@ class SavingsTypeChart extends AdminChart
         $animationDuration = $this->getAnimationOptions()['duration'];
         $legend = $this->legendOptions();
 
-        return RawJs::make("{locale: 'id-ID', animation: {duration: {$animationDuration}}, maintainAspectRatio: false, cutout: '68%', plugins: {legend: {$legend}, tooltip: {callbacks: {label: (context) => context.label.split(' · ')[0] + ': Rp ' + new Intl.NumberFormat('id-ID').format(context.parsed)}}}}");
+        return RawJs::make("{locale: 'id-ID', animation: {duration: {$animationDuration}}, maintainAspectRatio: false, cutout: '68%', plugins: {legend: {$legend}, tooltip: {callbacks: {title: () => '', label: (context) => context.label + ': Rp ' + new Intl.NumberFormat('id-ID').format(context.parsed)}}}}");
     }
 }

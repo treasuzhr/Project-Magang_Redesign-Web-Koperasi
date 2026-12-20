@@ -43,7 +43,6 @@ class ListSimpananTransaksis extends ListRecords
         return [Action::make('record')->label('Catat transaksi')->schema(SimpananTransaksiResource::transactionFields())
             ->action(fn (array $data): SimpananTransaksi => SimpananTransaksiResource::validateAction($this, fn (): SimpananTransaksi => app(AdminSavings::class)->record($data)))->successNotificationTitle('Transaksi dicatat'),
             Action::make('importSavings')->label('Impor setoran')->color('gray')->url(SimpananTransaksiResource::getUrl('import')),
-            Action::make('template')->label('Unduh templat CSV')->color('gray')->url(fn (): string => route('admin.simpanan.template')),
             ExportActions::make('admin.export.simpanan', fn (self $livewire): array => [
                 'tahun' => $livewire->getTableFilterState('tahun')['value'] ?? null,
                 'jenis' => $livewire->getTableFilterState('jenis')['value'] ?? null,

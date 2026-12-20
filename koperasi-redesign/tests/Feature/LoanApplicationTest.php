@@ -39,6 +39,30 @@ class LoanApplicationTest extends TestCase
         return array_merge(['loan_type' => 'usipa', 'loan_total' => '12.000.000', 'loan_term' => 12, 'payment_method' => 'potong_gaji'], $extra);
     }
 
+    public function test_confirmed_usp_limits_apply_to_new_requests_and_preserve_existing_loans(): void
+    {
+        $special = PinjamanJenis::where('kode', 'usipa_khusus')->firstOrFail();
+        $special->update(['plafon_maks' => 100_000_000, 'tenor_maks' => 60]);
+        $loan = $this->member->pinjamans()->create([
+            'pinjaman_jenis_id' => $special->id, 'kode' => 'PIN-UJI-LAMA', 'jumlah' => 100_000_000,
+            'tenor_bulan' => 40, 'bunga_persen_per_bulan' => 1, 'metode_bayar' => 'potong_gaji',
+            'status' => 'berjalan', 'tanggal_pengajuan' => '2026-01-01',
+        ]);
+
+        $migration = require database_path('migrations/2026_12_20_063555_align_usp_loan_limits_with_cooperative_rules.php');
+        $migration->up();
+
+        $this->assertSame(40, $loan->fresh()->tenor_bulan);
+        $this->assertSame(36, PinjamanJenis::where('kode', 'toko')->firstOrFail()->tenor_maks);
+
+        foreach (['usipa' => [15_000_000, 10], 'usipa_khusus' => [100_000_000, 36]] as $type => [$ceiling, $maxTerm]) {
+            $query = ['loan_type' => $type, 'loan_total' => $ceiling, 'loan_term' => $maxTerm];
+            $this->getJson(route('anggota.pinjaman.simulasi', $query))->assertOk();
+            $this->postJson(route('anggota.pinjaman.submit'), $this->payload(array_replace($query, ['loan_total' => $ceiling + 1, 'loan_term' => $maxTerm + 1])))
+                ->assertUnprocessable()->assertJsonValidationErrors(['loan_total', 'loan_term']);
+        }
+    }
+
     public function test_form_uses_database_types_and_shows_akad_fields_for_special_loans(): void
     {
         Storage::fake('local');

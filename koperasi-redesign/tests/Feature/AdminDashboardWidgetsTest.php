@@ -272,14 +272,11 @@ class AdminDashboardWidgetsTest extends TestCase
         $this->assertSame($orders['counts'], (new \ReflectionMethod(OrdersChart::class, 'getData'))->invoke(Livewire::test(OrdersChart::class)->instance())['datasets'][0]['data']);
         $loanData = (new \ReflectionMethod(LoanStatusChart::class, 'getData'))->invoke(Livewire::test(LoanStatusChart::class)->instance());
         $this->assertSame($statuses['counts'], $loanData['datasets'][0]['data']);
-        $this->assertSame(
-            array_map(fn (string $label, int $index): string => $label.' '.$statuses['counts'][$index], $statuses['labels'], array_keys($statuses['labels'])),
-            $loanData['labels'],
-        );
+        $this->assertSame($statuses['labels'], $loanData['labels']);
         $this->assertSame(['#0E3B2B', '#315A25', '#4C7A10', '#86B239', '#A5B49E'], $loanData['datasets'][0]['backgroundColor']);
     }
 
-    public function test_savings_by_type_chart_shows_database_aggregated_net_balances_in_rupiah_legend(): void
+    public function test_savings_by_type_chart_uses_category_labels_and_database_aggregated_net_balances(): void
     {
         $member = Anggota::factory()->create();
         foreach ([
@@ -308,7 +305,7 @@ class AdminDashboardWidgetsTest extends TestCase
 
         $widget = Livewire::test(SavingsTypeChart::class);
         $data = (new \ReflectionMethod(SavingsTypeChart::class, 'getData'))->invoke($widget->instance());
-        $this->assertSame(['Pokok · Rp 750', 'Wajib · Rp 3.500', 'Sukarela · Rp 12.500'], $data['labels']);
+        $this->assertSame(['Pokok', 'Wajib', 'Sukarela'], $data['labels']);
         $this->assertSame([750, 3500, 12500], $data['datasets'][0]['data']);
         $this->assertSame(['#0E3B2B', '#4C7A10', '#86B239'], $data['datasets'][0]['backgroundColor']);
     }

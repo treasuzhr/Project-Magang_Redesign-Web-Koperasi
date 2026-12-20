@@ -181,6 +181,7 @@ Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin', Requi
     Route::get('/admin/export/simpanan.xlsx', [AdminXlsxExportController::class, 'savings'])->name('admin.export.simpanan');
     Route::get('/admin/export/shu.xlsx', [AdminXlsxExportController::class, 'shu'])->name('admin.export.shu');
     Route::get('/admin/export/pesanan.xlsx', [AdminXlsxExportController::class, 'orders'])->name('admin.export.pesanan');
+    Route::get('/admin/export/pinjaman.xlsx', [AdminXlsxExportController::class, 'loans'])->name('admin.export.pinjaman');
 });
 
 Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin'])->group(function () {

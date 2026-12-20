@@ -1,3 +1,12 @@
+@php
+    $user = auth()->user();
+    $isMember = $user?->role === 'anggota';
+    $isMemberDashboard = request()->routeIs('anggota.dashboard');
+    $member = $isMember ? $user->anggota : null;
+    $profile = $member ? app(\App\MemberOverview::class)->memberProfile($member->setRelation('user', $user)) : null;
+    $accountName = $profile['name'] ?? $user?->name;
+@endphp
+
 <header class="site-header">
     <div class="navbar page-width">
         <a class="brand" href="{{ route('home') }}#beranda" aria-label="Primkop Pullahta Hankam, beranda">
@@ -17,6 +26,10 @@
                 href="{{ route('news.index') }}" @if (request()->routeIs('news.*')) aria-current="page" @endif>Berita</a>
             <a class="nav-link {{ request()->routeIs('contact') ? 'nav-link--active' : '' }}"
                 href="{{ route('contact') }}" @if (request()->routeIs('contact')) aria-current="page" @endif>Kontak</a>
+            @if ($isMember)
+                <a @class(['nav-link', 'nav-member-dashboard', 'nav-link--active' => $isMemberDashboard])
+                    href="{{ route('anggota.dashboard') }}" @if ($isMemberDashboard) aria-current="page" @endif>Dashboard</a>
+            @endif
         </nav>
         <div class="nav-actions">
             <a class="cart-link" href="{{ route('cart.index') }}" aria-label="Keranjang">
@@ -26,9 +39,22 @@
                 <a class="button button--login" href="{{ url('/login') }}">Masuk</a>
             @else
                 <details class="nav-user">
-                    <summary aria-label="Menu pengguna: {{ auth()->user()->name }}"><span>{{ auth()->user()->name }}</span><span aria-hidden="true">&#8964;</span></summary>
+                    @if ($isMember)
+                        <summary class="nav-user__avatar" aria-label="Menu pengguna: {{ $accountName }}">
+                            <span aria-hidden="true">{{ $profile['initials'] ?? mb_substr($accountName, 0, 1) }}</span>
+                            @if ($profile['avatar_url'] ?? null)
+                                <img src="{{ $profile['avatar_url'] }}" alt="" onerror="this.hidden=true">
+                            @endif
+                        </summary>
+                    @else
+                        <summary aria-label="Menu pengguna: {{ $accountName }}"><span>{{ $accountName }}</span><span aria-hidden="true">&#8964;</span></summary>
+                    @endif
                     <div class="nav-user__menu">
-                        <a href="{{ route(App\Http\Controllers\AuthController::dashboardRoute(auth()->user())) }}">Dashboard</a>
+                        @if ($isMember)
+                            <p class="nav-user__name">{{ $accountName }}</p>
+                        @else
+                            <a href="{{ route(App\Http\Controllers\AuthController::dashboardRoute($user)) }}">Dashboard</a>
+                        @endif
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit">Keluar</button>

@@ -9,13 +9,13 @@
     z-index: -1;
     top: 0;
     left: 0;
-    border-radius: 12px;
+    border-radius: 999px;
     pointer-events: none;
     background: #f0f7e8;
 }
 @media (prefers-reduced-motion: no-preference){
 html.js .page-public .nav-highlight {
-    transition: transform .35s cubic-bezier(.4,0,.2,1), opacity .2s ease;
+    transition: transform .35s cubic-bezier(.4,0,.2,1), width .35s cubic-bezier(.4,0,.2,1), height .35s cubic-bezier(.4,0,.2,1), opacity .2s ease;
 } }
 .page-public .nav-links:has(.nav-highlight) .nav-link { background: transparent; }
 @media (prefers-reduced-motion: reduce) { .page-public .nav-highlight { transition: none; } }
@@ -1942,7 +1942,7 @@ html.js .navbar {
 
 .nav-link {
     padding: 8px 14px;
-    border-radius: 8px;
+    border-radius: 999px;
     color: #788294;
     font-size: 12px;
     font-weight: 600;
@@ -4022,6 +4022,10 @@ html.js .footer-column span {
 
     .page-public:not(:has(> .member-portal)) {
         --mobile-menu-space: min(15rem, calc(100dvh - 5rem));
+    }
+
+    .page-public:not(:has(> .member-portal)):has(.nav-member-dashboard) {
+        --mobile-menu-space: min(17rem, calc(100dvh - 5rem));
     }
 
     .page-public:not(:has(> .member-portal)) .nav-links {
@@ -8085,10 +8089,37 @@ html.js .home-join {
 }
 .member-portal .member-shell.account-password--admin { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
 .nav-user { position: relative; color: var(--forest, #183d2b); }
+@media (640px < width <= 900px) {
+    .page-public .site-header .navbar:has(.nav-member-dashboard) {
+        width: calc(100% - 32px);
+        gap: 10px;
+        padding-inline: 12px;
+    }
+    .page-public .site-header .navbar:has(.nav-member-dashboard) .brand {
+        width: clamp(108px, 17vw, 145px);
+    }
+}
 .nav-user summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
 .nav-user summary::-webkit-details-marker { display: none; }
 .nav-user summary > span:first-child { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-user .nav-user__avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    overflow: hidden;
+    border: 1px solid #c8dbc0;
+    border-radius: 50%;
+    background: #edf4e8;
+    color: #214b35;
+    font-size: .85rem;
+    text-transform: uppercase;
+}
+.nav-user__avatar:hover, .nav-user[open] .nav-user__avatar { border-color: #608944; }
+.nav-user__avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .nav-user__menu { position: absolute; right: 0; top: calc(100% + 16px); min-width: 180px; padding: 8px; border: 1px solid var(--line, #dbe4d4); border-radius: 20px; background: white; box-shadow: 0 12px 30px rgb(24 61 43 / .12); z-index: 50; }
+.nav-user__name { max-width: 14rem; margin: 0 0 4px; padding: 8px 16px; border-bottom: 1px solid var(--line, #dbe4d4); font-weight: 700; overflow-wrap: anywhere; }
 .nav-user__menu a, .nav-user__menu button { display: block; width: 100%; border: 0; border-radius: 12px; padding: 12px 16px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: none; }
 .nav-user__menu a:hover, .nav-user__menu button:hover { background: var(--soft-green, #eff5e8); }
 .nav-user summary:focus-visible, .nav-user__menu :focus-visible { outline: 3px solid var(--brand, #7fad39); outline-offset: 3px; }

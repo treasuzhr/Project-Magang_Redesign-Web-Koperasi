@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\Anggotas\Pages\ListAnggotas;
 use App\Filament\Resources\Pesanans\Pages\ListPesanans;
+use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
 use App\Filament\Resources\ShuPeriodes\Pages\ImportShuAnggota;
 use App\Filament\Resources\ShuPeriodes\Pages\ListShuPeriodes;
 use App\Filament\Resources\SimpananTransaksis\Pages\ListSimpananTransaksis;
 use App\Models\Anggota;
+use App\Models\PinjamanJenis;
 use App\Models\ShuAnggota;
 use App\Models\ShuPeriode;
 use App\Models\SimpananTransaksi;
@@ -43,6 +45,7 @@ class AdminXlsxExportTest extends TestCase
             'admin.export.simpanan' => 'transaksi-simpanan-'.now()->format('Y-m-d').'.xlsx',
             'admin.export.shu' => 'shu-per-anggota-'.now()->format('Y-m-d').'.xlsx',
             'admin.export.pesanan' => 'pesanan-'.now()->format('Y-m-d').'.xlsx',
+            'admin.export.pinjaman' => 'pinjaman-'.now()->format('Y-m-d').'.xlsx',
         ];
 
         foreach ($routes as $route => $filename) {
@@ -229,6 +232,56 @@ class AdminXlsxExportTest extends TestCase
         $this->assertInstanceOf(DateTimeInterface::class, $rows[1][2]);
         $rows[1][2] = $rows[1][2]->format('Y-m-d H:i:s');
         $this->assertSame(['ORD-EXPORT-1', $member->nama, '2025-03-04 10:30:00', 'Barang Fiktif x 2', 'baru'], $rows[1]);
+    }
+
+    public function test_loan_export_matches_list_filters_in_all_formats(): void
+    {
+        $this->admin();
+        $member = $this->member('REKAP-123', ['nama' => 'Anggota Uji']);
+        $other = $this->member('REKAP-456', ['nama' => 'Anggota Kedua']);
+        $type = PinjamanJenis::create(['kode' => 'usipa', 'nama' => 'USP', 'bunga_persen_per_bulan' => 1, 'plafon_maks' => 15000000, 'tenor_maks' => 10]);
+        $otherType = PinjamanJenis::create(['kode' => 'toko', 'nama' => 'Toko', 'bunga_persen_per_bulan' => 2, 'plafon_maks' => 10000000, 'tenor_maks' => 12]);
+        $data = [
+            'pinjaman_jenis_id' => $type->id, 'jumlah' => 1000000, 'tenor_bulan' => 10,
+            'bunga_persen_per_bulan' => 1, 'metode_bayar' => 'potong_gaji', 'status' => 'berjalan',
+            'tanggal_pengajuan' => '2026-05-10', 'tanggal_pencairan' => '2026-05-12',
+            'catatan_admin' => 'catatan-khusus-uji', 'dokumen_akad_path' => 'akad-uji.docx',
+        ];
+        $expected = $member->pinjamans()->create(['kode' => 'PIN-AKTIF'] + $data);
+        $member->pinjamans()->create(['kode' => 'PIN-SELESAI', 'status' => 'lunas'] + $data);
+        $member->pinjamans()->create(['kode' => 'PIN-LUAR-TANGGAL', 'tanggal_pengajuan' => '2026-04-30'] + $data);
+        $member->pinjamans()->create(['kode' => 'PIN-TOKO', 'pinjaman_jenis_id' => $otherType->id] + $data);
+        $other->pinjamans()->create(['kode' => 'PIN-LUAR-CARI'] + $data);
+
+        $range = ['dari' => '2026-05-01', 'sampai' => '2026-05-31'];
+        $filters = ['status' => 'berjalan', 'jenis' => $type->id] + $range + ['search' => 'PIN REKAP-123'];
+        Livewire::test(ListPinjamans::class)->set('activeTab', 'berjalan')
+            ->filterTable('tanggal_pengajuan', $range)->filterTable('pinjaman_jenis_id', (string) $type->id)
+            ->searchTable('PIN REKAP-123')->assertCanSeeTableRecords([$expected])
+            ->assertActionHasUrl('export', route('admin.export.pinjaman', $filters));
+
+        $rows = $this->exportRows('pinjaman', $filters);
+        $this->assertCount(2, $rows);
+        $this->assertSame(['kode', 'anggota', 'jenis', 'jumlah', 'tenor_bulan', 'status', 'tanggal_pengajuan', 'tanggal_pencairan'], $rows[0]);
+        $this->assertSame(['PIN-AKTIF', 'Anggota Uji', 'USP', 1000000, 10, 'Berjalan'], array_slice($rows[1], 0, 6));
+        $this->assertSame('2026-05-10', $rows[1][6]->format('Y-m-d'));
+        $this->assertSame('2026-05-12', $rows[1][7]->format('Y-m-d'));
+
+        foreach (['csv', 'print'] as $format) {
+            $report = $this->get(route('admin.export.pinjaman', $filters + ['format' => $format]))->assertOk()->streamedContent();
+            $this->assertStringContainsString('PIN-AKTIF', $report);
+            $this->assertStringNotContainsString('PIN-LUAR', $report);
+            $this->assertStringNotContainsString('REKAP-123', $report);
+            $this->assertStringNotContainsString('catatan-khusus-uji', $report);
+            $this->assertStringNotContainsString('akad-uji.docx', $report);
+        }
+    }
+
+    public function test_loan_officer_cannot_access_export(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'juru_bayar', 'must_change_password' => false]));
+        $this->get('/admin/pinjaman')->assertOk()->assertDontSee('Ekspor');
+        $this->get(route('admin.export.pinjaman'))->assertForbidden();
     }
 
     private function admin(): User

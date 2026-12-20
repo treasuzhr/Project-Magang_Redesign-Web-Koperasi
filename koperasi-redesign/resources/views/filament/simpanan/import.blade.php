@@ -1,31 +1,14 @@
 <x-filament-panels::page>
     <div class="space-y-6">
         <x-filament::section heading="Impor transaksi simpanan">
-            <nav class="primkop-tabs mb-4" aria-label="Jenis simpanan untuk impor">
-                @foreach ($types as $key => $label)
-                    <a
-                        href="{{ \App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource::getUrl('import', $key === 'semua' ? [] : ['jenis' => $key]) }}"
-                        @class(['primkop-tab', 'is-active' => $this->activeType === $key])
-                        @if ($this->activeType === $key) aria-current="page" @endif
-                    >{{ $label }}</a>
-                @endforeach
-            </nav>
-            <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">
-                Baris valid baru disimpan setelah dikonfirmasi. CSV setoran tersedia untuk semua jenis simpanan.
-                Excel koperasi dapat diunggah di tab Pokok atau Wajib. Untuk Wajib, sesuaikan tahun di nama sheet. Sistem memakai tanggal akhir bulan dari kolom JAN–DES.
-                Pratinjau berlaku 30 menit dan hanya dapat dikonfirmasi sekali.
-                Format kolom: NIP/NRP sebagai teks, jenis huruf kecil (pokok / wajib / sukarela / khusus),
-                jumlah angka polos tanpa titik atau Rp, tanggal YYYY-MM-DD. Simpan sebagai CSV.
-                Impor ini mencatat setoran. Simpan NIP/NRP sebagai teks di Excel agar seluruh digit tetap utuh.
-            </p>
+            <div class="mb-5 space-y-2 text-sm text-gray-600 dark:text-gray-300">
+                <p>Unduh template dan isi satu baris per setoran. Kolom <strong>jenis</strong> bisa diisi dengan pokok, wajib, sukarela, atau khusus.</p>
+                <p>Isi NIP/NRP sebagai teks, jumlah tanpa titik atau Rp, dan tanggal dalam format YYYY-MM-DD.</p>
+                <p>Unggah file Excel atau CSV, periksa pratinjau, lalu konfirmasi untuk menyimpan setoran. Pratinjau berlaku 30 menit.</p>
+            </div>
             <div class="mb-5 flex flex-wrap gap-3">
-                @if (in_array($this->activeType, ['pokok', 'wajib'], true))
-                    <x-filament::button tag="a" :href="route('admin.simpanan.template', ['jenis' => $templateType, 'format' => 'xlsx'])" icon="heroicon-m-arrow-down-tray">
-                        Unduh templat Excel
-                    </x-filament::button>
-                @endif
-                <x-filament::button tag="a" :href="route('admin.simpanan.template', ['jenis' => $templateType])" icon="heroicon-m-arrow-down-tray">
-                    Unduh templat CSV
+                <x-filament::button tag="a" :href="route('admin.simpanan.template', ['format' => 'xlsx'])" icon="heroicon-m-arrow-down-tray">
+                    Unduh template
                 </x-filament::button>
             </div>
             <form wire:submit="preview" class="space-y-4">

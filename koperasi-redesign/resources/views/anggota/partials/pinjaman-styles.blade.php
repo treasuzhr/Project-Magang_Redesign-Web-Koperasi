@@ -218,6 +218,27 @@
             box-sizing: border-box;
         }
 
+        #loan-akad-document {
+            padding: 6px 8px;
+        }
+
+        #loan-akad-document::file-selector-button {
+            min-height: 36px;
+            margin-inline-end: 10px;
+            padding: 6px 12px;
+            border: 1px solid #b4cd9f;
+            border-radius: 8px;
+            background: #e4f0d9;
+            color: #214b35;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        #loan-akad-document::file-selector-button:hover {
+            background: #d7e9c8;
+        }
+
         .loan-field__label {
             display: block;
             margin-bottom: 8px;

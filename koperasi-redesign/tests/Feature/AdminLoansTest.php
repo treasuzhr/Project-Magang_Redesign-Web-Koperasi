@@ -120,6 +120,45 @@ class AdminLoansTest extends TestCase
         $this->assertNotNull($queue->instance()->getTable()->getFilter('pinjaman_jenis_id'));
     }
 
+    public function test_loan_table_can_hide_a_default_column_show_an_optional_column_and_reset(): void
+    {
+        $this->admin();
+        $loan = $this->loan();
+        $table = Livewire::test(ListPinjamans::class)->assertTableActionVisible('view', $loan);
+        $columns = $table->get('tableColumns');
+        foreach ($columns as &$column) {
+            $this->assertTrue($column['isToggleable']);
+            if ($column['name'] === 'tenor_bulan') {
+                $column['isToggled'] = false;
+            }
+            if ($column['name'] === 'metode_bayar') {
+                $column['isToggled'] = true;
+            }
+        }
+        unset($column);
+
+        $table->call('applyTableColumnManager', $columns)->assertTableActionVisible('view', $loan);
+        $visible = $table->instance()->getTable()->getVisibleColumns();
+        $this->assertArrayNotHasKey('tenor_bulan', $visible);
+        $this->assertArrayHasKey('metode_bayar', $visible);
+
+        // Reopen the table with its saved column choices, then uncheck a previously enabled column.
+        $table = Livewire::test(ListPinjamans::class);
+        $columns = $table->get('tableColumns');
+        $paymentIndex = array_search('metode_bayar', array_column($columns, 'name'), true);
+        $this->assertNotFalse($paymentIndex);
+        $this->assertTrue($columns[$paymentIndex]['isToggled']);
+        $this->assertTrue($columns[$paymentIndex]['isToggleable']);
+        $columns[$paymentIndex]['isToggled'] = false;
+        $table->call('applyTableColumnManager', $columns)->assertTableActionVisible('view', $loan);
+        $this->assertArrayNotHasKey('metode_bayar', $table->instance()->getTable()->getVisibleColumns());
+
+        $table->call('resetTableColumnManager')->assertTableActionVisible('view', $loan);
+        $visible = $table->instance()->getTable()->getVisibleColumns();
+        $this->assertArrayHasKey('tenor_bulan', $visible);
+        $this->assertArrayNotHasKey('metode_bayar', $visible);
+    }
+
     public function test_panel_approval_and_disbursement_create_exact_flat_schedule_and_update_member_pages(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-01-31'));

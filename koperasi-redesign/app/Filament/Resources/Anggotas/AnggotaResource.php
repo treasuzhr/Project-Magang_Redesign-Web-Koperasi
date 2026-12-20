@@ -81,16 +81,16 @@ class AnggotaResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('nomor_anggota')->label('Nomor anggota')->searchable()->placeholder('-')->wrap(false),
-            TextColumn::make('nama')->label('Nama')->searchable()->sortable()->wrap(false),
-            TextColumn::make('user.nip')->label('Username')->searchable()->wrap(false),
+            TextColumn::make('nomor_anggota')->label('Nomor anggota')->searchable()->placeholder('-')->wrap(false)->toggleable(),
+            TextColumn::make('nama')->label('Nama')->searchable()->sortable()->wrap(false)->toggleable(),
+            TextColumn::make('user.nip')->label('Username')->searchable()->wrap(false)->toggleable(),
             TextColumn::make('pangkat_golongan')->label('Pangkat / golongan')->toggleable(isToggledHiddenByDefault: true)->placeholder('-'),
-            TextColumn::make('tanggal_masuk')->label('Tanggal masuk')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable(),
+            TextColumn::make('tanggal_masuk')->label('Tanggal masuk')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable()->toggleable(),
             TextColumn::make('tanggal_keluar')->label('Tanggal keluar')->date('d M Y')->placeholder('-')->sortable()->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (string $state): string => ucfirst($state))
+            TextColumn::make('status')->label('Status')->badge()->toggleable()->formatStateUsing(fn (string $state): string => ucfirst($state))
                 ->color(fn (string $state): string => $state === 'aktif' ? 'success' : 'gray'),
         ])->defaultPaginationPageOption(25)->emptyStateHeading('Belum ada anggota yang sesuai')
-            ->searchPlaceholder('Cari nama, NIP/NRP, atau nomor anggota')
+            ->searchPlaceholder('Cari anggota')
             ->emptyStateDescription('Coba ubah kata pencarian atau filter status. Anda juga dapat menambahkan anggota baru.')
             ->defaultSort('nama')->filters([
                 SelectFilter::make('status')->label('Status')->native(false)

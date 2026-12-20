@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SimpananTransaksis\Pages;
 
 use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
+use App\ImportFile;
 use App\SavingsCsvImporter;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -10,12 +11,9 @@ use Filament\Resources\Pages\Page;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Livewire\Attributes\Locked;
 
 class ImportSimpanan extends Page
 {
-    private const TABS = ['semua' => 'Semua', 'pokok' => 'Pokok', 'wajib' => 'Wajib', 'sukarela' => 'Sukarela', 'khusus' => 'Khusus'];
-
     protected static string $resource = SimpananTransaksiResource::class;
 
     protected string $view = 'filament.simpanan.import';
@@ -24,23 +22,17 @@ class ImportSimpanan extends Page
 
     public ?string $previewToken = null;
 
-    #[Locked]
-    public string $activeType = 'semua';
-
     public function mount(): void
     {
         abort_unless(auth()->user()?->role === 'admin', 403);
-        $type = request()->query('jenis', 'semua');
-        abort_unless(is_string($type) && isset(self::TABS[$type]), 404);
-        $this->activeType = $type;
         $this->form->fill();
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            FileUpload::make('csv')->label('File Excel atau CSV')->required()
-                ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+            FileUpload::make('csv')->label('File Excel (.xlsx) atau CSV')->required()
+                ->acceptedFileTypes(ImportFile::MIME_TYPES)->rule('extensions:csv,xlsx')
                 ->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')
                 ->preventFilePathTampering(),
         ])->statePath('data');
@@ -57,8 +49,7 @@ class ImportSimpanan extends Page
         }
 
         try {
-            $selectedType = $this->activeType === 'semua' ? null : $this->activeType;
-            $preview = app(SavingsCsvImporter::class)->preview(Storage::disk('local')->path($path), $selectedType);
+            $preview = app(SavingsCsvImporter::class)->preview(Storage::disk('local')->path($path));
             $this->previewToken = app(SavingsCsvImporter::class)->storePreview($preview);
             $this->form->fill(['csv' => null]);
             $this->resetValidation();
@@ -109,8 +100,6 @@ class ImportSimpanan extends Page
     protected function getViewData(): array
     {
         return [
-            'types' => self::TABS,
-            'templateType' => $this->activeType === 'semua' ? 'wajib' : $this->activeType,
             'preview' => $this->previewToken === null ? null : app(SavingsCsvImporter::class)->pendingPreview($this->previewToken),
         ];
     }
