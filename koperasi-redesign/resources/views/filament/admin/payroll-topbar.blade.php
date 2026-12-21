@@ -1,4 +1,5 @@
 @php
+    use Filament\Enums\UserMenuPosition;
     use Filament\Support\Facades\FilamentView;
     use Filament\View\PanelsRenderHook;
 @endphp
@@ -11,7 +12,7 @@
             @include('filament.admin.brand')
         </a>
 
-        <x-filament-panels::user-menu />
+        <x-filament-panels::user-menu :position="UserMenuPosition::Topbar" />
 
         {{ FilamentView::renderHook(PanelsRenderHook::TOPBAR_END) }}
     </nav>

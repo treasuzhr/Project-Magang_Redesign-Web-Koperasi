@@ -26,7 +26,9 @@
                 <a class="button button--login" href="{{ url('/login') }}">Masuk</a>
             @else
                 <details class="nav-user">
-                    <summary aria-label="Menu pengguna: {{ auth()->user()->name }}"><span>{{ auth()->user()->name }}</span><span aria-hidden="true">&#8964;</span></summary>
+                    <summary aria-label="Menu pengguna: {{ auth()->user()->name }}">
+                        <span class="nav-user__name">{{ auth()->user()->name }}</span>
+                    </summary>
                     <div class="nav-user__menu">
                         <a href="{{ route(App\Http\Controllers\AuthController::dashboardRoute(auth()->user())) }}">Dashboard</a>
                         <form method="POST" action="{{ route('logout') }}">

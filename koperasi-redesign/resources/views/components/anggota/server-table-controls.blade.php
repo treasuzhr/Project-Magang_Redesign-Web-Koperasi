@@ -8,14 +8,15 @@
             @endif
         @endforeach
         <label for="{{ $tableId }}-length">Tampilkan
-            <select id="{{ $tableId }}-length" name="per_page">
+            <select id="{{ $tableId }}-length" name="per_page" data-server-table-length aria-describedby="{{ $tableId }}-length-hint">
                 @foreach ([10, 25, 50] as $size)
                     <option value="{{ $size }}" @selected($paginator->perPage() === $size)>{{ $size }}</option>
                 @endforeach
             </select>
             data
         </label>
-        <button type="submit" class="member-pagination__button">Terapkan</button>
+        <span id="{{ $tableId }}-length-hint" hidden>Tabel dimuat ulang saat jumlah data per halaman diubah.</span>
+        <noscript><button type="submit" class="member-pagination__button">Terapkan</button></noscript>
     </form>
 @else
     <div class="member-table-controls member-table-controls--bottom">

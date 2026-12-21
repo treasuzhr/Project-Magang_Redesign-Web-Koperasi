@@ -96,8 +96,9 @@
                                 label="Unggah akad yang sudah diisi"
                                 type="file"
                                 accept=".pdf,application/pdf"
-                                help="Opsional. Format PDF, maksimal 2 MB."
+                                help="Wajib. Format PDF, maksimal 2 MB."
                                 :error="$errors->first('akad_document') ?: null"
+                                required
                             />
                         </fieldset>
 

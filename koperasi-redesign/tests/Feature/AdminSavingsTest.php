@@ -59,7 +59,7 @@ class AdminSavingsTest extends TestCase
     {
         $kind = SimpananTransaksi::SUKARELA_NABUNG;
         $component = Livewire::test(ListSimpananTransaksis::class)->mountAction('record')
-            ->assertFormFieldExists('jenis', fn (Select $field): bool => $field->getOptions()[$kind] === 'Sukarela Nabung')
+            ->assertFormFieldExists('jenis', fn (Select $field): bool => $field->getOptions()[$kind] === 'Nabung')
             ->fillForm($this->input(['jenis' => $kind, 'tanggal' => '2024-01-01']));
         $component->assertFormFieldExists('tipe', fn (Select $field): bool => $field->getOptions() === ['setor' => 'Setor'])
             ->callMountedAction()->assertHasNoActionErrors();

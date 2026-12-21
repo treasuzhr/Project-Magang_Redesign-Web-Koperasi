@@ -1,5 +1,11 @@
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+document.addEventListener('change', (event) => {
+    if (event.target.matches('select[data-server-table-length]')) {
+        event.target.form?.requestSubmit();
+    }
+});
+
 document.querySelectorAll('[data-member-table]').forEach((table) => {
     const rows = [...table.querySelectorAll('[data-table-row]')];
     const lengthSelect = table.querySelector('[data-table-length]');
