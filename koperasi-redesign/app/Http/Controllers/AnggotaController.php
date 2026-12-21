@@ -175,7 +175,7 @@ class AnggotaController extends Controller
             self::NABUNG_TAB => 'Riwayat nabung per tahun.',
             'khusus' => 'Simpanan khusus per tahun.',
             'setor' => 'Riwayat setoran simpanan sukarela.',
-            'tarik' => 'Riwayat penarikan simpanan sukarela.',
+            'tarik' => 'Ajukan penarikan Sukarela atau Nabung dan lihat statusnya.',
         ];
         $columns = [
             'pokok' => [
@@ -188,6 +188,12 @@ class AnggotaController extends Controller
                 ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
                 ['key' => 'year', 'label' => 'Tahun'],
                 ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
+                ['key' => 'action', 'label' => 'Aksi', 'align' => 'center'],
+            ],
+            self::NABUNG_TAB => [
+                ['key' => 'number', 'label' => 'No.', 'align' => 'center'],
+                ['key' => 'year', 'label' => 'Tahun'],
+                ['key' => 'amount', 'label' => 'Jumlah bersih', 'align' => 'right', 'format' => 'currency'],
                 ['key' => 'action', 'label' => 'Aksi', 'align' => 'center'],
             ],
             'sukarela' => [
@@ -218,12 +224,12 @@ class AnggotaController extends Controller
         ];
         $emptyText = match ($jenis) {
             'sukarela' => 'Belum ada transaksi simpanan sukarela.',
-            self::NABUNG_TAB => 'Belum ada setoran nabung.',
+            self::NABUNG_TAB => 'Belum ada transaksi Nabung.',
             default => 'Belum ada data.',
         };
 
         $paginator = match ($jenis) {
-            'tarik' => $this->savingsWithdrawalHistory($request, $anggota, $perPage),
+            'tarik' => $this->savingsWithdrawalHistory($anggota, $perPage),
             'sukarela' => $this->savingsVoluntaryYears($anggota, $tipe, $tahun, $perPage),
             'wajib', self::NABUNG_TAB, 'khusus', 'setor' => $overview->savingsYears($anggota, $savingType, $tipe, $tahun, $perPage),
             default => $overview->savingsHistory($anggota, $savingType, $tipe, $tahun, $perPage),
@@ -246,23 +252,27 @@ class AnggotaController extends Controller
             'active' => $type === $jenis,
         ])->all();
         $balances = $overview->savings($anggota);
-        $withdrawalBalance = $jenis === 'tarik' ? $this->availableWithdrawalBalance($anggota) : null;
+        $withdrawalBalances = [];
+        if ($jenis === 'tarik') {
+            foreach (array_keys(PengajuanTarikSimpanan::SOURCES) as $source) {
+                $withdrawalBalances[$source] = $this->availableWithdrawalBalance($anggota, $source);
+            }
+        }
         $savingsSummary = null;
         if (in_array($jenis, ['pokok', 'wajib', 'sukarela', 'khusus'], true)) {
             $savingsSummary = [
                 'label' => $jenis === 'sukarela' ? 'Saldo sukarela' : 'Total simpanan '.$jenis,
                 'value' => $balances['summary'][$jenis],
                 'note' => $jenis === 'sukarela'
-                    && $anggota->pengajuanTarikSimpanans()->where('status', 'menunggu')->exists()
+                    && $anggota->pengajuanTarikSimpanans()->where('jenis', 'sukarela')->where('status', 'menunggu')->exists()
                         ? 'Belum termasuk pengajuan tarik yang menunggu.'
                         : null,
             ];
         }
         if ($jenis === self::NABUNG_TAB) {
-            // TODO: konfirmasi apakah saldo sukarela nabung digabung ke saldo sukarela dan bisa ditarik.
             $savingsSummary = [
-                'label' => 'Total nabung',
-                'value' => (int) $anggota->simpananTransaksis()->activeNabungDeposits()->sum('nominal'),
+                'label' => 'Saldo Nabung',
+                'value' => $anggota->saldoSimpanan(SimpananTransaksi::SUKARELA_NABUNG),
                 'note' => null,
             ];
         }
@@ -278,11 +288,13 @@ class AnggotaController extends Controller
         return MemberRealtime::view(view('anggota.simpanan.index', [
             'member' => $overview->memberProfile($anggota), 'jenis' => $jenis, 'jenisLabel' => $typeLabels[$jenis],
             'headingPrefix' => in_array($jenis, ['setor', 'tarik'], true) ? ucfirst($jenis) : 'Simpanan',
-            'headingAccent' => in_array($jenis, ['setor', 'tarik'], true) ? 'sukarela' : $typeLabels[$jenis],
-            'subtitle' => $subtitles[$jenis], 'columns' => $columns[$jenis === self::NABUNG_TAB ? 'wajib' : $jenis],
+            'headingAccent' => match ($jenis) {
+                'setor' => 'sukarela', 'tarik' => 'simpanan', default => $typeLabels[$jenis],
+            },
+            'subtitle' => $subtitles[$jenis], 'columns' => $columns[$jenis],
             'rows' => $paginator->items(), 'paginator' => $paginator, 'tabs' => $tabs,
             'summary' => $balances['summary'], 'totalSimpanan' => $balances['total'],
-            'withdrawalBalance' => $withdrawalBalance, 'withdrawalToken' => $withdrawalToken,
+            'withdrawalBalances' => $withdrawalBalances, 'withdrawalToken' => $withdrawalToken,
             'savingsSummary' => $savingsSummary, 'emptyText' => $emptyText,
         ]));
     }
@@ -324,6 +336,7 @@ class AnggotaController extends Controller
             session()->forget('savings_withdrawal_form_token');
 
             return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
+                ->with('withdrawal_source', $existing->jenis)
                 ->with('status', 'Pengajuan tarik berhasil dikirim.');
         }
 
@@ -331,7 +344,7 @@ class AnggotaController extends Controller
         if (! is_string($formToken) || ! is_string($expectedToken) || ! hash_equals($expectedToken, $formToken)) {
             return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
                 ->withErrors(['jumlah' => 'Form telah digunakan atau kedaluwarsa. Periksa jumlah, lalu kirim kembali.'])
-                ->withInput($request->only('jumlah'));
+                ->withInput($request->only('jumlah', 'sumber_saldo'));
         }
 
         $jumlah = $request->input('jumlah');
@@ -342,13 +355,17 @@ class AnggotaController extends Controller
 
         // TODO: Konfirmasi aturan koperasi untuk batas minimum dan saldo minimum; tidak ada aturan ini di repo.
         try {
-            DB::transaction(function () use ($anggota, $formToken, $normalisasiValid, $normalizedAmount, $request): void {
+            $source = Validator::make(['sumber_saldo' => $request->input('sumber_saldo', 'sukarela')], [
+                'sumber_saldo' => ['required', 'string', Rule::in(array_keys(PengajuanTarikSimpanan::SOURCES))],
+            ], ['sumber_saldo' => 'Pilih sumber saldo Sukarela atau Nabung.'])->validate()['sumber_saldo'];
+
+            DB::transaction(function () use ($anggota, $formToken, $normalisasiValid, $normalizedAmount, $request, $source): void {
                 $lockedAnggota = Anggota::query()->lockForUpdate()->findOrFail($anggota->id);
                 if ($lockedAnggota->pengajuanTarikSimpanans()->where('request_token', $formToken)->exists()) {
                     return;
                 }
 
-                $availableBalance = $this->availableWithdrawalBalance($lockedAnggota);
+                $availableBalance = $this->availableWithdrawalBalance($lockedAnggota, $source);
                 $validator = Validator::make($request->only('jumlah'), [
                     'jumlah' => ['bail', 'required', 'integer', 'min:1', 'max:'.$availableBalance],
                 ], [
@@ -357,7 +374,7 @@ class AnggotaController extends Controller
                     'jumlah.min' => 'Jumlah penarikan harus lebih dari Rp 0.',
                     'jumlah.max' => $availableBalance > 0
                         ? 'Jumlah melebihi saldo tersedia Rp '.number_format($availableBalance, 0, ',', '.').'. Masukkan jumlah yang lebih kecil.'
-                        : 'Saldo tersedia Rp 0. Simpanan sukarela belum mencukupi.',
+                        : 'Saldo '.PengajuanTarikSimpanan::SOURCES[$source].' yang tersedia Rp 0.',
                 ]);
                 if (! $normalisasiValid) {
                     $validator->errors()->add('jumlah', 'Masukkan jumlah bulat tanpa huruf atau angka desimal.');
@@ -367,6 +384,7 @@ class AnggotaController extends Controller
                 }
 
                 $withdrawal = $lockedAnggota->pengajuanTarikSimpanans()->create([
+                    'jenis' => $source,
                     'nominal' => (int) $normalizedAmount,
                     'status' => 'menunggu',
                     'tanggal_pengajuan' => today()->toDateString(),
@@ -374,15 +392,16 @@ class AnggotaController extends Controller
                 ]);
 
                 event(new AdminQueueCreated('withdrawals', $withdrawal->id));
-            });
+            }, 3);
         } catch (ValidationException $exception) {
             return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
-                ->withErrors($exception->errors())->withInput($request->only('jumlah'));
+                ->withErrors($exception->errors())->withInput($request->only('jumlah', 'sumber_saldo'));
         }
 
         session()->forget('savings_withdrawal_form_token');
 
         return redirect()->route('anggota.simpanan.tab', ['jenis' => 'tarik'])
+            ->with('withdrawal_source', $source)
             ->with('status', 'Pengajuan tarik berhasil dikirim.');
     }
 
@@ -406,11 +425,13 @@ class AnggotaController extends Controller
             ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
         ];
         if ($jenis === self::NABUNG_TAB) {
-            $emptyText = 'Belum ada setoran nabung.';
+            $emptyText = 'Belum ada transaksi Nabung.';
+            $paginator->through(fn (array $row): array => $row + ['type_label' => ucfirst($row['type'])]);
             $columns = [
                 $columns[0],
                 $columns[2],
                 ['key' => 'date', 'label' => 'Tanggal', 'format' => 'date'],
+                ['key' => 'type_label', 'label' => 'Transaksi', 'format' => 'badge'],
                 $columns[3],
             ];
         }
@@ -474,7 +495,7 @@ class AnggotaController extends Controller
     }
 
     /** @return LengthAwarePaginator<int, array<string, mixed>> */
-    private function savingsWithdrawalHistory(Request $request, Anggota $anggota, int $perPage): LengthAwarePaginator
+    private function savingsWithdrawalHistory(Anggota $anggota, int $perPage): LengthAwarePaginator
     {
         $paginator = $anggota->pengajuanTarikSimpanans()
             ->orderByDesc('tanggal_pengajuan')->orderByDesc('id')
@@ -483,6 +504,7 @@ class AnggotaController extends Controller
 
         return $paginator->through(fn (PengajuanTarikSimpanan $row, int $index): array => [
             'number' => $first + $index,
+            'sumber_saldo' => PengajuanTarikSimpanan::SOURCES[$row->jenis],
             'nominal' => $row->nominal,
             'tanggal_pengajuan' => $row->tanggal_pengajuan->toDateString(),
             'status' => $row->status,
@@ -490,12 +512,12 @@ class AnggotaController extends Controller
         ]);
     }
 
-    private function availableWithdrawalBalance(Anggota $anggota): int
+    private function availableWithdrawalBalance(Anggota $anggota, string $source): int
     {
         $pending = $anggota->pengajuanTarikSimpanans()
-            ->where('status', 'menunggu')->sum('nominal');
+            ->where('jenis', $source)->where('status', 'menunggu')->sum('nominal');
 
-        return max(0, $anggota->saldoSimpanan('sukarela') - (int) $pending);
+        return max(0, $anggota->saldoSimpanan($source) - (int) $pending);
     }
 
     public function shuIndex(Request $request, MemberOverview $overview): View

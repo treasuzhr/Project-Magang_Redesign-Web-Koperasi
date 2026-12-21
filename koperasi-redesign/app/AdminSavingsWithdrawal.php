@@ -40,10 +40,11 @@ class AdminSavingsWithdrawal
 
             $member = Anggota::query()->lockForUpdate()->findOrFail($application->anggota_id);
             // TODO: konfirmasi aturan koperasi untuk minimal penarikan, batas per periode, dan saldo minimum tersisa.
-            $balance = $member->saldoSimpanan('sukarela');
+            $balance = $member->saldoSimpanan($application->jenis);
             if ($application->nominal > $balance) {
+                $source = PengajuanTarikSimpanan::SOURCES[$application->jenis];
                 throw ValidationException::withMessages([
-                    'status' => 'Saldo sukarela saat ini Rp '.number_format($balance, 0, ',', '.').'; saldo tidak mencukupi untuk menyetujui pengajuan ini.',
+                    'status' => 'Saldo '.strtolower($source).' saat ini Rp '.number_format($balance, 0, ',', '.').'; saldo tidak mencukupi untuk menyetujui pengajuan ini.',
                 ]);
             }
 
@@ -53,7 +54,7 @@ class AdminSavingsWithdrawal
 
             $member->simpananTransaksis()->create([
                 'pengajuan_tarik_simpanan_id' => $application->id,
-                'jenis' => 'sukarela',
+                'jenis' => $application->jenis,
                 'tipe' => 'tarik',
                 'nominal' => $application->nominal,
                 'tanggal' => today()->toDateString(),

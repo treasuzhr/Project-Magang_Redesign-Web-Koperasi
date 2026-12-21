@@ -1,10 +1,12 @@
 @php
+    use Illuminate\Support\Str;
+
     $user = auth()->user();
     $isMember = $user?->role === 'anggota';
     $isMemberDashboard = request()->routeIs('anggota.dashboard');
     $member = $isMember ? $user->anggota : null;
     $profile = $member ? app(\App\MemberOverview::class)->memberProfile($member->setRelation('user', $user)) : null;
-    $accountName = $profile['name'] ?? $user?->name;
+    $accountName = $profile['name'] ?? (trim($user?->name ?? '') ?: ($user?->nip ?: 'Akun'));
 @endphp
 
 <header class="site-header">
@@ -39,24 +41,17 @@
                 <a class="button button--login" href="{{ url('/login') }}">Masuk</a>
             @else
                 <details class="nav-user">
-                    @if ($isMember)
-                        <summary class="nav-user__avatar" aria-label="Menu pengguna: {{ $accountName }}">
-                            <span aria-hidden="true">{{ $profile['initials'] ?? mb_substr($accountName, 0, 1) }}</span>
-                            @if ($profile['avatar_url'] ?? null)
-                                <img src="{{ $profile['avatar_url'] }}" alt="" onerror="this.hidden=true">
-                            @endif
-                        </summary>
-                    @else
-                        <summary class="nav-user__trigger" aria-label="Menu pengguna: {{ $accountName }}">
-                            <span>{{ $accountName }}</span>
-                        </summary>
-                    @endif
-                    <div class="nav-user__menu">
-                        @if ($isMember)
-                            <p class="nav-user__name">{{ $accountName }}</p>
-                        @else
-                            <a href="{{ route(App\Http\Controllers\AuthController::dashboardRoute($user)) }}">Dashboard</a>
+                    <summary class="nav-user__avatar" aria-label="Menu pengguna: {{ $accountName }}">
+                        <span aria-hidden="true">{{ $profile['initials'] ?? mb_substr(Str::initials($accountName, true), 0, 2) }}</span>
+                        @if ($profile['avatar_url'] ?? null)
+                            <img src="{{ $profile['avatar_url'] }}" alt="" onerror="this.hidden=true">
                         @endif
+                    </summary>
+                    <div class="nav-user__menu">
+                        <p class="nav-user__name">{{ $accountName }}</p>
+                        @unless ($isMember)
+                            <a href="{{ route(App\Http\Controllers\AuthController::dashboardRoute($user)) }}">Dashboard</a>
+                        @endunless
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit">Keluar</button>

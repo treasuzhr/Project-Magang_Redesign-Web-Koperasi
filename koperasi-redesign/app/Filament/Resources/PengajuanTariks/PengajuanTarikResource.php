@@ -74,7 +74,7 @@ class PengajuanTarikResource extends AdminResource
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalHeading('Setujui pengajuan tarik')
-                ->modalDescription(fn (PengajuanTarikSimpanan $record): string => 'Setujui pengajuan '.$record->anggota->nama.' sebesar Rp '.number_format($record->nominal, 0, ',', '.').'? Saldo sukarela saat ini Rp '.number_format($record->anggota->saldoSimpanan('sukarela'), 0, ',', '.').'.')
+                ->modalDescription(fn (PengajuanTarikSimpanan $record): string => 'Setujui pengajuan '.$record->anggota->nama.' sebesar Rp '.number_format($record->nominal, 0, ',', '.').' dari '.PengajuanTarikSimpanan::SOURCES[$record->jenis].'? Saldo saat ini Rp '.number_format($record->anggota->saldoSimpanan($record->jenis), 0, ',', '.').'.')
                 ->modalSubmitActionLabel('Setujui pengajuan')
                 ->modalCancelActionLabel('Batal')
                 ->schema([
@@ -113,6 +113,7 @@ class PengajuanTarikResource extends AdminResource
             TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->date('d M Y')->sortable()->toggleable(),
             TextColumn::make('anggota.nama')->label('Anggota')->searchable()->sortable()->toggleable(),
             TextColumn::make('anggota.user.nip')->label('NRP')->searchable()->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('jenis')->label('Sumber saldo')->formatStateUsing(fn (string $state): string => PengajuanTarikSimpanan::SOURCES[$state])->toggleable(),
             TextColumn::make('nominal')->label('Nominal')->alignEnd()->toggleable()
                 ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
             TextColumn::make('status')->badge()->toggleable()->color(fn (string $state): string => match ($state) {
@@ -151,6 +152,7 @@ class PengajuanTarikResource extends AdminResource
         return $schema->components([
             TextEntry::make('anggota.nama')->label('Anggota'),
             TextEntry::make('anggota.user.nip')->label('NRP'),
+            TextEntry::make('jenis')->label('Sumber saldo')->formatStateUsing(fn (string $state): string => PengajuanTarikSimpanan::SOURCES[$state]),
             TextEntry::make('nominal')->label('Nominal')
                 ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
             TextEntry::make('tanggal_pengajuan')->label('Tanggal pengajuan')
@@ -161,8 +163,8 @@ class PengajuanTarikResource extends AdminResource
                 'ditolak' => 'danger',
                 default => 'gray',
             })->formatStateUsing(fn (string $state): string => ucfirst($state)),
-            TextEntry::make('saldo_sukarela')->label('Saldo sukarela saat ini')
-                ->state(fn (PengajuanTarikSimpanan $record): int => $record->anggota->saldoSimpanan('sukarela'))
+            TextEntry::make('saldo_sumber')->label(fn (PengajuanTarikSimpanan $record): string => 'Saldo '.strtolower(PengajuanTarikSimpanan::SOURCES[$record->jenis]).' saat ini')
+                ->state(fn (PengajuanTarikSimpanan $record): int => $record->anggota->saldoSimpanan($record->jenis))
                 ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
             TextEntry::make('catatan_admin')->label('Catatan petugas')->placeholder('-'),
             TextEntry::make('diprosesOleh.name')->label('Diproses oleh')->placeholder('-'),

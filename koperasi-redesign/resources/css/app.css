@@ -8160,31 +8160,8 @@ html.js .home-join {
     color: var(--forest, #183d2b);
 }
 .nav-actions .cart-link:has(+ .nav-user):hover { background: var(--soft-green, #eff5e8); transform: none; }
-.nav-user__trigger {
-    min-height: 36px;
-    padding-inline: 12px;
-    border: 1px solid var(--line, #dbe4d4);
-    border-radius: 999px;
-    background: #fff;
-    font-size: .875rem;
-    line-height: 1.25;
-}
-.nav-user__trigger > span { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-user__trigger::after {
-    content: '';
-    flex: 0 0 6px;
-    height: 6px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: translateY(-1px) rotate(45deg);
-}
-.nav-user[open] .nav-user__trigger::after { transform: translateY(1px) rotate(225deg); }
-.nav-user__trigger:hover, .nav-user[open] .nav-user__trigger { background: var(--soft-green, #eff5e8); }
 .site-header.is-sticky .cart-link:has(+ .nav-user) { color: #415e4e; }
-.site-header.is-sticky .nav-user__trigger { border-color: rgb(24 61 43 / 10%); background: rgb(236 243 232 / 35%); }
-.site-header.is-sticky .cart-link:has(+ .nav-user):hover,
-.site-header.is-sticky .nav-user__trigger:hover,
-.site-header.is-sticky .nav-user[open] .nav-user__trigger { background: #e5eee0; }
+.site-header.is-sticky .cart-link:has(+ .nav-user):hover { background: #e5eee0; }
 .nav-user .nav-user__avatar {
     position: relative;
     display: grid;
@@ -8206,7 +8183,3 @@ html.js .home-join {
 .nav-user__menu a, .nav-user__menu button { display: block; width: 100%; border: 0; border-radius: 12px; padding: 12px 16px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: none; }
 .nav-user__menu a:hover, .nav-user__menu button:hover { background: var(--soft-green, #eff5e8); }
 .nav-user summary:focus-visible, .nav-user__menu :focus-visible { outline: 3px solid var(--brand, #7fad39); outline-offset: 3px; }
-@media (max-width: 640px) {
-    .nav-user__trigger { gap: 6px; padding-inline: 8px; font-size: .75rem; }
-    .nav-user__trigger > span { max-width: clamp(3rem, 18vw, 6rem); }
-}

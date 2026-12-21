@@ -749,6 +749,11 @@
             cursor: pointer;
         }
 
+        .toggle-password[aria-pressed="false"] [data-eye-closed],
+        .toggle-password[aria-pressed="true"] [data-eye-open] {
+            display: none;
+        }
+
         .toggle-password:hover,
         .captcha-refresh:hover {
             color: var(--login-forest);
@@ -984,9 +989,9 @@
                                 <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path><path d="M12 14v3"></path></svg>
                             </span>
                             <input id="password" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required @if ($errors->has('password')) aria-invalid="true" aria-describedby="passwordError" @endif>
-                            <button type="button" class="toggle-password" aria-label="Tampilkan kata sandi" data-toggle-password>
+                            <button type="button" class="toggle-password" aria-label="Tampilkan kata sandi" aria-pressed="false" data-toggle-password>
                                 <svg viewBox="0 0 24 24" data-eye-open aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
-                                <svg viewBox="0 0 24 24" data-eye-closed aria-hidden="true" hidden><path d="M3 3l18 18"></path><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6.3 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.8"></path><path d="M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.2 6 9.5 6c1 0 2-.2 2.8-.5"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+                                <svg viewBox="0 0 24 24" data-eye-closed aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6.3 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.8"></path><path d="M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.2 6 9.5 6c1 0 2-.2 2.8-.5"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
                             </button>
                         </div>
                         @if ($errors->has('password'))
@@ -1068,8 +1073,7 @@
             const isPassword = passwordInput.type === 'password';
             passwordInput.type = isPassword ? 'text' : 'password';
             this.setAttribute('aria-label', isPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
-            this.querySelector('[data-eye-open]').hidden = isPassword;
-            this.querySelector('[data-eye-closed]').hidden = !isPassword;
+            this.setAttribute('aria-pressed', String(isPassword));
         });
 
         loginForm.addEventListener('submit', function (event) {

@@ -181,6 +181,46 @@ class AdminSavingsWithdrawalTest extends TestCase
         $this->assertTrue($application->transaksiSimpanan()->sole()->is($withdrawal));
     }
 
+    public function test_nabung_withdrawals_reserve_and_debit_only_nabung_balance(): void
+    {
+        $member = $this->member();
+        $nabung = SimpananTransaksi::SUKARELA_NABUNG;
+        $this->deposit($member, 200000);
+        $this->deposit($member, 50000)->update(['jenis' => $nabung]);
+        $this->actingAs($member->user);
+
+        $path = '/anggota/simpanan/tarik';
+        $form = $this->get($path)->assertOk()->assertSee('Sumber saldo')
+            ->assertViewHas('withdrawalBalances', ['sukarela' => 200000, $nabung => 50000]);
+        $payload = ['form_token' => $form->viewData('withdrawalToken'), 'jumlah' => '35.000', 'sumber_saldo' => $nabung];
+        $this->post($path, array_replace($payload, ['sumber_saldo' => 'khusus']))->assertSessionHasErrors('sumber_saldo');
+        $this->post($path, array_replace($payload, ['jumlah' => '60.000']))->assertSessionHasErrors('jumlah');
+        $this->post($path, $payload)->assertRedirect($path)->assertSessionHasNoErrors();
+
+        $application = $member->pengajuanTarikSimpanans()->sole();
+        $this->assertSame($nabung, $application->jenis);
+        $this->assertSame(50000, $member->saldoSimpanan($nabung));
+        $history = $this->get($path)->assertOk()->assertViewHas('withdrawalBalances', ['sukarela' => 200000, $nabung => 15000]);
+        $this->assertSame('Nabung', $history->viewData('rows')[0]['sumber_saldo']);
+
+        $this->actingAs($this->loanUnitHead());
+        app(AdminSavingsWithdrawal::class)->approve($application);
+        $withdrawal = $application->transaksiSimpanan()->sole();
+        $this->assertSame($nabung, $withdrawal->jenis);
+        $this->assertSame('tarik', $withdrawal->tipe);
+        $this->assertSame(15000, $member->saldoSimpanan($nabung));
+        $this->assertSame(200000, $member->saldoSimpanan('sukarela'));
+
+        $this->actingAs($member->user)->get('/anggota/simpanan/sukarela-nabung/'.today()->year)
+            ->assertOk()->assertSeeText('Tarik')->assertSeeText('Rp -35.000');
+
+        $this->admin();
+        app(AdminSavings::class)->correct($withdrawal, 'Koreksi tarik Nabung');
+        $this->assertSame(50000, $member->saldoSimpanan($nabung));
+        $this->actingAs($member->user)->get($path)->assertOk()
+            ->assertViewHas('withdrawalBalances', ['sukarela' => 200000, $nabung => 50000]);
+    }
+
     public function test_approval_with_insufficient_current_balance_rolls_back_without_changes(): void
     {
         $this->actingAs($this->loanUnitHead());

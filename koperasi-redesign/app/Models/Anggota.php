@@ -60,7 +60,7 @@ class Anggota extends Model
 
     public function saldoSimpanan(string $jenis, ?string $sampaiTanggal = null): int
     {
-        if (! in_array($jenis, SimpananTransaksi::JENIS, true)) {
+        if (! in_array($jenis, SimpananTransaksi::JENIS_LEDGER, true)) {
             throw new \InvalidArgumentException('Jenis simpanan tidak dikenal.');
         }
 

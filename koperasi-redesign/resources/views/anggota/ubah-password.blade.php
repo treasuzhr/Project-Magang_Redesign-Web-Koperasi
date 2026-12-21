@@ -34,7 +34,6 @@
                 class="member-password__form"
                 method="POST"
                 action="{{ route('password.update') }}"
-                novalidate
                 data-member-password-form
             >
                 @csrf
@@ -54,6 +53,8 @@
                             help="Minimal 8 karakter dan berbeda dari password lama."
                             :error="$errors->has('password') ? $errors->first('password') : null"
                             autocomplete="new-password"
+                            enterkeyhint="next"
+                            required
                             data-member-password-input
                         >
                             <x-slot:prefixContent>
@@ -61,7 +62,8 @@
                             </x-slot:prefixContent>
                             <x-slot:suffixControl>
                                 <button class="member-password__toggle" type="button" aria-label="Tampilkan password" aria-pressed="false" data-password-toggle="member-password">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+                                    <x-heroicon-o-eye data-eye-open aria-hidden="true" />
+                                    <x-heroicon-o-eye-slash data-eye-closed aria-hidden="true" />
                                 </button>
                             </x-slot:suffixControl>
                         </x-anggota.form-field>
@@ -74,6 +76,8 @@
                             placeholder="Ulangi password baru"
                             :error="$errors->has('password_confirmation') ? $errors->first('password_confirmation') : null"
                             autocomplete="new-password"
+                            enterkeyhint="done"
+                            required
                             data-member-password-input
                         >
                             <x-slot:prefixContent>
@@ -81,7 +85,8 @@
                             </x-slot:prefixContent>
                             <x-slot:suffixControl>
                                 <button class="member-password__toggle" type="button" aria-label="Tampilkan password" aria-pressed="false" data-password-toggle="member-password-confirmation">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+                                    <x-heroicon-o-eye data-eye-open aria-hidden="true" />
+                                    <x-heroicon-o-eye-slash data-eye-closed aria-hidden="true" />
                                 </button>
                             </x-slot:suffixControl>
                         </x-anggota.form-field>

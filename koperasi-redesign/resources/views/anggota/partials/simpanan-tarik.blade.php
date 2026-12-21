@@ -41,10 +41,15 @@
         }
 
         .withdrawal-balance {
-            margin-bottom: 22px;
+            margin-block: 14px 22px;
             padding: 18px;
             border-radius: 20px;
             background: #edf7dd;
+        }
+
+        .withdrawal-form:has(option[value="sukarela"]:checked) [data-balance-source="sukarela_nabung"],
+        .withdrawal-form:has(option[value="sukarela_nabung"]:checked) [data-balance-source="sukarela"] {
+            display: none;
         }
 
         .withdrawal-balance__label {
@@ -98,6 +103,10 @@
         .withdrawal-form .loan-field__control:focus {
             border-color: #6a9632;
             box-shadow: 0 0 0 3px rgba(106, 150, 50, .2);
+        }
+
+        .withdrawal-form select.loan-field__control {
+            padding-inline: 14px;
         }
 
         .withdrawal-form .loan-field__control.is-invalid {
@@ -215,15 +224,15 @@
         }
 
         .withdrawal-table-wrap {
+            container-type: inline-size;
             width: 100%;
-            overflow: hidden;
+            overflow-x: auto;
         }
 
         .withdrawal-table {
             width: 100%;
             border-collapse: separate;
             border-spacing: 0;
-            table-layout: fixed;
             color: #25382d;
             font-size: .9rem;
         }
@@ -237,11 +246,6 @@
             letter-spacing: .09em;
             text-align: left;
             text-transform: uppercase;
-        }
-
-        .withdrawal-table th.withdrawal-table__date {
-            width: 160px;
-            white-space: nowrap;
         }
 
         .withdrawal-table th:first-child {
@@ -263,7 +267,7 @@
         }
 
         .withdrawal-table__number {
-            width: 44px;
+            width: 34px;
             text-align: center;
         }
 
@@ -271,23 +275,32 @@
             color: #15241c;
             font-weight: 700;
             text-align: right;
-            white-space: nowrap;
             font-variant-numeric: tabular-nums;
         }
 
         .withdrawal-table th.withdrawal-table__amount {
-            width: 130px;
+            text-align: right;
+        }
+
+        .withdrawal-table__amount > span,
+        .withdrawal-status {
+            white-space: nowrap;
         }
 
         .withdrawal-status {
             display: inline-flex;
+            max-width: 100%;
             min-height: 30px;
             align-items: center;
             padding: 5px 10px;
             border-radius: 999px;
             font-size: .78rem;
             font-weight: 700;
-            white-space: nowrap;
+        }
+
+        .withdrawal-table td small {
+            display: block;
+            margin-top: 5px;
         }
 
         .withdrawal-status--pending {
@@ -361,12 +374,7 @@
             }
         }
 
-        @media (max-width: 640px) {
-            .withdrawal-card {
-                padding: 18px 14px;
-                border-radius: 24px;
-            }
-
+        @container (max-width: 30rem) {
             .withdrawal-table,
             .withdrawal-table tbody {
                 display: block;
@@ -435,6 +443,13 @@
                 min-height: 100px;
                 text-align: center;
             }
+        }
+
+        @media (max-width: 640px) {
+            .withdrawal-card {
+                padding: 18px 14px;
+                border-radius: 24px;
+            }
 
             .withdrawal-actions .withdrawal-button {
                 flex: 1 1 140px;
@@ -464,21 +479,12 @@
 
 <div class="withdrawal-grid">
     <section class="withdrawal-card" data-reveal aria-labelledby="withdrawal-form-title">
-        <h2 class="withdrawal-card__title" id="withdrawal-form-title">Ajukan tarik sukarela</h2>
-        <p class="withdrawal-card__description">Pengajuan tersimpan dan statusnya tercatat di riwayat.</p>
+        <h2 class="withdrawal-card__title" id="withdrawal-form-title">Ajukan tarik simpanan</h2>
+        <p class="withdrawal-card__description">Pilih sumber saldo dan isi jumlah penarikan.</p>
 
         @if (session('status'))
             <p class="withdrawal-notice" role="status">{{ session('status') }}</p>
         @endif
-
-        @fragment('withdrawal-balance')
-        <div class="withdrawal-balance" data-member-region="withdrawal-balance" data-available-balance="{{ $withdrawalBalance }}">
-            <p class="withdrawal-balance__label">SALDO SUKARELA TERSEDIA</p>
-            <strong class="withdrawal-balance__amount">
-                Rp <span data-count-up="{{ $withdrawalBalance }}">{{ number_format($withdrawalBalance, 0, ',', '.') }}</span>
-            </strong>
-        </div>
-        @endfragment
 
         <form
             class="withdrawal-form"
@@ -489,6 +495,28 @@
         >
             @csrf
             <input type="hidden" name="form_token" value="{{ $withdrawalToken }}">
+            @php($sources = \App\Models\PengajuanTarikSimpanan::SOURCES)
+            @php($preferredSource = old('sumber_saldo', session('withdrawal_source', 'sukarela')))
+            <x-anggota.form-field
+                id="withdrawal-source"
+                name="sumber_saldo"
+                label="Sumber saldo"
+                type="select"
+                :options="collect($sources)->map(fn ($label, $value) => ['label' => $label, 'value' => $value])->values()->all()"
+                :value="is_string($preferredSource) && isset($sources[$preferredSource]) ? $preferredSource : 'sukarela'"
+                :error="$errors->first('sumber_saldo') ?: null"
+                data-withdrawal-source
+            />
+            @fragment('withdrawal-balance')
+                <div data-member-region="withdrawal-balance" aria-live="polite">
+                    @foreach ($withdrawalBalances as $source => $balance)
+                        <div class="withdrawal-balance" data-balance-source="{{ $source }}" data-available-balance="{{ $balance }}">
+                            <p class="withdrawal-balance__label">SALDO {{ strtoupper($sources[$source]) }} TERSEDIA</p>
+                            <strong class="withdrawal-balance__amount">Rp {{ number_format($balance, 0, ',', '.') }}</strong>
+                        </div>
+                    @endforeach
+                </div>
+            @endfragment
             <x-anggota.form-field
                 id="withdrawal-amount"
                 name="jumlah"
@@ -514,7 +542,7 @@
 
             <dialog class="withdrawal-dialog" data-withdrawal-dialog aria-labelledby="withdrawal-dialog-title">
                 <h3 id="withdrawal-dialog-title">Periksa pengajuan</h3>
-                <p>Ajukan tarik sebesar <strong data-withdrawal-confirm-amount>Rp 0</strong> dari simpanan sukarela?</p>
+                <p>Ajukan tarik sebesar <strong data-withdrawal-confirm-amount>Rp 0</strong> dari saldo <strong data-withdrawal-confirm-source></strong>?</p>
                 <div class="withdrawal-dialog__actions">
                     <button type="button" class="withdrawal-button withdrawal-button--secondary" data-withdrawal-close>Periksa lagi</button>
                     <button type="button" class="withdrawal-button" data-withdrawal-confirm>Ajukan tarik</button>
@@ -529,11 +557,12 @@
         <x-anggota.server-table-controls table-id="withdrawals-table" :paginator="$paginator" position="top" />
         <div class="withdrawal-table-wrap">
             <table class="withdrawal-table">
-                <caption class="member-sr-only">Riwayat pengajuan tarik sukarela</caption>
+                <caption class="member-sr-only">Riwayat pengajuan tarik simpanan</caption>
                 <thead>
                     <tr>
                         <th class="withdrawal-table__number" scope="col">No.</th>
-                        <th class="withdrawal-table__date" scope="col">Tanggal pengajuan</th>
+                        <th class="withdrawal-table__date" scope="col">Tanggal</th>
+                        <th scope="col">Sumber saldo</th>
                         <th class="withdrawal-table__amount" scope="col">Jumlah</th>
                         <th scope="col">Status</th>
                     </tr>
@@ -545,8 +574,9 @@
                             <td class="withdrawal-table__date" data-column="date" data-label="Tanggal pengajuan">
                                 {{ \Illuminate\Support\Carbon::parse($row['tanggal_pengajuan'])->locale('id')->translatedFormat('j F Y') }}
                             </td>
+                            <td data-column="source" data-label="Sumber saldo">{{ $row['sumber_saldo'] }}</td>
                             <td class="withdrawal-table__amount" data-column="amount" data-label="Jumlah">
-                                Rp {{ number_format($row['nominal'], 0, ',', '.') }}
+                                <span>Rp {{ number_format($row['nominal'], 0, ',', '.') }}</span>
                             </td>
                             <td data-column="status" data-label="Status">
                                 <x-anggota.badge @class([
@@ -562,7 +592,7 @@
                         </tr>
                     @empty
                         <tr data-withdrawal-empty>
-                            <td class="withdrawal-empty" colspan="4">
+                            <td class="withdrawal-empty" colspan="5">
                                 <strong>Belum ada pengajuan tarik.</strong>
                                 <span>Ajukan penarikan untuk melihat riwayatnya di sini.</span>
                             </td>

@@ -95,6 +95,11 @@
             transition: color .12s ease, background-color .12s ease;
         }
 
+        .member-password__toggle[aria-pressed="false"] [data-eye-closed],
+        .member-password__toggle[aria-pressed="true"] [data-eye-open] {
+            display: none;
+        }
+
         .member-password__toggle:hover,
         .member-password__toggle:focus-visible {
             background: #edf7dd;

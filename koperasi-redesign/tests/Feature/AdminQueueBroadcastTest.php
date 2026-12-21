@@ -11,6 +11,7 @@ use App\Models\Pesanan;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
 use App\Models\Produk;
+use App\Models\SimpananTransaksi;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Broadcasting\BroadcastException;
@@ -41,7 +42,7 @@ class AdminQueueBroadcastTest extends TestCase
 
     private function checkout(): void
     {
-        $product = Produk::create(['nama' => 'Produk uji', 'harga' => 15000]);
+        $product = Produk::create(['nama' => 'Produk uji', 'harga' => 15000, 'stok' => 1]);
         $token = str_repeat('a', 40);
         $this->withSession(['checkout.token' => $token])->post('/checkout', [
             'checkout_token' => $token,
@@ -57,13 +58,13 @@ class AdminQueueBroadcastTest extends TestCase
         $this->checkout();
 
         $member->simpananTransaksis()->create([
-            'jenis' => 'sukarela', 'tipe' => 'setor', 'nominal' => 25000,
+            'jenis' => SimpananTransaksi::SUKARELA_NABUNG, 'tipe' => 'setor', 'nominal' => 25000,
             'tanggal' => today(), 'sumber' => 'manual',
         ]);
         $token = str_repeat('b', 40);
         $this->withSession(['savings_withdrawal_form_token' => $token]);
         for ($attempt = 0; $attempt < 2; $attempt++) {
-            $this->post('/anggota/simpanan/tarik', ['jumlah' => '10.000', 'form_token' => $token])
+            $this->post('/anggota/simpanan/tarik', ['jumlah' => '10.000', 'form_token' => $token, 'sumber_saldo' => SimpananTransaksi::SUKARELA_NABUNG])
                 ->assertRedirect('/anggota/simpanan/tarik')->assertSessionHasNoErrors();
         }
 

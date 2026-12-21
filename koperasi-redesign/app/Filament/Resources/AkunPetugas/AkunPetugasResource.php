@@ -75,12 +75,12 @@ class AkunPetugasResource extends AdminResource
         ]);
     }
 
-    private static function passwordFields(): array
+    private static function passwordFields(int $minimumLength): array
     {
         return [
             TextInput::make('password')->label('Kata sandi sementara')->password()->revealable()
-                ->autocomplete('new-password')->required()->minLength(12)->maxLength(72)
-                ->helperText('Minimal 12 karakter.'),
+                ->autocomplete('new-password')->required()->minLength($minimumLength)->maxLength(72)
+                ->helperText("Minimal {$minimumLength} karakter."),
             TextInput::make('password_confirmation')->label('Konfirmasi kata sandi')->password()->revealable()
                 ->autocomplete('new-password')->required()->maxLength(72),
         ];
@@ -108,7 +108,7 @@ class AkunPetugasResource extends AdminResource
                 Action::make('resetPassword')->label('Atur ulang kata sandi')->icon(Heroicon::OutlinedKey)
                     ->visible(fn (User $record): bool => $record->loan_officer_disabled_at === null)
                     ->modalDescription('Petugas wajib mengganti kata sandi sementara saat masuk kembali.')
-                    ->schema(static::passwordFields())
+                    ->schema(static::passwordFields(AdminLoanOfficerAccounts::PASSWORD_MIN_LENGTH))
                     ->action(fn (Component $livewire, User $record, array $data) => static::saveFromAction(
                         $livewire, fn () => app(AdminLoanOfficerAccounts::class)->resetPassword($record, $data),
                     ))
@@ -121,7 +121,7 @@ class AkunPetugasResource extends AdminResource
                 Action::make('reactivate')->label('Aktifkan kembali')->icon(Heroicon::OutlinedCheckCircle)
                     ->visible(fn (User $record): bool => $record->loan_officer_disabled_at !== null)
                     ->modalDescription('Tetapkan kata sandi sementara baru untuk mengaktifkan akses petugas kembali.')
-                    ->schema(static::passwordFields())
+                    ->schema(static::passwordFields(AdminLoanOfficerAccounts::REACTIVATION_PASSWORD_MIN_LENGTH))
                     ->action(fn (Component $livewire, User $record, array $data) => static::saveFromAction(
                         $livewire, fn () => app(AdminLoanOfficerAccounts::class)->reactivate($record, $data),
                     ))

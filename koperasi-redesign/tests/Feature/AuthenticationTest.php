@@ -403,6 +403,22 @@ class AuthenticationTest extends TestCase
         ], false);
     }
 
+    public function test_staff_password_change_navbar_displays_initials_in_the_avatar(): void
+    {
+        foreach ([
+            [$this->loanOfficer('admin_market'), 'Clara', 'C'],
+            [$this->loanOfficer('juru_bayar'), 'Juru Bayar Demo', 'JB'],
+            [$this->loanUnitHead(), 'Kanit USP Demo', 'KU'],
+        ] as [$staff, $name, $initials]) {
+            $staff->update(['name' => $name, 'must_change_password' => true]);
+            $this->flushSession()->actingAs($staff)->get('/ganti-password')->assertOk()->assertSeeInOrder([
+                'class="nav-user__avatar" aria-label="Menu pengguna: '.$name.'"',
+                '<span aria-hidden="true">'.$initials.'</span>',
+                'class="nav-user__name">'.$name.'</p>',
+            ], false)->assertDontSee('nav-user__trigger', false);
+        }
+    }
+
     public function test_deactivated_member_is_logged_out_on_the_next_request(): void
     {
         $user = $this->member();

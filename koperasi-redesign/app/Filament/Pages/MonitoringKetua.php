@@ -35,11 +35,10 @@ class MonitoringKetua extends Page
         abort_unless(static::canAccess(), 403);
 
         $savings = SimpananTransaksi::query()
-            ->whereIn('jenis', SimpananTransaksi::JENIS)
+            ->whereIn('jenis', SimpananTransaksi::JENIS_LEDGER)
             ->select('jenis')
             ->selectRaw("SUM(CASE WHEN tipe = 'setor' THEN CAST(nominal AS SIGNED) ELSE -CAST(nominal AS SIGNED) END) AS saldo")
             ->groupBy('jenis')->pluck('saldo', 'jenis');
-        $savings[SimpananTransaksi::SUKARELA_NABUNG] = SimpananTransaksi::activeNabungDeposits()->sum('nominal');
 
         $withdrawals = PengajuanTarikSimpanan::query()->select('status')
             ->selectRaw('COUNT(*) AS jumlah, SUM(nominal) AS nominal_pengajuan')

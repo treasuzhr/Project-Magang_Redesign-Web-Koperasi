@@ -69,7 +69,7 @@ class MemberOverview
     {
         // Calculate balances before year/type filters, so opening balances never reset on a filtered page.
         $ledger = $anggota->simpananTransaksis()
-            ->when($jenis === SimpananTransaksi::SUKARELA_NABUNG, fn (Builder $query) => $query->activeNabungDeposits())
+            ->when($jenis === SimpananTransaksi::SUKARELA_NABUNG, fn (Builder $query) => $query->activeNabungTransactions())
             ->select('simpanan_transaksis.*')
             ->selectRaw("SUM(CASE WHEN tipe = 'setor' THEN CAST(nominal AS SIGNED) ELSE -CAST(nominal AS SIGNED) END) OVER (PARTITION BY jenis ORDER BY tanggal, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_balance");
         $paginator = DB::query()->fromSub($ledger, 'ledger')->where('jenis', $jenis)
@@ -96,7 +96,7 @@ class MemberOverview
         $yearExpression = DB::connection()->getDriverName() === 'sqlite'
             ? "CAST(strftime('%Y', tanggal) AS INTEGER)" : 'YEAR(tanggal)';
         $paginator = $anggota->simpananTransaksis()
-            ->when($jenis === SimpananTransaksi::SUKARELA_NABUNG, fn (Builder $query) => $query->activeNabungDeposits(), fn (Builder $query) => $query->where('jenis', $jenis))
+            ->when($jenis === SimpananTransaksi::SUKARELA_NABUNG, fn (Builder $query) => $query->activeNabungTransactions(), fn (Builder $query) => $query->where('jenis', $jenis))
             ->when($tipe !== null, fn ($query) => $query->where('tipe', $tipe))
             ->when($tahun !== null, fn ($query) => $query->whereYear('tanggal', $tahun))
             ->selectRaw($yearExpression.' AS year')

@@ -5,11 +5,16 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['anggota_id', 'nominal', 'status', 'tanggal_pengajuan', 'request_token', 'catatan_admin', 'diproses_oleh', 'diproses_pada'])]
+#[Fillable(['anggota_id', 'jenis', 'nominal', 'status', 'tanggal_pengajuan', 'request_token', 'catatan_admin', 'diproses_oleh', 'diproses_pada'])]
 class PengajuanTarikSimpanan extends Model
 {
     public const STATUSES = ['menunggu', 'disetujui', 'ditolak'];
+
+    public const SOURCES = ['sukarela' => 'Sukarela', SimpananTransaksi::SUKARELA_NABUNG => 'Nabung'];
+
+    protected $attributes = ['jenis' => 'sukarela'];
 
     protected function casts(): array
     {
@@ -30,7 +35,7 @@ class PengajuanTarikSimpanan extends Model
         return $this->belongsTo(User::class, 'diproses_oleh');
     }
 
-    public function transaksiSimpanan(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function transaksiSimpanan(): HasOne
     {
         return $this->hasOne(SimpananTransaksi::class, 'pengajuan_tarik_simpanan_id');
     }

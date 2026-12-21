@@ -1,6 +1,16 @@
 const form = document.querySelector('[data-member-password-form]');
 
 if (form) {
+    const password = form.elements.namedItem('password');
+    const confirmation = form.elements.namedItem('password_confirmation');
+
+    password.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+
+        event.preventDefault();
+        confirmation.focus();
+    });
+
     form.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
         const input = document.getElementById(toggle.dataset.passwordToggle);
         if (!input) return;

@@ -1,6 +1,7 @@
 const form = document.querySelector('[data-savings-withdrawal-form]');
 
 if (form) {
+    const sourceInput = form.querySelector('[data-withdrawal-source]');
     const amountInput = form.querySelector('[data-withdrawal-amount]');
     const amountError = form.querySelector('#withdrawal-amount-error');
     const fillButton = form.querySelector('[data-withdrawal-fill]');
@@ -11,11 +12,12 @@ if (form) {
     const confirmButton = form.querySelector('[data-withdrawal-confirm]');
     const closeButton = form.querySelector('[data-withdrawal-close]');
     const confirmAmount = form.querySelector('[data-withdrawal-confirm-amount]');
+    const confirmSource = form.querySelector('[data-withdrawal-confirm-source]');
     let confirmed = false;
 
     const getDigits = (value) => value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
     const formatDigits = (value) => getDigits(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    const readBalance = () => form.closest('.withdrawal-card').querySelector('[data-available-balance]').dataset.availableBalance;
+    const readBalance = () => form.querySelector(`[data-balance-source="${CSS.escape(sourceInput.value)}"]`).dataset.availableBalance;
     const helpId = `${amountInput.id}-help`;
 
     const showAmountError = (message) => {
@@ -58,6 +60,8 @@ if (form) {
         const nextCursor = cursorAfterDigits(amountInput.value, Math.min(digitsBeforeCursor, digits.length));
         amountInput.setSelectionRange(nextCursor, nextCursor);
     };
+
+    sourceInput.addEventListener('change', () => showAmountError(''));
 
     amountInput.addEventListener('input', () => {
         formatInput();
@@ -118,6 +122,7 @@ if (form) {
         }
 
         confirmAmount.textContent = `Rp ${formatDigits(digits)}`;
+        confirmSource.textContent = sourceInput.selectedOptions[0].label;
         dialog.showModal();
     });
 

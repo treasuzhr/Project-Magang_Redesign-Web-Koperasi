@@ -39,7 +39,7 @@ class SimpananTransaksi extends Model
     /** @return array<string, string> */
     public static function recordableTypes(mixed $jenis): array
     {
-        // TODO: konfirmasi aturan koperasi untuk penarikan Sukarela Nabung.
+        // Penarikan Nabung dicatat melalui persetujuan pengajuan tarik.
         $types = $jenis === self::SUKARELA_NABUNG ? ['setor'] : self::TIPE;
 
         return array_combine($types, array_map('ucfirst', $types));
@@ -48,7 +48,13 @@ class SimpananTransaksi extends Model
     #[Scope]
     protected function activeNabungDeposits(Builder $query): void
     {
-        $query->where('jenis', self::SUKARELA_NABUNG)->where('tipe', 'setor')->whereDoesntHave('dikoreksiOleh');
+        $query->activeNabungTransactions()->where('tipe', 'setor');
+    }
+
+    #[Scope]
+    protected function activeNabungTransactions(Builder $query): void
+    {
+        $query->where('jenis', self::SUKARELA_NABUNG)->whereNull('koreksi_dari_id')->whereDoesntHave('dikoreksiOleh');
     }
 
     protected function casts(): array

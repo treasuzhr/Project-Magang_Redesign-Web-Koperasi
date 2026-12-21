@@ -119,7 +119,7 @@ class AdminLoanOfficerAccountsTest extends TestCase
             ->expectsChoice('Peran petugas', 'ketua_primkop', [...User::LOAN_OFFICER_ROLES, 'Admin Toko'])
             ->expectsQuestion('Nama petugas', 'Ketua Fiktif Pertama')
             ->expectsQuestion('Username petugas', 'KETUA-FIKTIF-01')
-            ->expectsQuestion('Kata sandi sementara', 'Sementara-Ketua-123')
+            ->expectsQuestion('Kata sandi sementara (minimal 8 karakter)', 'Sandi8xy')
             ->assertSuccessful();
         $this->assertDatabaseHas('users', ['nip' => 'KETUA-FIKTIF-01', 'role' => 'ketua_primkop', 'must_change_password' => true]);
 
@@ -127,10 +127,23 @@ class AdminLoanOfficerAccountsTest extends TestCase
             ->expectsChoice('Peran petugas', 'ketua_primkop', [...User::LOAN_OFFICER_ROLES, 'Admin Toko'])
             ->expectsQuestion('Nama petugas', 'Ketua Fiktif Kedua')
             ->expectsQuestion('Username petugas', 'KETUA-FIKTIF-02')
-            ->expectsQuestion('Kata sandi sementara', 'Sementara-Ketua-456')
+            ->expectsQuestion('Kata sandi sementara (minimal 8 karakter)', 'Sementara-Ketua-456')
             ->expectsOutputToContain('Sudah ada Ketua Primkop aktif.')
             ->assertFailed();
         $this->assertDatabaseMissing('users', ['nip' => 'KETUA-FIKTIF-02']);
+    }
+
+    public function test_console_rejects_a_temporary_password_shorter_than_eight_characters(): void
+    {
+        $this->artisan('pinjaman:buat-petugas')
+            ->expectsChoice('Peran petugas', 'juru_bayar', [...User::LOAN_OFFICER_ROLES, 'Admin Toko'])
+            ->expectsQuestion('Nama petugas', 'Petugas Fiktif')
+            ->expectsQuestion('Username petugas', 'PETUGAS-FIKTIF')
+            ->expectsQuestion('Kata sandi sementara (minimal 8 karakter)', 'Sandi7x')
+            ->expectsOutputToContain('Kata sandi sementara minimal 8 karakter.')
+            ->assertFailed();
+
+        $this->assertDatabaseMissing('users', ['nip' => 'PETUGAS-FIKTIF']);
     }
 
     public function test_reset_and_deactivation_revoke_sessions_and_reactivation_requires_a_new_password(): void
@@ -187,9 +200,11 @@ class AdminLoanOfficerAccountsTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
         $chair = $this->loanOfficer('ketua_primkop');
-        $temporaryPassword = 'SandiSementara-Uji-2026';
+        $temporaryPassword = 'Sandi8xy';
 
         $this->actingAs($admin)->get('/admin/akun-petugas')->assertOk()->assertSee('Atur ulang kata sandi');
+        Livewire::test(ListAkunPetugas::class)->callTableAction('resetPassword', $chair, data: $this->passwordFields('Sandi7x'))
+            ->assertHasTableActionErrors(['password']);
         Livewire::test(ListAkunPetugas::class)->assertTableActionVisible('resetPassword', $chair)
             ->callTableAction('resetPassword', $chair, data: $this->passwordFields($temporaryPassword))
             ->assertHasNoTableActionErrors();
@@ -199,7 +214,8 @@ class AdminLoanOfficerAccountsTest extends TestCase
         $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])
             ->post('/login', ['member_id' => $chair->nip, 'password' => $temporaryPassword, 'captcha' => 'ABC123'])
             ->assertRedirect('/ganti-password');
-        $this->post('/ganti-password', $this->passwordFields('SandiTetap-Uji-2026'))->assertRedirect('/admin/pinjaman');
+        $this->post('/ganti-password', $this->passwordFields('SandiTetap-Uji-2026'))
+            ->assertRedirect(route('filament.admin.pages.monitoring-ketua'));
         $this->get('/admin/pinjaman')->assertOk();
         $this->assertFalse($chair->refresh()->must_change_password);
         $this->assertTrue(Hash::check('SandiTetap-Uji-2026', $chair->password));

@@ -16,6 +16,10 @@ use Illuminate\Validation\ValidationException;
 
 class AdminLoanOfficerAccounts
 {
+    public const PASSWORD_MIN_LENGTH = 8;
+
+    public const REACTIVATION_PASSWORD_MIN_LENGTH = 12;
+
     public function __construct(private AuthenticatedSessions $sessions) {}
 
     public function provisionFromConsole(array $input): User
@@ -23,7 +27,7 @@ class AdminLoanOfficerAccounts
         abort_unless(app()->runningInConsole(), 403);
 
         $data = $this->validateDetails($input) + [
-            'password' => Hash::make($this->validatePassword($input)),
+            'password' => Hash::make($this->validatePassword($input, self::PASSWORD_MIN_LENGTH)),
             'must_change_password' => true,
         ];
 
@@ -84,7 +88,7 @@ class AdminLoanOfficerAccounts
                 $this->ensureChairVacant('password');
             }
 
-            $password = $this->validatePassword($input);
+            $password = $this->validatePassword($input, $reactivate ? self::REACTIVATION_PASSWORD_MIN_LENGTH : self::PASSWORD_MIN_LENGTH);
             if (Hash::check($password, $officer->password)) {
                 throw ValidationException::withMessages(['password' => 'Pilih kata sandi yang berbeda dari kata sandi sebelumnya.']);
             }
@@ -155,17 +159,17 @@ class AdminLoanOfficerAccounts
         return $data + ['unit_pinjaman_id' => null];
     }
 
-    private function validatePassword(array $input): string
+    private function validatePassword(array $input, int $minimumLength): string
     {
         $data = Validator::make($input, [
-            'password' => ['bail', 'required', 'string', 'min:12', function (string $attribute, string $value, Closure $fail): void {
+            'password' => ['bail', 'required', 'string', 'min:'.$minimumLength, function (string $attribute, string $value, Closure $fail): void {
                 if (strlen($value) > 72 || str_contains($value, "\0")) {
                     $fail('Kata sandi sementara melebihi 72 byte atau berisi karakter yang tidak valid.');
                 }
             }],
             'password_confirmation' => ['required', 'string', new PasswordConfirmationMatches],
         ], [
-            'password.min' => 'Kata sandi sementara minimal 12 karakter.',
+            'password.min' => "Kata sandi sementara minimal {$minimumLength} karakter.",
             'password_confirmation.required' => 'Konfirmasi kata sandi wajib diisi.',
         ])->validate();
 

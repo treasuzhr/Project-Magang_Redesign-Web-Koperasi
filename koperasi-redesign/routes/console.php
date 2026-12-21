@@ -36,7 +36,7 @@ Artisan::command('pinjaman:buat-petugas', function (): int {
         'role' => $role,
         'unit_pinjaman_id' => $unit,
     ];
-    $password = $this->secret('Kata sandi sementara');
+    $password = $this->secret('Kata sandi sementara (minimal '.AdminLoanOfficerAccounts::PASSWORD_MIN_LENGTH.' karakter)');
 
     try {
         app(AdminLoanOfficerAccounts::class)->provisionFromConsole($input + [
