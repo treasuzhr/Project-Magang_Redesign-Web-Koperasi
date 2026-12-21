@@ -138,7 +138,7 @@ class AdminXlsxExportController
 
     public function orders(Request $request): StreamedResponse
     {
-        $this->authorizeAdmin();
+        abort_unless(auth()->user()?->role === 'admin' || auth()->user()?->isMarketAdmin(), 403);
         $filters = $request->validate([
             'status' => ['nullable', 'in:baru,diproses,siap,selesai,batal'],
             'dari' => ['nullable', 'date_format:Y-m-d'],

@@ -79,7 +79,7 @@ class MemberRealtimeTest extends TestCase
         $other = $this->member();
         $order = $this->order($member, 'PESANAN-UJI');
         $cancelled = $this->order($other, 'PESANAN-BATAL');
-        $this->actingAs($this->admin());
+        $this->actingAs(User::factory()->create(['role' => 'admin_market', 'must_change_password' => false]));
         $service = app(AdminOrders::class);
 
         DB::beginTransaction();

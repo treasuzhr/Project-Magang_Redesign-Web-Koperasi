@@ -51,7 +51,7 @@ class PinjamanResource extends AdminResource
 
     public static function canViewAny(): bool
     {
-        return auth()->user()?->hasStaffAccess() ?? false;
+        return LoanWorkflow::canAccess(auth()->user());
     }
 
     public static function canView(Model $record): bool

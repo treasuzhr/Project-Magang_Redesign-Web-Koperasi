@@ -12,6 +12,12 @@ class CreateKategori extends CreateRecord
 {
     protected static string $resource = KategoriResource::class;
 
+    protected function authorizeAccess(): void
+    {
+        abort_unless(KategoriResource::canCreate(), 403);
+        parent::authorizeAccess();
+    }
+
     protected function handleRecordCreation(array $data): Model
     {
         return app(AdminCatalog::class)->saveCategory($data);

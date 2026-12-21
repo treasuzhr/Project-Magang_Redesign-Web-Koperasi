@@ -12,6 +12,8 @@ class AdminProductTemplateController extends Controller
 {
     public function __invoke(): StreamedResponse
     {
+        abort_unless(auth()->user()?->isMarketAdmin(), 403);
+
         if (request()->query('format') === 'xlsx') {
             return response()->streamDownload(function (): void {
                 $writer = new Writer;

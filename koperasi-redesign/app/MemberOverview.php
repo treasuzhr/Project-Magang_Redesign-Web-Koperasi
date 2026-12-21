@@ -119,7 +119,7 @@ class MemberOverview
             ->withSum(['angsurans as paid_principal' => fn (Builder $query) => $query->where('status', 'lunas')], 'pokok')
             ->withSum(['angsurans as paid_total' => fn (Builder $query) => $query->where('status', 'lunas')], 'total')
             ->withCount(['angsurans as unpaid_count' => fn (Builder $query) => $query->where('status', '!=', 'lunas')])
-            ->withCount(['angsurans as overdue_count' => fn (Builder $query) => $query->where('status', '!=', 'lunas')->where('jatuh_tempo', '<', today()->toDateString())]);
+            ->withCount(['angsurans as overdue_count' => fn (Builder $query) => $query->where('status', '!=', 'lunas')->where('jatuh_tempo', '<', today(config('filament.admin_timezone'))->startOfMonth()->toDateString())]);
     }
 
     /** @return LengthAwarePaginator<int, array<string, mixed>> */
@@ -164,9 +164,9 @@ class MemberOverview
         $result = $this->loanRow($loan);
         $result['schedule'] = $loan->angsurans->map(fn ($installment): array => [
             'number' => $installment->angsuran_ke,
-            'due_date' => $installment->jatuh_tempo->locale('id')->translatedFormat('j F Y'),
+            'period' => $installment->jatuh_tempo->locale('id')->translatedFormat('F Y'),
             'principal' => $installment->pokok, 'interest' => $installment->bunga, 'total' => $installment->total,
-            'status' => $installment->status === 'lunas' ? 'Lunas' : ($installment->jatuh_tempo->lt(today()) ? 'Tunggak' : 'Belum'),
+            'status' => $installment->status === 'lunas' ? 'Lunas' : ($installment->jatuh_tempo->lt(today(config('filament.admin_timezone'))->startOfMonth()) ? 'Tunggak' : 'Belum'),
             'paid_date' => $installment->tanggal_bayar?->locale('id')->translatedFormat('j F Y') ?? '-',
         ])->all();
         $result['akad_available'] = $loan->dokumen_akad_path !== null && Storage::disk('local')->exists($loan->dokumen_akad_path);

@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\Produk;
 use App\Models\Anggota;
+use App\Models\Produk;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -31,7 +31,7 @@ class CartPageTest extends TestCase
 
     public function test_guest_adding_product_is_redirected_to_login_with_product_queued_for_cart(): void
     {
-        $product = Produk::create(['nama' => 'Produk pilihan', 'harga' => 1250, 'aktif' => true]);
+        $product = Produk::create(['nama' => 'Produk pilihan', 'harga' => 1250, 'aktif' => true, 'stok' => 10]);
 
         $this->from('/produk')->post('/keranjang/tambah', ['product_id' => $product->id, 'quantity' => 2])
             ->assertRedirect('/login')
@@ -45,7 +45,7 @@ class CartPageTest extends TestCase
 
     public function test_pending_guest_product_is_exposed_once_to_authenticated_member_cart(): void
     {
-        $product = Produk::create(['nama' => 'Produk pilihan', 'harga' => 1250, 'aktif' => true]);
+        $product = Produk::create(['nama' => 'Produk pilihan', 'harga' => 1250, 'aktif' => true, 'stok' => 10]);
         $member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
         $pending = ['id' => $product->id, 'qty' => 3];
 

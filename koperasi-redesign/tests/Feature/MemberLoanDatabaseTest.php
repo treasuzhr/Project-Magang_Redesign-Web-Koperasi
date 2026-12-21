@@ -86,7 +86,7 @@ class MemberLoanDatabaseTest extends TestCase
         $this->travelTo(now()->setDate(2025, 5, 15)->startOfDay());
         $member = $this->member();
         $loan = $this->loan($member, 'berjalan', 'usipa_khusus', ['metode_bayar' => 'tunjangan_kinerja']);
-        $this->installment($loan, 3, '2025-05-15');
+        $this->installment($loan, 3, '2025-05-01');
         $this->installment($loan, 1, '2025-03-15', 'lunas');
         $this->installment($loan, 4, '2025-06-15');
         $this->installment($loan, 2, '2025-04-15');
@@ -101,6 +101,7 @@ class MemberLoanDatabaseTest extends TestCase
         $this->assertSame(1, $data['overdue_count']);
         $this->assertSame([1, 2, 3, 4], array_column($data['schedule'], 'number'));
         $this->assertSame(['Lunas', 'Tunggak', 'Belum', 'Belum'], array_column($data['schedule'], 'status'));
+        $this->assertSame(['Maret 2025', 'April 2025', 'Mei 2025', 'Juni 2025'], array_column($data['schedule'], 'period'));
         $this->assertSame([100000], array_values(array_unique(array_column($data['schedule'], 'principal'))));
         $this->assertSame([10000], array_values(array_unique(array_column($data['schedule'], 'interest'))));
         $this->assertSame('-', $data['schedule'][1]['paid_date']);

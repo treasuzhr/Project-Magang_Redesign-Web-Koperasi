@@ -53,7 +53,7 @@ class AdminCatalogTest extends TestCase
 
     private function admin(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'admin', 'must_change_password' => false]));
+        $this->actingAs(User::factory()->create(['role' => 'admin_market', 'must_change_password' => false]));
     }
 
     private function category(): Kategori
@@ -542,7 +542,7 @@ class AdminCatalogTest extends TestCase
         $loans->disburse($loan);
         $this->actingAs($this->loanOfficer('juru_bayar'));
         $loans->markPaid($loan, [$loan->angsurans()->firstOrFail()->id], today()->toDateString());
-        $this->actingAs($admin);
+        $this->admin();
         $order = $first->anggota->pesanans()->where('status', 'baru')->firstOrFail();
         foreach (['diproses', 'siap', 'selesai'] as $target) {
             app(AdminOrders::class)->transition($order, $target);

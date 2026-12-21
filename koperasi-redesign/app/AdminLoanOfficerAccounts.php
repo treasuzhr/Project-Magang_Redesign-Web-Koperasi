@@ -126,7 +126,7 @@ class AdminLoanOfficerAccounts
         abort_unless(auth()->user()?->role === 'admin', 403);
 
         $officer = User::query()->lockForUpdate()->findOrFail($record->id);
-        abort_unless(in_array($officer->role, User::LOAN_OFFICER_ROLES, true), 403);
+        abort_unless(in_array($officer->role, User::STAFF_ACCOUNT_ROLES, true), 403);
 
         return $officer;
     }
@@ -142,7 +142,7 @@ class AdminLoanOfficerAccounts
         $data = Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'nip' => ['required', 'string', 'max:255', Rule::unique('users', 'nip')->ignore($officer?->id)],
-            'role' => ['required', Rule::in(User::LOAN_OFFICER_ROLES)],
+            'role' => ['required', Rule::in(User::STAFF_ACCOUNT_ROLES)],
             'unit_pinjaman_id' => ['exclude_unless:role,kepala_unit', 'required', 'integer',
                 Rule::exists('pinjaman_jenis', 'id')->whereIn('kode', PinjamanJenis::KODE)],
         ], [

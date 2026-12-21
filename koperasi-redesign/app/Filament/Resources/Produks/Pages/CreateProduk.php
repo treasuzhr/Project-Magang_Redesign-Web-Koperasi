@@ -12,6 +12,12 @@ class CreateProduk extends CreateRecord
 {
     protected static string $resource = ProdukResource::class;
 
+    protected function authorizeAccess(): void
+    {
+        abort_unless(ProdukResource::canCreate(), 403);
+        parent::authorizeAccess();
+    }
+
     protected function handleRecordCreation(array $data): Model
     {
         return app(AdminCatalog::class)->saveProduct($data);

@@ -22,7 +22,7 @@
         $summaryColumns = [['key' => 'label', 'label' => 'Informasi'], ['key' => 'value', 'label' => 'Rincian']];
         $scheduleColumns = [
             ['key' => 'number', 'label' => 'Ke'],
-            ['key' => 'due_date', 'label' => 'Jatuh tempo'],
+            ['key' => 'period', 'label' => 'Periode angsuran'],
             ['key' => 'principal', 'label' => 'Pokok', 'format' => 'currency', 'align' => 'right'],
             ['key' => 'interest', 'label' => 'Bunga', 'format' => 'currency', 'align' => 'right'],
             ['key' => 'total', 'label' => 'Total', 'format' => 'currency', 'align' => 'right'],

@@ -25,7 +25,19 @@ class User extends Authenticatable implements FilamentUser
 
     public const LOAN_OFFICER_ROLES = ['juru_bayar', 'kepala_unit', 'ketua_primkop'];
 
-    public const ROLES = ['anggota', 'admin', ...self::LOAN_OFFICER_ROLES];
+    public const STAFF_ACCOUNT_ROLES = [...self::LOAN_OFFICER_ROLES, 'admin_market'];
+
+    public const ROLES = ['anggota', 'admin', ...self::STAFF_ACCOUNT_ROLES];
+
+    public function isMarketAdmin(): bool
+    {
+        return $this->role === 'admin_market' && $this->loan_officer_disabled_at === null;
+    }
+
+    public function isStoreUnitHead(): bool
+    {
+        return $this->role === 'kepala_unit' && $this->isLoanOfficer() && $this->loanUnit?->kode === 'toko';
+    }
 
     public function isLoanOfficer(): bool
     {
@@ -36,7 +48,7 @@ class User extends Authenticatable implements FilamentUser
 
     public function hasStaffAccess(): bool
     {
-        return $this->role === 'admin' || $this->isLoanOfficer();
+        return $this->role === 'admin' || $this->isLoanOfficer() || $this->isMarketAdmin();
     }
 
     public function isSavingsUnitHead(): bool

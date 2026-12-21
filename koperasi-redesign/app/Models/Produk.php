@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['kategori_id', 'nama', 'harga', 'aktif', 'foto', 'deskripsi'])]
+#[Fillable(['kategori_id', 'nama', 'harga', 'aktif', 'foto', 'deskripsi', 'stok'])]
 class Produk extends Model
 {
     use Concerns\DeletesUploadedPhoto;
@@ -24,6 +24,7 @@ class Produk extends Model
     {
         return [
             'harga' => 'integer',
+            'stok' => 'integer',
             'aktif' => 'boolean',
         ];
     }

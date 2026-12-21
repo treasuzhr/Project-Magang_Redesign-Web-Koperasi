@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CartController extends Controller
@@ -37,7 +38,12 @@ class CartController extends Controller
             'quantity.min' => 'Jumlah produk minimal 1.',
             'quantity.max' => 'Jumlah produk maksimal 99.',
         ]);
-        Produk::query()->where('aktif', true)->findOrFail($data['product_id']);
+        $product = Produk::query()->where('aktif', true)->findOrFail($data['product_id']);
+        if ($data['quantity'] > $product->stok) {
+            throw ValidationException::withMessages([
+                'quantity' => $product->stok > 0 ? 'Jumlah melebihi stok tersedia.' : 'Stok produk habis.',
+            ]);
+        }
         $request->session()->put('cart.pending_addition', [
             'id' => (int) $data['product_id'],
             'qty' => (int) $data['quantity'],

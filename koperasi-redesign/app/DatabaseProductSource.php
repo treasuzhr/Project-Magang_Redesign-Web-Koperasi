@@ -36,7 +36,7 @@ class DatabaseProductSource implements ProductSource
 
         return ['id' => $product->id, 'slug' => $slug, 'url' => route('products.show', $slug),
             'name' => $product->nama, 'display_name' => ProductDisplayName::format($product->nama),
-            'price' => $product->harga, 'category' => $product->kategori?->slug, 'category_label' => $product->kategori?->nama,
+            'price' => $product->harga, 'stock' => (int) $product->stok, 'category' => $product->kategori?->slug, 'category_label' => $product->kategori?->nama,
             'image' => $this->images->resolve($product->foto), 'description' => $product->deskripsi];
     }
 

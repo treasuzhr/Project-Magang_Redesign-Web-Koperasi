@@ -51,19 +51,24 @@ class KategoriResource extends AdminResource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
 
+    public static function canViewAny(): bool
+    {
+        return parent::canViewAny() || (auth()->user()?->isMarketAdmin() ?? false);
+    }
+
     public static function canCreate(): bool
     {
-        return static::canViewAny();
+        return auth()->user()?->isMarketAdmin() ?? false;
     }
 
     public static function canEdit(Model $record): bool
     {
-        return static::canViewAny();
+        return auth()->user()?->isMarketAdmin() ?? false;
     }
 
     public static function canDelete(Model $record): bool
     {
-        return static::canViewAny() && ((int) ($record->produks_count ?? $record->produks()->count()) === 0);
+        return auth()->user()?->isMarketAdmin() && ((int) ($record->produks_count ?? $record->produks()->count()) === 0);
     }
 
     public static function form(Schema $schema): Schema
@@ -223,7 +228,7 @@ class KategoriResource extends AdminResource
 
     public static function deletionAction(): DeleteAction
     {
-        return DeleteAction::make()->label('Hapus')->disabled(fn (Kategori $record): bool => ! static::canDelete($record))->tooltip(fn (Kategori $record): ?string => ($count = (int) ($record->produks_count ?? $record->produks()->count())) > 0 ? 'Masih punya '.$count.' produk' : null)->authorize(fn (Kategori $record): bool => static::canViewAny())->using(function (Kategori $record): bool {
+        return DeleteAction::make()->label('Hapus')->disabled(fn (Kategori $record): bool => ! static::canDelete($record))->tooltip(fn (Kategori $record): ?string => ($count = (int) ($record->produks_count ?? $record->produks()->count())) > 0 ? 'Masih punya '.$count.' produk' : null)->authorize(fn (): bool => static::canCreate())->using(function (Kategori $record): bool {
             app(AdminCatalog::class)->deleteCategory($record);
 
             return true;
@@ -233,14 +238,14 @@ class KategoriResource extends AdminResource
     public static function table(Table $table): Table
     {
         return $table->columns([ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Kategori $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44)->toggleable(), TextColumn::make('nama')->label('Nama')->searchable()->toggleable(), TextColumn::make('slug')->label('Slug')->toggleable(isToggledHiddenByDefault: true), TextColumn::make('produks_count')->label('Jumlah produk')->toggleable()])->recordActions([
-            EditAction::make()->label('Ubah'),
+            EditAction::make()->label('Ubah')->authorize(fn (Model $record): bool => static::canEdit($record)),
             ActionGroup::make([
                 static::deletionAction(),
-                Action::make('mergeCategory')->label('Gabungkan ke kategori lain')->requiresConfirmation()
+                Action::make('mergeCategory')->authorize(fn (): bool => static::canCreate())->label('Gabungkan ke kategori lain')->requiresConfirmation()
                     ->modalDescription(fn (Kategori $record): string => 'Sebanyak '.$record->produks()->count().' produk akan dipindah dan kategori asal dihapus.')
                     ->schema([Select::make('kategori_id')->label('Kategori tujuan')->options(fn (Kategori $record): array => Kategori::query()->whereKeyNot($record->id)->orderBy('nama')->pluck('nama', 'id')->all())->required()->rules(fn (Kategori $record): array => ['exists:kategoris,id', Rule::notIn([$record->id])])])
                     ->action(fn (Kategori $record, array $data): int => app(AdminCatalog::class)->mergeCategory($record, $data['kategori_id']))->successNotificationTitle('Kategori digabungkan'),
-            ])->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
+            ])->visible(fn (): bool => static::canCreate())->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
         ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultPaginationPageOption(25)
             ->searchPlaceholder('Cari nama kategori')
             ->emptyStateHeading('Belum ada kategori')

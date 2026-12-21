@@ -30,14 +30,21 @@ class Checkout
             }
             $total = 0;
             foreach ($items as $item) {
-                $total += $products[$item['id']]->harga * (int) $item['qty'];
+                $product = $products[$item['id']];
+                if ($item['qty'] > $product->stok) {
+                    throw ValidationException::withMessages(['items' => $product->stok > 0
+                        ? "Stok {$product->nama} tersisa {$product->stok}. Kurangi jumlah di keranjang."
+                        : "Stok {$product->nama} habis. Hapus produk dari keranjang."]);
+                }
+                $total += $product->harga * (int) $item['qty'];
             }
             $order = $member->pesanans()->create([
                 'kode' => 'PSN-'.now()->format('Ymd').'-'.Str::upper(Str::random(10)),
-                'status' => 'baru', 'total' => $total, 'metode_bayar' => null, 'catatan' => $note, 'tanggal' => now(),
+                'status' => 'baru', 'stok_dikurangi' => true, 'total' => $total, 'metode_bayar' => null, 'catatan' => $note, 'tanggal' => now(),
             ]);
             foreach ($items as $item) {
                 $product = $products[$item['id']];
+                $product->decrement('stok', (int) $item['qty']);
                 $order->items()->create(['produk_id' => $product->id, 'nama' => $product->nama, 'harga' => $product->harga,
                     'qty' => (int) $item['qty'], 'subtotal' => $product->harga * (int) $item['qty']]);
             }

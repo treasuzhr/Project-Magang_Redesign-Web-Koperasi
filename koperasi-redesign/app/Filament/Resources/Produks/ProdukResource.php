@@ -59,19 +59,24 @@ class ProdukResource extends AdminResource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
 
+    public static function canViewAny(): bool
+    {
+        return parent::canViewAny() || (auth()->user()?->isMarketAdmin() ?? false);
+    }
+
     public static function canCreate(): bool
     {
-        return static::canViewAny();
+        return auth()->user()?->isMarketAdmin() ?? false;
     }
 
     public static function canEdit(Model $record): bool
     {
-        return static::canViewAny();
+        return auth()->user()?->isMarketAdmin() ?? false;
     }
 
     public static function canDelete(Model $record): bool
     {
-        return static::canViewAny() && ! static::hasOrders($record);
+        return auth()->user()?->isMarketAdmin() && ! static::hasOrders($record);
     }
 
     private static function hasOrders(Produk $record): bool
@@ -92,6 +97,10 @@ class ProdukResource extends AdminResource
                         Select::make('kategori_id')->label('Kategori')->relationship('kategori', 'nama')->searchable()->preload()->nullable(),
                         TextInput::make('harga')->label('Harga (Rp)')->numeric()->step(1)->minValue(0)->maxValue(PHP_INT_MAX)->rules(['integer'])->required(),
                     ]),
+                    TextInput::make('stok')->label($isEditing ? 'Stok baru' : 'Stok')->integer()
+                        ->minValue(0)->maxValue(2147483647)->default(0)->required(! $isEditing)
+                        ->formatStateUsing(fn (mixed $state): mixed => $isEditing ? null : ($state ?? 0))
+                        ->helperText(fn (?Produk $record): ?string => $record ? "Stok tersedia {$record->stok}. Kosongkan jika stok tidak diubah." : null),
                     Textarea::make('deskripsi')->label('Deskripsi')->maxLength(2000)->rows(4)
                         ->helperText('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.')
                         ->extraAttributes(['class' => 'produk-description-input'])
@@ -200,21 +209,22 @@ class ProdukResource extends AdminResource
             ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Produk $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44),
             TextColumn::make('nama')->label('Nama')->searchable()->sortable()
                 ->description(fn (Produk $record): string => 'Terjual '.number_format($record->units_sold ?? 0, 0, ',', '.')),
-            SelectColumn::make('kategori_id')->label('Kategori')->options(fn (): array => Kategori::query()->orderBy('nama')->pluck('nama', 'id')->all())->selectablePlaceholder(false)->rules(['required', 'integer', 'exists:kategoris,id'])->disabled(fn (): bool => ! static::canViewAny())->updateStateUsing(function (Produk $record, mixed $state): mixed {
+            SelectColumn::make('kategori_id')->label('Kategori')->options(fn (): array => Kategori::query()->orderBy('nama')->pluck('nama', 'id')->all())->selectablePlaceholder(false)->rules(['required', 'integer', 'exists:kategoris,id'])->disabled(fn (): bool => ! static::canCreate())->updateStateUsing(function (Produk $record, mixed $state): mixed {
                 app(AdminCatalog::class)->moveProducts([$record->id], $state);
                 Notification::make()->title('Kategori diperbarui')->success()->send();
 
                 return $state;
             }),
             TextColumn::make('harga')->label('Harga')->alignEnd()->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.'))->sortable(),
-            ToggleColumn::make('aktif')->label('Aktif')->disabled(fn (): bool => ! static::canViewAny())->updateStateUsing(fn (Produk $record, bool $state): bool => app(AdminCatalog::class)->setActive($record, $state)),
+            TextColumn::make('stok')->label('Stok tersedia')->sortable()->alignEnd(),
+            ToggleColumn::make('aktif')->label('Aktif')->disabled(fn (): bool => ! static::canCreate())->updateStateUsing(fn (Produk $record, bool $state): bool => app(AdminCatalog::class)->setActive($record, $state)),
         ])->filters([
             SelectFilter::make('kategori_id')->label('Kategori')->relationship('kategori', 'nama'),
             TernaryFilter::make('aktif')->label('Aktif')->trueLabel('Aktif')->falseLabel('Nonaktif'),
             Filter::make('tanpa_foto')->label('Tanpa foto')
                 ->query(fn (Builder $query): Builder => $query->where(fn (Builder $q): Builder => $q->whereNull('foto')->orWhere('foto', ''))),
         ])->recordActions([
-            EditAction::make()->label('Ubah'),
+            EditAction::make()->label('Ubah')->authorize(fn (Model $record): bool => static::canEdit($record)),
             ActionGroup::make([
                 DeleteAction::make()->label('Hapus')->authorize(fn (Produk $record): bool => static::canDelete($record))
                     ->modalDescription('Produk ini akan dihapus dari katalog.')
@@ -223,7 +233,7 @@ class ProdukResource extends AdminResource
             ])
                 ->icon(Heroicon::OutlinedEllipsisVertical)->tooltip('Aksi lainnya'),
         ])->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')
-            ->selectCurrentPageOnly(false)->toolbarActions([BulkAction::make('moveCategory')->label('Pindahkan kategori')->schema([
+            ->selectCurrentPageOnly(false)->toolbarActions([BulkAction::make('moveCategory')->authorize(fn (): bool => static::canCreate())->label('Pindahkan kategori')->schema([
                 Select::make('kategori_id')->label('Kategori tujuan')->options(fn (): array => Kategori::query()->orderBy('nama')->pluck('nama', 'id')->all())->required()->rules(['exists:kategoris,id'])->searchable(),
             ])->action(function (Collection $records, array $data): void {
                 app(AdminCatalog::class)->moveProducts($records->modelKeys(), $data['kategori_id']);

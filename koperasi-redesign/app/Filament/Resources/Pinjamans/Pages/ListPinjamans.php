@@ -30,7 +30,9 @@ class ListPinjamans extends ListRecords
     public function getHeader(): ?View
     {
         return auth()->user()?->isLoanOfficer()
-            ? view('filament.admin.payroll-page-header', ['title' => 'Daftar', 'accent' => 'pinjaman'])
+            ? view('filament.admin.payroll-page-header', auth()->user()->role === 'ketua_primkop'
+                ? ['title' => 'Persetujuan', 'accent' => 'USIPA Khusus']
+                : ['title' => 'Daftar', 'accent' => 'pinjaman'])
             : parent::getHeader();
     }
 
@@ -89,6 +91,22 @@ class ListPinjamans extends ListRecords
 
     public function getTabs(): array
     {
+        if (auth()->user()?->role === 'ketua_primkop') {
+            $pendingApproval = fn (Builder $query): Builder => $query
+                ->where('status', 'diajukan')
+                ->whereNotNull('diperiksa_pada')
+                ->whereNotNull('disetujui_unit_pada');
+
+            return [
+                'menunggu_ketua' => Tab::make('Menunggu persetujuan')
+                    ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                    ->badge($pendingApproval(PinjamanResource::getEloquentQuery())->count())
+                    ->badgeColor('warning')
+                    ->modifyQueryUsing($pendingApproval),
+                'semua' => Tab::make('Semua USIPA Khusus')->icon(Heroicon::OutlinedQueueList),
+            ];
+        }
+
         $counts = PinjamanResource::getEloquentQuery()->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status')->all();
         $tabs = [];
         if (auth()->user()?->role === 'juru_bayar') {

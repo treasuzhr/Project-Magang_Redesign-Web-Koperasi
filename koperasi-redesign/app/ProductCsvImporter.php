@@ -19,7 +19,7 @@ class ProductCsvImporter
     /** @return array{created: int, updated: int, skipped: int, errors: array<int, array{row: int, reason: string}>} */
     public function import(string $path): array
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(auth()->user()?->isMarketAdmin(), 403);
         if (! is_file($path) || ! is_readable($path)) {
             throw ValidationException::withMessages(['csv' => 'File CSV tidak dapat dibaca.']);
         }

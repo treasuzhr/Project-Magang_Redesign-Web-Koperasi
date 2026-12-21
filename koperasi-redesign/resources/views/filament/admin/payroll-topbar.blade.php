@@ -1,4 +1,6 @@
 @php
+    use App\Filament\Pages\MonitoringKetua;
+    use App\Filament\Pages\MonitoringMart;
     use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
     use App\Filament\Resources\Pinjamans\PinjamanResource;
     use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
@@ -23,6 +25,32 @@
                         {{ $label }}
                     </x-filament::button>
                 @endforeach
+            </div>
+        @endif
+
+        @if (auth()->user()?->isStoreUnitHead())
+            <div class="order-last flex w-full flex-wrap items-center gap-2 sm:order-none sm:w-auto">
+                @php($monitoring = request()->routeIs('filament.admin.pages.monitoring-mart'))
+                @php($loans = request()->routeIs(PinjamanResource::getRouteBaseName().'.*'))
+                <x-filament::button tag="a" :color="$loans ? 'primary' : 'gray'" :href="PinjamanResource::getUrl('index')" :aria-current="$loans ? 'page' : null">
+                    Pinjaman
+                </x-filament::button>
+                <x-filament::button tag="a" :color="$monitoring ? 'primary' : 'gray'" :href="MonitoringMart::getUrl()" :aria-current="$monitoring ? 'page' : null">
+                    Monitoring Mart
+                </x-filament::button>
+            </div>
+        @endif
+
+        @if (MonitoringKetua::canAccess())
+            <div class="order-last flex w-full flex-wrap items-center gap-2 sm:order-none sm:w-auto">
+                @php($monitoring = request()->routeIs('filament.admin.pages.monitoring-ketua'))
+                @php($approvals = request()->routeIs(PinjamanResource::getRouteBaseName().'.*'))
+                <x-filament::button tag="a" :color="$monitoring ? 'primary' : 'gray'" :href="MonitoringKetua::getUrl()" :aria-current="$monitoring ? 'page' : null">
+                    Monitoring
+                </x-filament::button>
+                <x-filament::button tag="a" :color="$approvals ? 'primary' : 'gray'" :href="PinjamanResource::getUrl('index')" :aria-current="$approvals ? 'page' : null">
+                    Persetujuan USIPA Khusus
+                </x-filament::button>
             </div>
         @endif
 

@@ -41,18 +41,19 @@ class AkunPetugasResource extends AdminResource
 
     private const ROLE_LABELS = [
         'juru_bayar' => 'Juru Bayar',
+        'admin_market' => 'Admin Market',
         'kepala_unit' => 'Kanit',
         'ketua_primkop' => 'Ketua Primkop',
     ];
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->whereIn('role', User::LOAN_OFFICER_ROLES)->with('loanUnit');
+        return parent::getEloquentQuery()->whereIn('role', User::STAFF_ACCOUNT_ROLES)->with('loanUnit');
     }
 
     public static function canView(Model $record): bool
     {
-        return static::canViewAny() && in_array($record->role, User::LOAN_OFFICER_ROLES, true);
+        return static::canViewAny() && in_array($record->role, User::STAFF_ACCOUNT_ROLES, true);
     }
 
     public static function canEdit(Model $record): bool
@@ -95,7 +96,7 @@ class AkunPetugasResource extends AdminResource
                 : self::ROLE_LABELS[$state]),
             TextColumn::make('loanUnit.nama')->label('Unit')->placeholder('—'),
             TextColumn::make('status_akun')->label('Status')->badge()
-                ->state(fn (User $record): string => $record->isLoanOfficer() ? 'Aktif' : 'Nonaktif')
+                ->state(fn (User $record): string => ($record->isLoanOfficer() || $record->isMarketAdmin()) ? 'Aktif' : 'Nonaktif')
                 ->color(fn (string $state): string => $state === 'Aktif' ? 'success' : 'gray'),
         ])->defaultSort('name')->filters([
             SelectFilter::make('role')->label('Peran')->options(self::ROLE_LABELS),

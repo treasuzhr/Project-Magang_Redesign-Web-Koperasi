@@ -9,9 +9,14 @@ use Illuminate\Database\Eloquent\Builder;
 
 class LoanWorkflow
 {
+    public static function canAccess(?User $user): bool
+    {
+        return $user?->role === 'admin' || ($user?->isLoanOfficer() ?? false);
+    }
+
     public static function visibleTo(Builder $query, ?User $user): Builder
     {
-        if (! $user?->hasStaffAccess()) {
+        if (! self::canAccess($user)) {
             return $query->whereRaw('1 = 0');
         }
 
@@ -25,7 +30,7 @@ class LoanWorkflow
 
     public static function canView(Pinjaman $loan, ?User $user): bool
     {
-        if (! $user?->hasStaffAccess()) {
+        if (! self::canAccess($user)) {
             return false;
         }
 

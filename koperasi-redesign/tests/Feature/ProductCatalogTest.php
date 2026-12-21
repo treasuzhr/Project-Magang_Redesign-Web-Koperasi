@@ -21,7 +21,7 @@ class ProductCatalogTest extends TestCase
             Kategori::create(['nama' => $category['name'], 'slug' => $category['slug']]);
         }
         foreach (config('product_catalog.samples') as $product) {
-            Produk::create(['nama' => $product['name'], 'harga' => $product['price'], 'kategori_id' => Kategori::where('slug', $product['category'])->value('id'), 'aktif' => true]);
+            Produk::create(['nama' => $product['name'], 'harga' => $product['price'], 'kategori_id' => Kategori::where('slug', $product['category'])->value('id'), 'aktif' => true, 'stok' => 10]);
         }
     }
 

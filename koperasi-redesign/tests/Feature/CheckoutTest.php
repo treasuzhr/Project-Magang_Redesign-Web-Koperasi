@@ -29,8 +29,8 @@ class CheckoutTest extends TestCase
     {
         parent::setUp();
         $this->member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
-        $this->first = Produk::create(['nama' => 'Produk A', 'harga' => 7000, 'aktif' => true]);
-        $this->second = Produk::create(['nama' => 'Produk B', 'harga' => 2000, 'aktif' => true]);
+        $this->first = Produk::create(['nama' => 'Produk A', 'harga' => 7000, 'aktif' => true, 'stok' => 10]);
+        $this->second = Produk::create(['nama' => 'Produk B', 'harga' => 2000, 'aktif' => true, 'stok' => 10]);
         $this->token = str_repeat('a', 40);
         $this->actingAs($this->member->user)->withSession(['checkout.token' => $this->token]);
     }
@@ -75,6 +75,29 @@ class CheckoutTest extends TestCase
         $this->assertSame($one->headers->get('Location'), $two->headers->get('Location'));
         $this->assertDatabaseCount('pesanans', 1);
         $this->assertDatabaseCount('pesanan_items', 2);
+        $this->assertSame(8, $this->first->fresh()->stok);
+        $this->assertSame(7, $this->second->fresh()->stok);
+    }
+
+    public function test_checkout_rejects_excess_quantity_and_cancellation_releases_stock_once(): void
+    {
+        $this->second->update(['stok' => 2]);
+        $this->post('/checkout', $this->payload())->assertSessionHasErrors('items');
+        $this->assertDatabaseCount('pesanans', 0);
+        $this->assertSame(10, $this->first->fresh()->stok);
+        $this->assertSame(2, $this->second->fresh()->stok);
+
+        $this->second->update(['stok' => 3]);
+        $this->post('/checkout', $this->payload())->assertRedirect();
+        $order = Pesanan::sole();
+        $this->assertSame(0, $this->second->fresh()->stok);
+        $this->get(route('products.show', $this->second->id))->assertOk()->assertSee('Stok habis')->assertDontSee('data-add-product', false);
+
+        $cancelUrl = route('anggota.pesanan.cancel', $order->id);
+        $this->post($cancelUrl)->assertSessionHasNoErrors();
+        $this->post($cancelUrl)->assertSessionHasErrors('status');
+        $this->assertSame(10, $this->first->fresh()->stok);
+        $this->assertSame(3, $this->second->fresh()->stok);
     }
 
     public function test_nonexistent_or_inactive_products_and_invalid_quantities_are_rejected(): void
@@ -109,6 +132,8 @@ class CheckoutTest extends TestCase
         }
         $this->assertDatabaseCount('pesanans', 0);
         $this->assertDatabaseCount('pesanan_items', 0);
+        $this->assertSame(10, $this->first->fresh()->stok);
+        $this->assertSame(10, $this->second->fresh()->stok);
     }
 
     public function test_guest_login_returns_to_checkout_and_admin_and_inactive_members_are_denied(): void
@@ -160,7 +185,7 @@ class CheckoutTest extends TestCase
         for ($i = 0; $i < 10; $i++) {
             $this->postJson('/checkout', [])->assertUnprocessable();
         }
-        $this->postJson('/checkout',[])->assertStatus(429);
-        $this->assertDatabaseCount('pesanans',0);
+        $this->postJson('/checkout', [])->assertStatus(429);
+        $this->assertDatabaseCount('pesanans', 0);
     }
 }

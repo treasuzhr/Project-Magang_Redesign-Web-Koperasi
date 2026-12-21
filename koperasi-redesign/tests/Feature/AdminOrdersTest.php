@@ -30,7 +30,7 @@ class AdminOrdersTest extends TestCase
 
     private function admin(): User
     {
-        $user = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
+        $user = User::factory()->create(['role' => 'admin_market', 'must_change_password' => false]);
         $this->actingAs($user);
 
         return $user;
@@ -155,6 +155,26 @@ class AdminOrdersTest extends TestCase
 
         $this->assertSame('2026-02-01 20:30:00', $order->refresh()->getRawOriginal('tanggal'));
         $this->assertSame('2026-02-02 02:15:00', $order->getRawOriginal('selesai_pada'));
+    }
+
+    public function test_market_access_is_separate_from_system_admin_and_store_head_monitoring(): void
+    {
+        $market = User::factory()->create(['role' => 'admin_market', 'must_change_password' => false]);
+        $this->actingAs($market)->get('/admin/monitoring-mart')->assertOk()->assertSee('Stok tersedia');
+        $this->get('/admin/produk/create')->assertOk();
+        $this->get('/admin/akun-petugas')->assertForbidden();
+        $this->get('/admin/pinjaman')->assertForbidden();
+
+        $systemAdmin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
+        $this->actingAs($systemAdmin)->get('/admin/produk')->assertOk();
+        $this->get('/admin/produk/create')->assertForbidden();
+        $this->assertSame([], PesananResource::workflowActions());
+
+        $this->actingAs($this->loanUnitHead('toko'))->get('/admin/monitoring-mart')->assertOk()->assertSee('Monitoring Mart');
+        $this->get('/admin/produk')->assertForbidden();
+        $this->get('/admin/pesanan')->assertForbidden();
+
+        $this->actingAs($this->loanUnitHead())->get('/admin/monitoring-mart')->assertForbidden();
     }
 
     public function test_members_and_guests_cannot_access_order_administration(): void

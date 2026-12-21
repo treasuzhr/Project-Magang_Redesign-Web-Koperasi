@@ -41,10 +41,10 @@ if (page) {
         try {
             const data = await loadCatalog(ids, refresh);
             if (revision !== current) return;
-            const available = new Set(data.products.map(product => product.id));
+            const available = new Map(data.products.map(product => [product.id, product.stock]));
             if (addition) {
                 pendingProduct = null;
-                pendingAdditionError = !available.has(addition.id);
+                pendingAdditionError = (available.get(addition.id) ?? 0) < (cart.get(addition.id)?.qty ?? 0) + addition.qty;
                 if (!pendingAdditionError) {
                     const previous = cart.get(addition.id)?.qty ?? 0;
                     cart.set(addition.id, { qty: Math.min(MAX_QUANTITY, previous + addition.qty) });
@@ -72,14 +72,19 @@ if (page) {
             }
             let total = 0;
             let count = 0;
+            let exceedsStock = false;
             page.querySelectorAll('[data-cart-item]').forEach(row => {
-                const qty = cleaned.get(Number(row.dataset.id)).qty;
+                const id = Number(row.dataset.id);
+                const qty = cleaned.get(id).qty;
+                const stock = available.get(id);
+                exceedsStock ||= qty > stock;
+                row.querySelector('[data-cart-stock]').textContent = stock === 0 ? 'Stok habis' : "Stok tersedia " + stock;
                 row.hidden = false;
                 const subtotal = Number(row.dataset.price) * qty;
                 count += qty; total += subtotal;
                 row.querySelector('[data-cart-quantity]').textContent = qty;
                 row.querySelector('[data-cart-subtotal]').textContent = money(subtotal);
-                row.querySelector('[data-cart-change="1"]').disabled = qty >= MAX_QUANTITY;
+                row.querySelector('[data-cart-change="1"]').disabled = qty >= Math.min(MAX_QUANTITY, stock);
             });
             page.querySelector('[data-cart-empty]').hidden = cleaned.size > 0;
             page.querySelector('[data-cart-filled]').hidden = cleaned.size === 0;
@@ -97,7 +102,11 @@ if (page) {
                     }
                 });
             }
-            if (button) button.disabled = !cleaned.size;
+            if (exceedsStock) {
+                errorNotice.textContent = 'Stok berubah. Kurangi jumlah atau hapus produk yang stoknya habis.';
+                errorNotice.hidden = false;
+            }
+            if (button) button.disabled = !cleaned.size || exceedsStock;
         } catch (error) {
             if (error.name !== 'AbortError' && current === revision) {
                 if (addition) {
@@ -116,7 +125,7 @@ if (page) {
         const control = event.target.closest('[data-cart-change], [data-cart-remove]');
         if (!control) return;
         const row = control.closest('[data-cart-item]'); const id = Number(row.dataset.id);
-        const cart = readCart(); const item = cart.get(id); if (!item) return;
+        const cart = readCart(); const item = cart.get(id); if (!item || control.disabled) return;
         const qty = control.hasAttribute('data-cart-remove') ? 0 : Math.max(0, Math.min(MAX_QUANTITY, item.qty + Number(control.dataset.cartChange)));
         if (qty) cart.set(id, { qty }); else cart.delete(id);
         page.querySelector('[data-storage-notice]').hidden = saveCart(cart);

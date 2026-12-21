@@ -34,6 +34,11 @@ class PesananResource extends AdminResource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingBag;
 
+    public static function canViewAny(): bool
+    {
+        return parent::canViewAny() || (auth()->user()?->isMarketAdmin() ?? false);
+    }
+
     public static function statusLabel(string $status): string
     {
         return $status === 'siap' ? 'Siap diambil' : ucfirst($status);
@@ -46,6 +51,10 @@ class PesananResource extends AdminResource
 
     public static function workflowActions(): array
     {
+        if (! auth()->user()?->isMarketAdmin()) {
+            return [];
+        }
+
         $actions = [];
         foreach (['diproses' => 'Proses', 'siap' => 'Siap diambil', 'selesai' => 'Selesaikan', 'batal' => 'Batalkan'] as $target => $label) {
             $actions[] = Action::make($target)->label($label)->requiresConfirmation()->color($target === 'batal' ? 'danger' : 'primary')

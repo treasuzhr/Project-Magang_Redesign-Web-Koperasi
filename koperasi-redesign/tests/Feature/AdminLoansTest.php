@@ -8,11 +8,16 @@ use App\Filament\Resources\Pinjamans\Pages\ListPinjamans;
 use App\Filament\Resources\Pinjamans\Pages\ViewPinjaman;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
 use App\Filament\Resources\Pinjamans\RelationManagers\AngsuransRelationManager;
+use App\Http\Controllers\AuthController;
 use App\LoanSimulator;
 use App\MemberOverview;
 use App\Models\Anggota;
+use App\Models\PengajuanTarikSimpanan;
+use App\Models\Pengurus;
 use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
+use App\Models\ShuPeriode;
+use App\Models\SimpananTransaksi;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
@@ -445,7 +450,9 @@ class AdminLoansTest extends TestCase
 
         $this->actingAs($chair);
         $this->assertInvalid(fn () => $service->approve($special), 'status');
-        Livewire::test(ListPinjamans::class)->assertCanSeeTableRecords([$special])->assertCanNotSeeTableRecords([$ordinary]);
+        Livewire::test(ListPinjamans::class)->assertSet('activeTab', 'menunggu_ketua')
+            ->assertCanNotSeeTableRecords([$ordinary, $special])
+            ->set('activeTab', 'semua')->assertCanSeeTableRecords([$special])->assertCanNotSeeTableRecords([$ordinary]);
 
         $this->actingAs($payer);
         $this->get('/admin/pinjaman')->assertOk();
@@ -478,6 +485,7 @@ class AdminLoansTest extends TestCase
         Event::assertNotDispatched(MemberDataChanged::class);
 
         $this->flushSession()->actingAs($chair);
+        Livewire::test(ListPinjamans::class)->assertCanSeeTableRecords([$special])->assertCanNotSeeTableRecords([$ordinary]);
         Livewire::test(ViewPinjaman::class, ['record' => $special->getRouteKey()])
             ->callAction(TestAction::make('approve')->schemaComponent('payrollReview', 'content'))
             ->assertHasNoActionErrors();
@@ -489,6 +497,39 @@ class AdminLoansTest extends TestCase
         Livewire::test(ListPinjamans::class)->set('activeTab', 'disetujui')->assertTableActionVisible('disburse', $special)
             ->callTableAction('disburse', $special)->assertNotified('Pencairan dicatat dan jadwal angsuran dibuat.');
         $this->assertSame('berjalan', $special->refresh()->status);
+    }
+
+    public function test_chair_monitoring_shows_aggregate_data_and_is_scoped_to_the_chair(): void
+    {
+        $loan = $this->loan();
+        $loan->anggota->update(['nama' => 'Nama anggota yang tidak perlu ditampilkan']);
+        $loan->anggota->simpananTransaksis()->create([
+            'jenis' => 'wajib', 'tipe' => 'setor', 'nominal' => 240000, 'tanggal' => today(), 'sumber' => 'manual',
+        ]);
+        $loan->anggota->simpananTransaksis()->create([
+            'jenis' => SimpananTransaksi::SUKARELA_NABUNG, 'tipe' => 'setor', 'nominal' => 90000, 'tanggal' => today(), 'sumber' => 'manual',
+        ]);
+        PengajuanTarikSimpanan::create([
+            'anggota_id' => $loan->anggota_id, 'nominal' => 17500, 'status' => 'menunggu', 'tanggal_pengajuan' => today(),
+            'request_token' => 'monitoring-ketua-tarik-uji',
+        ]);
+        ShuPeriode::create(['tahun' => 2026, 'status' => 'draft', 'shu_bersih' => 350000]);
+        $head = Pengurus::create(['nama' => 'Pengurus Uji', 'jabatan' => 'Ketua', 'periode' => '2026', 'kelompok' => 'Pengurus', 'aktif' => true]);
+        Pengurus::create(['nama' => 'Pengurus Pendamping', 'jabatan' => 'Sekretaris', 'periode' => '2026', 'kelompok' => 'Pengurus', 'aktif' => true, 'atasan_id' => $head->id]);
+        $chair = $this->loanOfficer('ketua_primkop');
+        $url = route('filament.admin.pages.monitoring-ketua');
+
+        $this->assertSame('filament.admin.pages.monitoring-ketua', AuthController::dashboardRoute($chair));
+        $this->actingAs($chair)->get($url)->assertOk()->assertSeeInOrder([
+            'Saldo simpanan', 'Rp 240.000', 'Nabung', 'Rp 90.000',
+            'Pengajuan tarik simpanan', 'Rp 17.500', 'Pinjaman lintas unit', 'Unit Simpan Pinjam',
+            'SHU per periode', 'Rp 350.000', 'Keanggotaan', 'Struktur pengurus', 'Melapor kepada Pengurus Uji',
+        ])->assertSee('Persetujuan USIPA Khusus')->assertDontSee($loan->anggota->nama)->assertDontSee($loan->kode);
+        $this->get('/admin/anggota')->assertForbidden();
+        $this->get('/admin/shu')->assertForbidden();
+
+        $this->actingAs($this->loanUnitHead())->get($url)->assertForbidden();
+        $this->actingAs($this->loanOfficer('juru_bayar'))->get($url)->assertForbidden();
     }
 
     public function test_kanit_and_chair_use_the_shared_officer_layout_on_loans_and_account_pages(): void

@@ -28,13 +28,14 @@
                 <img src="{{ $product['image'] }}" alt="{{ $product['display_name'] }}" fetchpriority="high" width="640" height="480">
             </div>
 
-            <div class="pd-info" data-product-card data-product-id="{{ $product['id'] }}" data-product-name="{{ $product['display_name'] }}" data-product-price="{{ $product['price'] }}">
+            <div class="pd-info" data-product-card data-product-id="{{ $product['id'] }}" data-product-name="{{ $product['display_name'] }}" data-product-price="{{ $product['price'] }}" data-product-stock="{{ $product['stock'] }}">
                 @if ($product['category'] && $product['category_label'])
                     <a class="pd-category-link" href="{{ route('products.index', ['kategori' => $product['category']]) }}">{{ $product['category_label'] }}</a>
                 @endif
 
                 <h1 id="product-detail-title">{{ $product['display_name'] }}</h1>
                 <p class="pd-price">Rp {{ number_format($product['price'], 0, ',', '.') }}</p>
+                <p class="pc-stock">{{ $product['stock'] > 0 ? 'Stok tersedia '.$product['stock'] : 'Stok habis' }}</p>
 
                 @if (filled($product['description']))
                     <div class="pd-description">
@@ -43,6 +44,7 @@
                     </div>
                 @endif
 
+                @if ($product['stock'] > 0)
                 <div class="pd-purchase">
                     @guest
                         <form method="POST" action="{{ route('cart.add-for-guest') }}" class="pd-guest-form" data-guest-add-form>
@@ -69,6 +71,8 @@
                         </div>
                     @endguest
                 </div>
+
+                @endif
 
                 <div class="pd-navigation">
                     <a class="pd-back-link" href="{{ route('products.index') }}"><span aria-hidden="true">&larr;</span> Kembali ke katalog</a>

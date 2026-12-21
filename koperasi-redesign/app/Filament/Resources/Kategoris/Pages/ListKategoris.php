@@ -12,6 +12,6 @@ class ListKategoris extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Tambah kategori')];
+        return [CreateAction::make()->authorize(fn (): bool => KategoriResource::canCreate())->label('Tambah kategori')];
     }
 }

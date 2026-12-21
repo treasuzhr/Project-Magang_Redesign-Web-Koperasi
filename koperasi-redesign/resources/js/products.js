@@ -99,6 +99,9 @@ function initProductCatalog() {
         cart.forEach(product => { count += product.qty; });
         page.querySelectorAll('[data-product-card]').forEach(card => {
             const quantity = cart.get(Number(card.dataset.productId))?.qty || 0;
+            const limit = Math.min(MAX_QUANTITY, Number(card.dataset.productStock));
+            const increase = card.querySelector('[data-change-quantity="1"]');
+            if (increase) increase.disabled = quantity >= limit;
             const add = card.querySelector('[data-add-product]');
             const stepper = card.querySelector('[data-product-quantity]');
             const output = card.querySelector('[data-quantity-value]');
@@ -338,6 +341,7 @@ function initProductCatalog() {
         const origin = control.getBoundingClientRect();
         const product = cart.get(id) || { qty: 0 };
         const change = control.hasAttribute('data-add-product') ? 1 : Number(control.dataset.changeQuantity);
+        if (change > 0 && (cart.get(id)?.qty || 0) >= Number(card.dataset.productStock)) return;
         if (page.dataset.authenticated !== 'true' && change > 0) {
             event.preventDefault();
             submitGuestAdd(id, change);

@@ -79,10 +79,11 @@ class AdminWorkflowTest extends TestCase
         $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         app(AdminLoans::class)->disburse($loan);
         $this->assertSame(today()->toDateString(), $loan->tanggal_pencairan->toDateString());
-        $this->actingAs($admin);
+        $this->actingAs(User::factory()->create(['role' => 'admin_market', 'must_change_password' => false]));
         $order = $member->pesanans()->where('status', 'siap')->firstOrFail();
         app(AdminOrders::class)->transition($order, 'selesai');
         $this->assertNotNull($order->selesai_pada);
+        $this->actingAs($admin);
         $this->post('/logout')->assertRedirect('/');
         $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => CooperativeDemoSeeder::ANGGOTA_NIP, 'password' => CooperativeDemoSeeder::PASSWORD, 'captcha' => 'AB2CDE'])->assertRedirect('/anggota');
         $this->get('/anggota/simpanan/sukarela')->assertOk()->assertViewHas('summary', fn (array $summary): bool => $summary['sukarela'] === $before + 40000);

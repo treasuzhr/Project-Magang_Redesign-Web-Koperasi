@@ -27,7 +27,7 @@ class AdminDatesTest extends TestCase
         app(AdminLoans::class)->disburse($loan);
         $this->assertSame('2027-01-05', $loan->tanggal_pencairan->toDateString());
         $this->assertSame('2027-02-05', $loan->angsurans()->orderBy('angsuran_ke')->first()->jatuh_tempo->toDateString());
-        $this->actingAs(User::where('role', 'admin')->first());
+        $this->actingAs(User::factory()->create(['role' => 'admin_market', 'must_change_password' => false]));
         $order = Pesanan::first();
         $order->update(['status' => 'siap', 'tanggal' => '2026-12-31', 'selesai_pada' => null]);
         $before = app(MemberOverview::class)->annualSpending($order->anggota, 2027);

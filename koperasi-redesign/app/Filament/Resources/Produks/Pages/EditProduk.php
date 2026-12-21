@@ -13,6 +13,12 @@ class EditProduk extends EditRecord
 {
     protected static string $resource = ProdukResource::class;
 
+    protected function authorizeAccess(): void
+    {
+        abort_unless(ProdukResource::canEdit($this->getRecord()), 403);
+        parent::authorizeAccess();
+    }
+
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         return app(AdminCatalog::class)->saveProduct($data, $record);

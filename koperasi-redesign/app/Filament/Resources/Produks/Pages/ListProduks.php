@@ -68,9 +68,13 @@ class ListProduks extends ListRecords
 
     protected function getHeaderActions(): array
     {
+        if (! ProdukResource::canCreate()) {
+            return [];
+        }
+
         return [
             CreateAction::make()->label('Tambah produk'),
-            Action::make('importProducts')->label('Impor produk')->color('gray')
+            Action::make('importProducts')->authorize(fn (): bool => ProdukResource::canCreate())->label('Impor produk')->color('gray')
                 ->modalContent(fn () => view('filament.admin.product-import-templates'))
                 ->schema([
                     FileUpload::make('csv')->label('File Excel (.xlsx) atau CSV')->required()->acceptedFileTypes(ImportFile::MIME_TYPES)->rule('extensions:csv,xlsx')->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')->preventFilePathTampering(),

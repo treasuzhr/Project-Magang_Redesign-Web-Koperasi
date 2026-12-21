@@ -13,6 +13,12 @@ class EditKategori extends EditRecord
 {
     protected static string $resource = KategoriResource::class;
 
+    protected function authorizeAccess(): void
+    {
+        abort_unless(KategoriResource::canEdit($this->getRecord()), 403);
+        parent::authorizeAccess();
+    }
+
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         return app(AdminCatalog::class)->saveCategory($data, $record);

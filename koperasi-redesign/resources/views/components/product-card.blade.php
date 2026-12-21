@@ -1,5 +1,5 @@
 @props(['product', 'index' => 0])
-<article class="pc-card" data-product-card data-product-id="{{ $product['id'] }}" data-product-name="{{ $product['display_name'] }}" data-product-price="{{ $product['price'] }}" @if ($index < 8) data-card-reveal style="--card-delay: {{ $index * 40 }}ms" @endif>
+<article class="pc-card" data-product-card data-product-id="{{ $product['id'] }}" data-product-name="{{ $product['display_name'] }}" data-product-price="{{ $product['price'] }}" data-product-stock="{{ $product['stock'] ?? 0 }}" @if ($index < 8) data-card-reveal style="--card-delay: {{ $index * 40 }}ms" @endif>
     @php
         $tileAngle = 90 + (hexdec(substr(hash('sha256', (string) $product['id']), 0, 4)) % 181);
         $initials = collect(preg_split('/\s+/u', trim($product['display_name'])))->take(2)->map(fn ($word) => mb_substr($word, 0, 1))->implode('');
@@ -22,6 +22,9 @@
         <div class="pc-card__purchase">
             <p class="pc-card__price">Rp {{ number_format($product['price'], 0, ',', '.') }}</p>
             {{-- Pilihan disimpan sebagai draf di browser; pesanan belum dikirim ke server. --}}
+            @if (($product['stock'] ?? 0) < 1)
+                <span class="pc-stock">Stok habis</span>
+            @else
             <div class="pc-card__actions">
                 <button type="button" class="pc-add" data-add-product aria-label="Tambah ke keranjang: {{ $product['display_name'] }}" title="Tambah ke keranjang" disabled><x-catalog-icon name="cart" /><span class="pc-add__list-label">Tambah</span></button>
                 <div class="pc-quantity" data-product-quantity hidden>
@@ -30,6 +33,7 @@
                     <button type="button" data-change-quantity="1" aria-label="Tambah {{ $product['display_name'] }}">+</button>
                 </div>
             </div>
+            @endif
         </div>
     </div>
 </article>

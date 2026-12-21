@@ -14,7 +14,7 @@ class AdminCatalog
 {
     private function authorize(): void
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(auth()->user()?->isMarketAdmin(), 403);
     }
 
     public function saveProduct(array $input, ?Produk $record = null): Produk
@@ -26,7 +26,11 @@ class AdminCatalog
             'kategori_id' => ['nullable', 'integer', Rule::exists('kategoris', 'id')],
             'aktif' => ['required', 'boolean'], 'foto' => ['nullable', 'string', 'max:2048'],
             'deskripsi' => ['nullable', 'string', 'max:2000'],
+            'stok' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
         ], ['nama.required' => 'Nama produk wajib diisi.', 'nama.unique' => 'Nama produk sudah digunakan.', 'harga.required' => 'Harga wajib diisi.', 'harga.integer' => 'Harga harus berupa bilangan bulat rupiah.', 'harga.min' => 'Harga tidak boleh negatif.', 'kategori_id.exists' => 'Kategori tidak tersedia.'])->validate();
+        if (($data['stok'] ?? null) === null) {
+            unset($data['stok']);
+        }
         if ($record === null) {
             return Produk::create($data);
         }

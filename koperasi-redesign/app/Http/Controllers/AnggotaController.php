@@ -702,10 +702,11 @@ class AnggotaController extends Controller
                 throw ValidationException::withMessages(['status' => 'Hanya pesanan berstatus Baru yang bisa dibatalkan.']);
             }
 
+            $order->releaseStock();
             $order->update(['status' => 'batal']);
             event(new AdminOrderCancelled($order->id));
             event(new MemberDataChanged($anggota->id, 'order.batal', $order->id));
-        });
+        }, 3);
 
         return redirect()->route('anggota.pesanan.detail', ['id' => $id])
             ->with('status', 'Pesanan berhasil dibatalkan.');

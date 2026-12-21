@@ -5,6 +5,8 @@ namespace App\Providers\Filament;
 use App\Filament\AdminTopbar;
 use App\Filament\Pages\AkunSaya;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\MonitoringKetua;
+use App\Filament\Pages\MonitoringMart;
 use App\Filament\Pages\PengaturanSitus;
 use App\Filament\Resources\AkunPetugas\AkunPetugasResource;
 use App\Filament\Resources\Anggotas\AnggotaResource;
@@ -75,13 +77,19 @@ class AdminPanelProvider extends PanelProvider
 
                 return match ($user?->role) {
                     'juru_bayar' => 'Primkop Juru Bayar',
+                    'admin_market' => 'Primkop Admin Market',
                     'kepala_unit' => 'Primkop '.($user->loanUnit?->kanitTitle() ?? 'Kanit'),
                     'ketua_primkop' => 'Ketua Primkop',
                     default => 'Primkop Admin',
                 };
             })
             ->brandLogo(fn () => view('filament.admin.brand'))
-            ->homeUrl(fn (): string => auth()->user()?->isLoanOfficer() ? PinjamanResource::getUrl('index') : Dashboard::getUrl())
+            ->homeUrl(fn (): string => match (true) {
+                auth()->user()?->role === 'ketua_primkop' => MonitoringKetua::getUrl(),
+                auth()->user()?->isLoanOfficer() => PinjamanResource::getUrl('index'),
+                auth()->user()?->isMarketAdmin() => MonitoringMart::getUrl(),
+                default => Dashboard::getUrl(),
+            })
             ->brandLogoHeight('2.75rem')
             ->favicon(asset('favicon.svg'))
             ->darkMode(false)
@@ -110,29 +118,30 @@ class AdminPanelProvider extends PanelProvider
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder|bool => auth()->user()?->isLoanOfficer()
                 ? false
                 : $builder->groups([
-                NavigationGroup::make('Utama')->collapsible(false)->items([
-                    ...(Dashboard::canAccess() ? Dashboard::getNavigationItems() : []),
-                    ...(AkunPetugasResource::canAccess() ? AkunPetugasResource::getNavigationItems() : []),
-                ]),
-                NavigationGroup::make('Keuangan')->collapsible(false)->items([
-                    ...(AnggotaResource::canAccess() ? array_map(fn (NavigationItem $item): NavigationItem => $item->icon(Heroicon::OutlinedUsers), AnggotaResource::getNavigationItems()) : []),
-                    ...(SimpananTransaksiResource::canAccess() ? SimpananTransaksiResource::getNavigationItems() : []),
-                    ...(PengajuanTarikResource::canAccess() ? PengajuanTarikResource::getNavigationItems() : []),
-                    ...(PinjamanResource::canAccess() ? PinjamanResource::getNavigationItems() : []),
-                    ...(ShuPeriodeResource::canAccess() ? ShuPeriodeResource::getNavigationItems() : []),
-                ]),
-                NavigationGroup::make('Toko')->collapsible(false)->items([
-                    ...(PesananResource::canAccess() ? PesananResource::getNavigationItems() : []),
-                    ...(ProdukResource::canAccess() ? ProdukResource::getNavigationItems() : []),
-                    ...(KategoriResource::canAccess() ? KategoriResource::getNavigationItems() : []),
-                ]),
-                NavigationGroup::make('Konten')->collapsible(false)->items([
-                    ...(BeritaResource::canAccess() ? BeritaResource::getNavigationItems() : []),
-                    ...(DokumenResource::canAccess() ? DokumenResource::getNavigationItems() : []),
-                    ...(PengurusResource::canAccess() ? PengurusResource::getNavigationItems() : []),
-                    ...(PengaturanSitus::canAccess() ? PengaturanSitus::getNavigationItems() : []),
-                ]),
-            ]))
+                    NavigationGroup::make('Utama')->collapsible(false)->items([
+                        ...(Dashboard::canAccess() ? Dashboard::getNavigationItems() : []),
+                        ...(MonitoringMart::canAccess() ? MonitoringMart::getNavigationItems() : []),
+                        ...(AkunPetugasResource::canAccess() ? AkunPetugasResource::getNavigationItems() : []),
+                    ]),
+                    NavigationGroup::make('Keuangan')->collapsible(false)->items([
+                        ...(AnggotaResource::canAccess() ? array_map(fn (NavigationItem $item): NavigationItem => $item->icon(Heroicon::OutlinedUsers), AnggotaResource::getNavigationItems()) : []),
+                        ...(SimpananTransaksiResource::canAccess() ? SimpananTransaksiResource::getNavigationItems() : []),
+                        ...(PengajuanTarikResource::canAccess() ? PengajuanTarikResource::getNavigationItems() : []),
+                        ...(PinjamanResource::canAccess() ? PinjamanResource::getNavigationItems() : []),
+                        ...(ShuPeriodeResource::canAccess() ? ShuPeriodeResource::getNavigationItems() : []),
+                    ]),
+                    NavigationGroup::make('Toko')->collapsible(false)->items([
+                        ...(PesananResource::canAccess() ? PesananResource::getNavigationItems() : []),
+                        ...(ProdukResource::canAccess() ? ProdukResource::getNavigationItems() : []),
+                        ...(KategoriResource::canAccess() ? KategoriResource::getNavigationItems() : []),
+                    ]),
+                    NavigationGroup::make('Konten')->collapsible(false)->items([
+                        ...(BeritaResource::canAccess() ? BeritaResource::getNavigationItems() : []),
+                        ...(DokumenResource::canAccess() ? DokumenResource::getNavigationItems() : []),
+                        ...(PengurusResource::canAccess() ? PengurusResource::getNavigationItems() : []),
+                        ...(PengaturanSitus::canAccess() ? PengaturanSitus::getNavigationItems() : []),
+                    ]),
+                ]))
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->userMenuItems(['akun-saya' => Action::make('akun-saya')->label('Akun saya')->icon(Heroicon::OutlinedKey)->url(fn (): string => AkunSaya::getUrl()), 'logout' => fn (Action $action) => $action->label('Keluar')])
             ->colors([
@@ -164,7 +173,7 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->authMiddleware([
-                RequireRole::class.':'.implode(',', ['admin', ...User::LOAN_OFFICER_ROLES]),
+                RequireRole::class.':'.implode(',', ['admin', ...User::STAFF_ACCOUNT_ROLES]),
                 RequirePasswordChange::class,
                 Authenticate::class,
             ], isPersistent: true);

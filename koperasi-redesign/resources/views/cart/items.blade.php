@@ -11,6 +11,7 @@
                                 <div class="sc-identity"><h3>{{ $product['display_name'] }}</h3>
                                     @if ($product['category_label'])<p>{{ $product['category_label'] }}</p>@endif
                                     <span>Rp {{ number_format($product['price'], 0, ',', '.') }} <span class="sc-unit">/ barang</span></span>
+                                    <p data-cart-stock></p>
                                 </div>
                             </div>
                             <div class="sc-stepper" role="group" aria-label="Jumlah {{ $product['display_name'] }}">

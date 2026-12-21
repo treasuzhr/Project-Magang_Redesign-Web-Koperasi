@@ -103,6 +103,14 @@ class AuthController extends Controller
 
     public static function dashboardRoute(User $user): string
     {
+        if ($user->isMarketAdmin()) {
+            return 'filament.admin.pages.monitoring-mart';
+        }
+
+        if ($user->role === 'ketua_primkop') {
+            return 'filament.admin.pages.monitoring-ketua';
+        }
+
         if ($user->isLoanOfficer()) {
             return 'filament.admin.resources.pinjaman.index';
         }

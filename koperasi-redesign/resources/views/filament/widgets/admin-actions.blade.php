@@ -18,7 +18,7 @@
             },
         }"
     >
-        <x-filament::section heading="Perlu tindakan" class="primkop-action-section">
+        <x-filament::section heading="Antrean lintas unit" class="primkop-action-section">
             <x-slot name="afterHeader">
                 <div class="primkop-tabs primkop-action-tabs" role="tablist" aria-label="Daftar yang perlu tindakan">
                     @foreach ($tabs as $key => $tab)
