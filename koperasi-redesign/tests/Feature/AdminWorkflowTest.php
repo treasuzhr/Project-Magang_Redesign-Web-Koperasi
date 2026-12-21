@@ -47,6 +47,8 @@ class AdminWorkflowTest extends TestCase
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $input + ['tipe' => 'setor', 'nominal' => 50000])->assertHasNoActionErrors();
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $input + ['tipe' => 'tarik', 'nominal' => 10000])->assertHasNoActionErrors();
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $input + ['tipe' => 'tarik', 'nominal' => 999999999])->assertHasActionErrors(['nominal']);
+        $admin = auth()->user();
+        $this->actingAs($this->loanUnitHead());
         $csv = 'nip,jenis,jumlah,tanggal,keterangan'."\n".CooperativeDemoSeeder::ANGGOTA_NIP.',wajib,1234,2026-01-19,Uji impor';
         $component = Livewire::test(ImportSimpanan::class)
             ->set('data.csv', UploadedFile::fake()->createWithContent('setoran.csv', $csv))
@@ -60,6 +62,7 @@ class AdminWorkflowTest extends TestCase
             ->call('preview')
             ->assertHasNoErrors();
         $this->assertSame(0, app(SavingsCsvImporter::class)->pendingPreview($repeat->get('previewToken'))['counts']['valid']);
+        $this->actingAs($admin);
         $news = ['judul' => 'Verifikasi admin', 'slug' => 'verifikasi-admin', 'ringkasan' => 'Ringkasan verifikasi.', 'isi' => '<p>Isi untuk pengujian alur.</p>', 'is_published' => false, 'published_at' => now()->subMinute()->format('Y-m-d H:i:s')];
         Livewire::test(CreateBerita::class)->fillForm($news)->call('create')->assertHasNoFormErrors();
         $article = Berita::where('slug', 'verifikasi-admin')->firstOrFail();
@@ -73,8 +76,10 @@ class AdminWorkflowTest extends TestCase
         $jenis = PinjamanJenis::where('kode', 'usipa')->firstOrFail();
         $loan = Pinjaman::create(['anggota_id' => $member->id, 'pinjaman_jenis_id' => $jenis->id, 'kode' => 'UJI-ADMIN-CAIR', 'jumlah' => 12000000, 'tenor_bulan' => 12, 'bunga_persen_per_bulan' => $jenis->bunga_persen_per_bulan, 'metode_bayar' => 'potong_gaji', 'status' => 'diajukan', 'tanggal_pengajuan' => today()]);
         $this->approveLoan($loan);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         app(AdminLoans::class)->disburse($loan);
         $this->assertSame(today()->toDateString(), $loan->tanggal_pencairan->toDateString());
+        $this->actingAs($admin);
         $order = $member->pesanans()->where('status', 'siap')->firstOrFail();
         app(AdminOrders::class)->transition($order, 'selesai');
         $this->assertNotNull($order->selesai_pada);

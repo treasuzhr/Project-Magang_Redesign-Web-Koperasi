@@ -39,6 +39,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === 'admin' || $this->isLoanOfficer();
     }
 
+    public function isSavingsUnitHead(): bool
+    {
+        return $this->role === 'kepala_unit' && $this->isLoanOfficer() && $this->loanUnit?->kode === 'usipa';
+    }
+
     public function anggota(): HasOne
     {
         return $this->hasOne(Anggota::class);

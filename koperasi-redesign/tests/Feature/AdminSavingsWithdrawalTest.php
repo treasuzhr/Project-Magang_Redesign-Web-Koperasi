@@ -100,9 +100,10 @@ class AdminSavingsWithdrawalTest extends TestCase
             ->set('activeTab', 'semua')->assertCanSeeTableRecords([$pending, $approved]);
     }
 
-    public function test_admin_can_review_and_approve_withdrawal_and_ledger_is_debited_once(): void
+    public function test_kanit_usipa_can_review_and_approve_withdrawal_and_ledger_is_debited_once(): void
     {
-        $admin = $this->admin();
+        $kanit = $this->loanUnitHead();
+        $this->actingAs($kanit);
         $member = $this->member();
         $this->deposit($member, 250000);
         $application = $this->application($member, 80000);
@@ -120,7 +121,7 @@ class AdminSavingsWithdrawalTest extends TestCase
 
         $application->refresh();
         $this->assertSame('disetujui', $application->status);
-        $this->assertSame($admin->id, $application->diproses_oleh);
+        $this->assertSame($kanit->id, $application->diproses_oleh);
         $this->assertNotNull($application->diproses_pada);
         $this->assertSame('Saldo telah diperiksa.', $application->catatan_admin);
         $this->assertSame(170000, $member->fresh()->saldoSimpanan('sukarela'));
@@ -134,7 +135,7 @@ class AdminSavingsWithdrawalTest extends TestCase
 
     public function test_approving_again_is_rejected_without_duplicate_ledger_transaction(): void
     {
-        $this->admin();
+        $this->actingAs($this->loanUnitHead());
         $member = $this->member();
         $this->deposit($member, 100000);
         $application = $this->application($member, 25000);
@@ -148,11 +149,13 @@ class AdminSavingsWithdrawalTest extends TestCase
 
     public function test_correcting_an_approved_withdrawal_restores_balance_without_reopening_the_application(): void
     {
-        $this->admin();
+        $admin = $this->admin();
         $member = $this->member();
         $this->deposit($member, 100000);
         $application = $this->application($member, 25000);
+        $this->actingAs($this->loanUnitHead());
         app(AdminSavingsWithdrawal::class)->approve($application);
+        $this->actingAs($admin);
         $withdrawal = $application->transaksiSimpanan()->sole();
 
         $this->assertSame(75000, $member->saldoSimpanan('sukarela'));
@@ -180,7 +183,7 @@ class AdminSavingsWithdrawalTest extends TestCase
 
     public function test_approval_with_insufficient_current_balance_rolls_back_without_changes(): void
     {
-        $this->admin();
+        $this->actingAs($this->loanUnitHead());
         $member = $this->member();
         $this->deposit($member, 10000);
         $application = $this->application($member, 20000);
@@ -200,7 +203,7 @@ class AdminSavingsWithdrawalTest extends TestCase
 
     public function test_rejection_requires_a_note_and_releases_held_balance_without_ledger_change(): void
     {
-        $this->admin();
+        $this->actingAs($this->loanUnitHead());
         $member = $this->member();
         $this->deposit($member, 100000);
         $application = $this->application($member, 40000);
@@ -221,7 +224,7 @@ class AdminSavingsWithdrawalTest extends TestCase
 
     public function test_processed_application_cannot_be_rejected_or_approved_again(): void
     {
-        $this->admin();
+        $this->actingAs($this->loanUnitHead());
         $member = $this->member();
         $this->deposit($member, 100000);
         $application = $this->application($member, 20000);
@@ -234,28 +237,41 @@ class AdminSavingsWithdrawalTest extends TestCase
         $this->assertSame('Berkas tidak sesuai.', $application->fresh()->catatan_admin);
     }
 
-    public function test_only_admin_can_access_resource_and_process_applications(): void
+    public function test_admin_can_monitor_but_only_kanit_usipa_can_process_applications(): void
     {
         $member = $this->member();
         $this->deposit($member, 50000);
         $application = $this->application($member, 10000);
 
         $this->get('/admin/pengajuan-tarik')->assertRedirect('/login');
+        $this->admin();
+        $this->get('/admin/pengajuan-tarik')->assertOk()->assertSee($member->nama);
+        Livewire::test(ListPengajuanTariks::class)->assertCanSeeTableRecords([$application])
+            ->assertTableActionHidden('approve', $application)->assertTableActionHidden('reject', $application);
+        $this->assertWithdrawalActionsForbidden($application);
+
+        $this->actingAs($this->loanUnitHead('toko'))->get('/admin/pengajuan-tarik')->assertForbidden();
+        $this->assertWithdrawalActionsForbidden($application);
+
         $this->actingAs($member->user)->get('/admin/pengajuan-tarik')->assertForbidden();
-        try {
-            app(AdminSavingsWithdrawal::class)->approve($application);
-            $this->fail('Anggota tidak boleh memproses pengajuan.');
-        } catch (HttpException $exception) {
-            $this->assertSame(403, $exception->getStatusCode());
-        }
+        $this->assertWithdrawalActionsForbidden($application);
 
         $staff = User::factory()->create(['role' => 'petugas', 'must_change_password' => false]);
         $this->actingAs($staff)->get('/admin/pengajuan-tarik')->assertForbidden();
-        try {
-            app(AdminSavingsWithdrawal::class)->reject($application, 'Tidak berwenang.');
-            $this->fail('Pengguna tanpa peran admin tidak boleh memproses pengajuan.');
-        } catch (HttpException $exception) {
-            $this->assertSame(403, $exception->getStatusCode());
+        $this->assertWithdrawalActionsForbidden($application);
+        $this->assertSame('menunggu', $application->refresh()->status);
+        $this->assertNull($application->diproses_oleh);
+    }
+
+    private function assertWithdrawalActionsForbidden(PengajuanTarikSimpanan $application): void
+    {
+        foreach (['approve', 'reject'] as $decision) {
+            try {
+                app(AdminSavingsWithdrawal::class)->{$decision}($application, 'Tidak berwenang.');
+                $this->fail('Pengguna tanpa izin tidak boleh memproses pengajuan.');
+            } catch (HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
         }
     }
 
@@ -268,8 +284,8 @@ class AdminSavingsWithdrawalTest extends TestCase
         $this->assertFalse(PengajuanTarikResource::canEdit($application));
         $this->assertFalse(PengajuanTarikResource::canDelete($application));
         Livewire::test(ViewPengajuanTarik::class, ['record' => (string) $application->id])
-            ->assertActionVisible('approve')
-            ->assertActionVisible('reject');
+            ->assertActionHidden('approve')
+            ->assertActionHidden('reject');
 
         $listUrl = PengajuanTarikResource::getUrl('index', ['activeTab' => 'menunggu', 'page' => 2]);
         $this->get(PengajuanTarikResource::getUrl('view', ['record' => $application]), ['Referer' => $listUrl])

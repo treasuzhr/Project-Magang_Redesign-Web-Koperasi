@@ -60,6 +60,11 @@ class LoanWorkflow
         return self::canView($loan, $user) && self::stage($loan) === $user?->role;
     }
 
+    public static function canRecordDisbursement(Pinjaman $loan, ?User $user): bool
+    {
+        return $user?->role === 'kepala_unit' && self::canView($loan, $user);
+    }
+
     public static function label(Pinjaman $loan): string
     {
         return match (self::stage($loan)) {

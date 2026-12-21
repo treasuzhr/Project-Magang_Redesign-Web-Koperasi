@@ -22,9 +22,14 @@ class ImportSimpanan extends Page
 
     public ?string $previewToken = null;
 
+    public static function canAccess(array $parameters = []): bool
+    {
+        return auth()->user()?->isSavingsUnitHead() ?? false;
+    }
+
     public function mount(): void
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(static::canAccess(), 403);
         $this->form->fill();
     }
 
@@ -40,7 +45,7 @@ class ImportSimpanan extends Page
 
     public function preview(): void
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(static::canAccess(), 403);
         $state = $this->form->getState();
         $path = $state['csv'] ?? null;
 
@@ -62,7 +67,7 @@ class ImportSimpanan extends Page
 
     public function confirmImport(): void
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(static::canAccess(), 403);
         if ($this->previewToken === null) {
             Notification::make()->title('Pratinjau impor tidak tersedia')->body('Unggah file kembali untuk memulai impor.')->danger()->send();
 
@@ -89,7 +94,7 @@ class ImportSimpanan extends Page
 
     public function cancelImport(): void
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(static::canAccess(), 403);
         if ($this->previewToken !== null) {
             app(SavingsCsvImporter::class)->cancel($this->previewToken);
         }

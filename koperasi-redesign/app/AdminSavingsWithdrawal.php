@@ -5,7 +5,6 @@ namespace App;
 use App\Events\MemberDataChanged;
 use App\Models\Anggota;
 use App\Models\PengajuanTarikSimpanan;
-use App\Models\SimpananTransaksi;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -14,7 +13,7 @@ class AdminSavingsWithdrawal
 {
     private function authorize(): void
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(auth()->user()?->isSavingsUnitHead(), 403);
     }
 
     private function requirePending(PengajuanTarikSimpanan $application): void

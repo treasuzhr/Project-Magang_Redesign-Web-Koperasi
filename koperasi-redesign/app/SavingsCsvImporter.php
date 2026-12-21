@@ -27,7 +27,7 @@ class SavingsCsvImporter
 
     public function preview(string $path): array
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(auth()->user()?->isSavingsUnitHead(), 403);
         if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'xlsx') {
             return $this->previewWorkbook($path);
         }
@@ -301,6 +301,7 @@ class SavingsCsvImporter
 
     public function storePreview(array $preview): string
     {
+        abort_unless(auth()->user()?->isSavingsUnitHead(), 403);
         $this->clearPendingPreview();
         $token = Str::random(48);
         $path = $this->previewPath($token);
@@ -318,6 +319,7 @@ class SavingsCsvImporter
 
     public function pendingPreview(?string $token): ?array
     {
+        abort_unless(auth()->user()?->isSavingsUnitHead(), 403);
         if (! $this->isPendingToken($token)) {
             return null;
         }
@@ -341,7 +343,7 @@ class SavingsCsvImporter
 
     public function cancel(string $token): void
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(auth()->user()?->isSavingsUnitHead(), 403);
 
         if ($this->isPendingToken($token)) {
             Storage::disk('local')->delete($this->previewPath($token));
@@ -352,8 +354,6 @@ class SavingsCsvImporter
 
     public function confirm(string $token): array
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
-
         $preview = $this->pendingPreview($token);
         if ($preview === null) {
             throw ValidationException::withMessages(['preview' => 'Pratinjau impor sudah kedaluwarsa atau sudah digunakan. Unggah file kembali.']);

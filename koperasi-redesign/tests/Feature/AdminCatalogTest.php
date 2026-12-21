@@ -538,6 +538,7 @@ class AdminCatalogTest extends TestCase
         $loan = $first->anggota->pinjamans()->create(['pinjaman_jenis_id' => $kind->id, 'kode' => 'VERIFIKASI-DEMO', 'jumlah' => 12000000, 'tenor_bulan' => 12, 'bunga_persen_per_bulan' => 1, 'metode_bayar' => 'potong_gaji', 'status' => 'diajukan', 'tanggal_pengajuan' => today()]);
         $loans = app(AdminLoans::class);
         $this->approveLoan($loan);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         $loans->disburse($loan);
         $this->actingAs($this->loanOfficer('juru_bayar'));
         $loans->markPaid($loan, [$loan->angsurans()->firstOrFail()->id], today()->toDateString());

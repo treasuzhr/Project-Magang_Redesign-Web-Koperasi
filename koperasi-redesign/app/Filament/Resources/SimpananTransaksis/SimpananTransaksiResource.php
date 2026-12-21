@@ -110,10 +110,11 @@ class SimpananTransaksiResource extends AdminResource
                 ->modalHeading('Konfirmasi koreksi transaksi')
                 ->modalDescription(fn (SimpananTransaksi $record): string => 'Transaksi yang akan dibatalkan: '.SimpananTransaksi::jenisLabel($record->jenis).' '.ucfirst($record->tipe).' Rp '.number_format($record->nominal, 0, ',', '.').' untuk '.$record->anggota->nama.' pada '.$record->tanggal->format('d M Y').'. Tindakan ini membuat transaksi pembalik; transaksi asli tetap tersimpan.')
                 ->schema([Textarea::make('keterangan')->label('Alasan koreksi')->required()->maxLength(1800)])
-                ->visible(fn (SimpananTransaksi $record): bool => $record->koreksi_dari_id === null && ! $record->dikoreksiOleh()->exists())
+                ->visible(fn (SimpananTransaksi $record): bool => auth()->user()?->role === 'admin' && $record->koreksi_dari_id === null && ! $record->dikoreksiOleh()->exists())
                 ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->correct($record, $data['keterangan']), 'keterangan'))
                 ->successNotificationTitle('Koreksi dicatat'),
             Action::make('editNote')->label('Ubah catatan')
+                ->visible(fn (): bool => auth()->user()?->role === 'admin')
                 ->fillForm(fn (SimpananTransaksi $record): array => ['keterangan' => $record->keterangan])
                 ->schema([Textarea::make('keterangan')->label('Catatan')->nullable()->maxLength(2000)])
                 ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->updateNote($record, $data['keterangan'] ?? null), 'keterangan'))
@@ -122,6 +123,11 @@ class SimpananTransaksiResource extends AdminResource
             ->recordActionsColumnLabel('Aksi')->recordActionsAlignment('end')->defaultSort('id', 'desc')->defaultPaginationPageOption(25)
             ->emptyStateHeading('Belum ada transaksi simpanan yang sesuai')
             ->emptyStateDescription('Coba ubah pencarian atau filter tahun, jenis, tipe, dan anggota.');
+    }
+
+    public static function canViewAny(): bool
+    {
+        return parent::canViewAny() || (auth()->user()?->isSavingsUnitHead() ?? false);
     }
 
     public static function getEloquentQuery(): Builder

@@ -38,6 +38,11 @@ class PengajuanTarikResource extends AdminResource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWallet;
 
+    public static function canViewAny(): bool
+    {
+        return parent::canViewAny() || (auth()->user()?->isSavingsUnitHead() ?? false);
+    }
+
     public static function getNavigationBadge(): ?string
     {
         return (string) PengajuanTarikSimpanan::query()->where('status', 'menunggu')->count();
@@ -81,7 +86,7 @@ class PengajuanTarikResource extends AdminResource
                     'catatan_admin',
                 ))
                 ->successNotificationTitle('Pengajuan disetujui.')
-                ->visible(fn (PengajuanTarikSimpanan $record): bool => $record->status === 'menunggu'),
+                ->visible(fn (PengajuanTarikSimpanan $record): bool => $record->status === 'menunggu' && auth()->user()?->isSavingsUnitHead()),
             Action::make('reject')
                 ->label('Tolak')
                 ->color('danger')
@@ -98,7 +103,7 @@ class PengajuanTarikResource extends AdminResource
                     'catatan_admin',
                 ))
                 ->successNotificationTitle('Pengajuan ditolak.')
-                ->visible(fn (PengajuanTarikSimpanan $record): bool => $record->status === 'menunggu'),
+                ->visible(fn (PengajuanTarikSimpanan $record): bool => $record->status === 'menunggu' && auth()->user()?->isSavingsUnitHead()),
         ];
     }
 
@@ -116,7 +121,7 @@ class PengajuanTarikResource extends AdminResource
                 'ditolak' => 'danger',
                 default => 'gray',
             })->formatStateUsing(fn (string $state): string => ucfirst($state))->sortable(),
-            TextColumn::make('catatan_admin')->label('Catatan admin')->limit(40)
+            TextColumn::make('catatan_admin')->label('Catatan petugas')->limit(40)
                 ->tooltip(fn (PengajuanTarikSimpanan $record): ?string => $record->catatan_admin)
                 ->placeholder('-')->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('diproses_pada')->label('Tanggal diproses')->dateTime('d M Y H:i', timezone: config('filament.admin_timezone'))
@@ -159,7 +164,7 @@ class PengajuanTarikResource extends AdminResource
             TextEntry::make('saldo_sukarela')->label('Saldo sukarela saat ini')
                 ->state(fn (PengajuanTarikSimpanan $record): int => $record->anggota->saldoSimpanan('sukarela'))
                 ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
-            TextEntry::make('catatan_admin')->label('Catatan admin')->placeholder('-'),
+            TextEntry::make('catatan_admin')->label('Catatan petugas')->placeholder('-'),
             TextEntry::make('diprosesOleh.name')->label('Diproses oleh')->placeholder('-'),
             TextEntry::make('diproses_pada')->label('Tanggal diproses')->dateTime('d M Y H:i', timezone: config('filament.admin_timezone'))->placeholder('-'),
         ])->columns(2);

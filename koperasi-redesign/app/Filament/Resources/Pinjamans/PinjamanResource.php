@@ -76,7 +76,7 @@ class PinjamanResource extends AdminResource
                 ->schema([Textarea::make('catatan_admin')->label('Catatan penolakan')->required()->maxLength(10000)])
                 ->action(fn (Pinjaman $record, array $data): Pinjaman => app(AdminLoans::class)->reject($record, $data['catatan_admin']))->successNotificationTitle('Pengajuan ditolak.'),
             Action::make('disburse')->label('Catat pencairan')->requiresConfirmation()
-                ->visible(fn (Pinjaman $record): bool => auth()->user()?->role === 'admin' && $record->status === 'disetujui')
+                ->visible(fn (Pinjaman $record): bool => $record->status === 'disetujui' && LoanWorkflow::canRecordDisbursement($record, auth()->user()))
                 ->schema([
                     DatePicker::make('tanggal_pencairan')->label('Tanggal pencairan')->required()
                         ->default(fn (): string => Carbon::today('Asia/Jakarta')->toDateString())

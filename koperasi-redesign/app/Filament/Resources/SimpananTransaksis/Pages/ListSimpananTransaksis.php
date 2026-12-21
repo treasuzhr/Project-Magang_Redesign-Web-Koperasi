@@ -41,13 +41,15 @@ class ListSimpananTransaksis extends ListRecords
     protected function getHeaderActions(): array
     {
         return [Action::make('record')->label('Catat transaksi')->schema(SimpananTransaksiResource::transactionFields())
+            ->visible(fn (): bool => auth()->user()?->role === 'admin')
             ->action(fn (array $data): SimpananTransaksi => SimpananTransaksiResource::validateAction($this, fn (): SimpananTransaksi => app(AdminSavings::class)->record($data)))->successNotificationTitle('Transaksi dicatat'),
-            Action::make('importSavings')->label('Impor setoran')->color('gray')->url(SimpananTransaksiResource::getUrl('import')),
+            Action::make('importSavings')->label('Impor setoran')->color('gray')->url(SimpananTransaksiResource::getUrl('import'))
+                ->visible(fn (): bool => ImportSimpanan::canAccess()),
             ExportActions::make('admin.export.simpanan', fn (self $livewire): array => [
                 'tahun' => $livewire->getTableFilterState('tahun')['value'] ?? null,
                 'jenis' => $livewire->getTableFilterState('jenis')['value'] ?? null,
                 'anggota_id' => $livewire->getTableFilterState('anggota')['anggota_id'] ?? null,
                 'tipe' => $livewire->getTableFilterState('tipe')['value'] ?? (in_array($livewire->activeTab, ['setor', 'tarik'], true) ? $livewire->activeTab : null),
-            ])];
+            ])->visible(fn (): bool => auth()->user()?->role === 'admin')];
     }
 }

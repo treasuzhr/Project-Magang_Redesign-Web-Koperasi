@@ -172,9 +172,12 @@ Route::get('/admin/pinjaman/{pinjaman}/akad', AdminLoanDocumentController::class
     ->middleware([PreventPrivatePageCaching::class, 'auth', RequirePasswordChange::class])
     ->whereNumber('pinjaman')->name('admin.pinjaman.akad');
 
+Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)
+    ->middleware([PreventPrivatePageCaching::class, 'auth', RequirePasswordChange::class])
+    ->name('admin.simpanan.template');
+
 Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin', RequirePasswordChange::class])->group(function () {
     Route::get('/admin/produk-template.csv', AdminProductTemplateController::class)->name('admin.produk.template');
-    Route::get('/admin/simpanan-template.csv', AdminSavingsTemplateController::class)->name('admin.simpanan.template');
     Route::get('/admin/shu-template.csv', AdminShuTemplateController::class)->name('admin.shu.template');
     Route::get('/admin/anggota-template.xlsx', AdminMemberTemplateController::class)->name('admin.anggota.template');
     Route::get('/admin/export/anggota.xlsx', [AdminXlsxExportController::class, 'members'])->name('admin.export.anggota');

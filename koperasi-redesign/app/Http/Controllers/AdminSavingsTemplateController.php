@@ -13,6 +13,9 @@ class AdminSavingsTemplateController extends Controller
 {
     public function __invoke(): StreamedResponse
     {
+        $user = auth()->user();
+        abort_unless($user?->role === 'admin' || $user?->isSavingsUnitHead(), 403);
+
         $type = request()->query('jenis', 'wajib');
         abort_unless(in_array($type, SimpananTransaksi::JENIS_LEDGER, true), 404);
 

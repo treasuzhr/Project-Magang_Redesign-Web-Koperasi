@@ -113,6 +113,7 @@ class MemberRealtimeTest extends TestCase
         $this->actingAs($this->admin());
         $service = app(AdminLoans::class);
         $this->approveLoan($loan);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         $service->disburse($loan);
         $installments = $loan->angsurans()->orderBy('angsuran_ke')->pluck('id')->all();
         $this->actingAs($this->loanOfficer('juru_bayar'));
@@ -145,8 +146,11 @@ class MemberRealtimeTest extends TestCase
             'nominal' => 10000, 'status' => 'menunggu', 'tanggal_pengajuan' => today(), 'request_token' => str_repeat('b', 40),
         ]);
         $withdrawals = app(AdminSavingsWithdrawal::class);
+        $admin = auth()->user();
+        $this->actingAs($this->loanUnitHead());
         $withdrawals->approve($approved, 'Catatan persetujuan');
         $withdrawals->reject($rejected, 'Catatan penolakan');
+        $this->actingAs($admin);
         $correction = $savings->correct($approved->transaksiSimpanan()->sole(), 'Alasan koreksi tes');
 
         $this->assertEvents([
@@ -163,7 +167,7 @@ class MemberRealtimeTest extends TestCase
         Event::fake([MemberDataChanged::class]);
         $member = $this->member();
         $other = $this->member();
-        $this->actingAs($this->admin());
+        $this->actingAs($this->loanUnitHead());
         $row = fn (Anggota $owner, int $number): array => [
             'row' => $number,
             'data' => [
