@@ -45,7 +45,7 @@ class MemberSavingsTest extends TestCase
             $response->assertViewHas('summary', ['pokok' => 100000, 'wajib' => 1200000, 'sukarela' => 50000, 'khusus' => 0])
                 ->assertViewHas('totalSimpanan', 1350000)->assertDontSee('data-member-table=', false);
             $this->assertSame($user->nip, $response->viewData('member')['nip']);
-            $this->assertSame(['Pokok', 'Wajib', 'Sukarela', 'Sukarela Nabung', 'Khusus', 'Setor', 'Tarik'], array_column($response->viewData('tabs'), 'label'));
+            $this->assertSame(['Pokok', 'Wajib', 'Sukarela', 'Nabung', 'Khusus', 'Setor', 'Tarik'], array_column($response->viewData('tabs'), 'label'));
             if ($type === 'pokok') {
                 $this->assertSame(2025, $response->viewData('rows')[0]['year']);
                 $response->assertSee('Desember')->assertSee('Rp 100.000');
@@ -100,8 +100,8 @@ class MemberSavingsTest extends TestCase
         $this->transaction($other, $kind, 'setor', 999000, '2025-06-01');
 
         $list = $this->actingAs($member->user)->get('/anggota/simpanan/sukarela-nabung?anggota_id='.$other->id)
-            ->assertOk()->assertSeeText('Simpanan sukarela nabung per tahun.')
-            ->assertSeeText('Total sukarela nabung')->assertSeeText('Rp 650.000')->assertDontSeeText('Rp 999.000');
+            ->assertOk()->assertSeeText('Riwayat nabung per tahun.')
+            ->assertSeeText('Total nabung')->assertSeeText('Rp 650.000')->assertDontSeeText('Rp 999.000');
         $this->assertSame(10, $list->viewData('paginator')->perPage());
         $this->assertSame(11, $list->viewData('paginator')->total());
         $this->assertSame(150000, $list->viewData('rows')[0]['amount']);
@@ -112,7 +112,7 @@ class MemberSavingsTest extends TestCase
         $this->assertCount(2, $detail->viewData('rows'));
         $this->assertSame($recent->id, $detail->viewData('rows')[0]['id']);
         $this->assertSame(['No.', 'Bulan', 'Tanggal', 'Jumlah'], array_column($detail->viewData('columns'), 'label'));
-        $this->get('/anggota/simpanan/sukarela-nabung/2026')->assertOk()->assertSeeText('Belum ada simpanan sukarela nabung.');
+        $this->get('/anggota/simpanan/sukarela-nabung/2026')->assertOk()->assertSeeText('Belum ada setoran nabung.');
         $this->get('/anggota/simpanan/tarik')->assertOk()->assertViewHas('withdrawalBalance', 125000);
         $this->assertSame($originalDashboard, app(MemberOverview::class)->dashboard($member));
     }
@@ -240,7 +240,7 @@ class MemberSavingsTest extends TestCase
             $emptyText = match ($type) {
                 'tarik' => 'Belum ada pengajuan tarik.',
                 'sukarela' => 'Belum ada transaksi simpanan sukarela.',
-                'sukarela-nabung' => 'Belum ada simpanan sukarela nabung.',
+                'sukarela-nabung' => 'Belum ada setoran nabung.',
                 default => 'Belum ada data.',
             };
             $response->assertSee($emptyText);

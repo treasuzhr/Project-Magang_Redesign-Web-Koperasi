@@ -47,7 +47,9 @@
                             @endif
                         </summary>
                     @else
-                        <summary aria-label="Menu pengguna: {{ $accountName }}"><span>{{ $accountName }}</span><span aria-hidden="true">&#8964;</span></summary>
+                        <summary class="nav-user__trigger" aria-label="Menu pengguna: {{ $accountName }}">
+                            <span>{{ $accountName }}</span>
+                        </summary>
                     @endif
                     <div class="nav-user__menu">
                         @if ($isMember)

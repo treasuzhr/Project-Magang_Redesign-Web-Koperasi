@@ -6,6 +6,7 @@ if (form) {
     const termInput = form.querySelector('[data-loan-term]');
     const typeInput = form.querySelector('[name="loan_type"]');
     const akadFields = form.querySelector('[data-loan-akad]');
+    const akadInput = form.querySelector('[name="akad_document"]');
     const values = [...form.querySelectorAll('.loan-simulation-row strong')];
     const kinds = JSON.parse(form.dataset.loanKinds || '{}');
     const currency = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
@@ -61,7 +62,12 @@ if (form) {
     updateAkadFields();
     updateSimulation();
     form.querySelector('[aria-invalid="true"]')?.focus({ preventScroll: true });
-    form.addEventListener('submit', () => {
+    form.addEventListener('submit', (event) => {
+        if (!akadInput.reportValidity()) {
+            event.preventDefault();
+            return;
+        }
+
         form.querySelector('[data-loan-submit]').disabled = true;
         form.querySelector('[data-loan-submit-label]').textContent = 'Mengirim...';
     });

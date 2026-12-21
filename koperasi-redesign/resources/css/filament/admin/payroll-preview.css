@@ -30,7 +30,18 @@
     height: 2.25rem;
 }
 
-.primkop-payroll-nav a:focus-visible {
+.primkop-payroll-nav .fi-user-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    padding: .25rem;
+    border-radius: 999px;
+}
+
+.primkop-payroll-nav .fi-user-menu-trigger:hover {
+    background: var(--admin-green-soft);
+}
+
+.primkop-payroll-nav :is(a, .fi-user-menu-trigger):focus-visible {
     outline: 2px solid #4c7a10;
     outline-offset: 2px;
 }

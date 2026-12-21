@@ -172,7 +172,7 @@ class AnggotaController extends Controller
             'pokok' => 'Riwayat simpanan pokok Anda.',
             'wajib' => 'Simpanan wajib per tahun.',
             'sukarela' => 'Simpanan sukarela per tahun.',
-            self::NABUNG_TAB => 'Simpanan sukarela nabung per tahun.',
+            self::NABUNG_TAB => 'Riwayat nabung per tahun.',
             'khusus' => 'Simpanan khusus per tahun.',
             'setor' => 'Riwayat setoran simpanan sukarela.',
             'tarik' => 'Riwayat penarikan simpanan sukarela.',
@@ -218,7 +218,7 @@ class AnggotaController extends Controller
         ];
         $emptyText = match ($jenis) {
             'sukarela' => 'Belum ada transaksi simpanan sukarela.',
-            self::NABUNG_TAB => 'Belum ada simpanan sukarela nabung.',
+            self::NABUNG_TAB => 'Belum ada setoran nabung.',
             default => 'Belum ada data.',
         };
 
@@ -261,7 +261,7 @@ class AnggotaController extends Controller
         if ($jenis === self::NABUNG_TAB) {
             // TODO: konfirmasi apakah saldo sukarela nabung digabung ke saldo sukarela dan bisa ditarik.
             $savingsSummary = [
-                'label' => 'Total sukarela nabung',
+                'label' => 'Total nabung',
                 'value' => (int) $anggota->simpananTransaksis()->activeNabungDeposits()->sum('nominal'),
                 'note' => null,
             ];
@@ -406,7 +406,7 @@ class AnggotaController extends Controller
             ['key' => 'amount', 'label' => 'Jumlah', 'align' => 'right', 'format' => 'currency'],
         ];
         if ($jenis === self::NABUNG_TAB) {
-            $emptyText = 'Belum ada simpanan sukarela nabung.';
+            $emptyText = 'Belum ada setoran nabung.';
             $columns = [
                 $columns[0],
                 $columns[2],
@@ -568,14 +568,14 @@ class AnggotaController extends Controller
             'loanTypes' => $kinds->map(fn (PinjamanJenis $kind): array => ['value' => $kind->kode, 'label' => $kind->nama])->all(),
             'loanKindData' => $kinds->keyBy('kode')->map(fn (PinjamanJenis $kind): array => [
                 'bunga_persen_per_bulan' => $kind->bunga_persen_per_bulan, 'plafon_maks' => $kind->plafon_maks,
-                'tenor_maks' => $kind->tenor_maks, 'butuh_dokumen_akad' => $kind->butuh_dokumen_akad,
+                'tenor_maks' => $kind->tenor_maks, 'butuh_dokumen_akad' => $kind->requiresAkadDocument(),
             ])->all(),
             'paymentMethods' => [['value' => 'potong_gaji', 'label' => 'Potong Gaji'], ['value' => 'tunjangan_kinerja', 'label' => 'Tunjangan Kinerja']],
             'principalEstimate' => $estimate === null ? '-' : $currency($estimate['principal']),
             'interestEstimate' => $estimate === null ? '-' : $currency($estimate['interest']),
             'monthlyTotalEstimate' => $estimate === null ? '-' : $currency($estimate['total']),
             'formattedLoanTotal' => $amount !== null && filter_var($amount, FILTER_VALIDATE_INT) !== false ? $currency((int) $amount) : '',
-            'showAkadField' => $kind?->butuh_dokumen_akad ?? false,
+            'showAkadField' => $kind?->requiresAkadDocument() ?? false,
             'akadTemplateAvailable' => $template->activePath() !== null,
         ]);
     }

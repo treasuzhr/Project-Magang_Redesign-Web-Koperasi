@@ -60,7 +60,7 @@ class AdminSavingsTest extends TestCase
     {
         $kind = SimpananTransaksi::SUKARELA_NABUNG;
         $component = Livewire::test(ListSimpananTransaksis::class)->mountAction('record')
-            ->assertFormFieldExists('jenis', fn (Select $field): bool => $field->getOptions()[$kind] === 'Sukarela Nabung')
+            ->assertFormFieldExists('jenis', fn (Select $field): bool => $field->getOptions()[$kind] === 'Nabung')
             ->fillForm($this->input(['jenis' => $kind, 'tanggal' => '2024-01-01']));
         $component->assertFormFieldExists('tipe', fn (Select $field): bool => $field->getOptions() === ['setor' => 'Setor'])
             ->callMountedAction()->assertHasNoActionErrors();
@@ -408,7 +408,7 @@ class AdminSavingsTest extends TestCase
             Livewire::test(ImportSimpanan::class)
                 ->set('data.csv', UploadedFile::fake()->createWithContent('simpanan.xlsx', file_get_contents($file)))
                 ->call('preview')->assertHasNoErrors()
-                ->assertSeeHtml('>Sukarela</td>')->assertSeeHtml('>Wajib</td>')->assertSeeHtml('>Sukarela Nabung</td>')
+                ->assertSeeHtml('>Sukarela</td>')->assertSeeHtml('>Wajib</td>')->assertSeeHtml('>Nabung</td>')
                 ->call('confirmImport');
 
             $transactions = $member->simpananTransaksis()->get();

@@ -39,7 +39,11 @@ class LoanApplication
             if (self::ONE_PENDING_PER_KIND && $member->pinjamans()->where('pinjaman_jenis_id', $kind->id)->where('status', 'diajukan')->exists()) {
                 throw ValidationException::withMessages(['loan_type' => 'Masih ada pengajuan untuk jenis pinjaman ini yang sedang diproses.']);
             }
-            if ($document !== null && ! $kind->butuh_dokumen_akad) {
+            $requiresAkad = $kind->requiresAkadDocument();
+            if ($requiresAkad && $document === null) {
+                throw ValidationException::withMessages(['akad_document' => 'Unggah dokumen akad murabahah yang sudah diisi.']);
+            }
+            if (! $requiresAkad && $document !== null) {
                 throw ValidationException::withMessages(['akad_document' => 'Jenis pinjaman ini tidak menggunakan dokumen akad.']);
             }
             // Recalculate on submit; estimates are not stored and do not create installments.

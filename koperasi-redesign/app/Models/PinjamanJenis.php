@@ -15,6 +15,11 @@ class PinjamanJenis extends Model
 
     public const USP_KHUSUS = 'usipa_khusus';
 
+    public function requiresAkadDocument(): bool
+    {
+        return $this->kode === self::USP_KHUSUS || $this->butuh_dokumen_akad;
+    }
+
     public function kanitTitle(): string
     {
         return match ($this->kode) {

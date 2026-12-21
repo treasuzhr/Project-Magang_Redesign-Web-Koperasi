@@ -33,7 +33,7 @@ class SimpananTransaksi extends Model
 
     public static function jenisLabel(string $jenis): string
     {
-        return $jenis === self::SUKARELA_NABUNG ? 'Sukarela Nabung' : ucfirst($jenis);
+        return $jenis === self::SUKARELA_NABUNG ? 'Nabung' : ucfirst($jenis);
     }
 
     /** @return array<string, string> */

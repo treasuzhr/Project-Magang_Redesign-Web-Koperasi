@@ -66,10 +66,11 @@
 .fi-sidebar .fi-sidebar-header-controls::after { border-color: var(--admin-divider); }
 .fi-sidebar .fi-sidebar-footer { flex-shrink: 0; border-color: var(--admin-divider); }
 .fi-sidebar .fi-user-menu-trigger { min-width: 0; border-radius: 1rem; color: var(--admin-green); }
+.fi-sidebar.fi-sidebar-open .fi-user-menu-trigger { justify-content: flex-start; }
 .fi-sidebar .fi-user-menu-trigger:hover,
 .fi-sidebar .fi-user-menu-trigger:focus-visible { background: var(--admin-green-soft); }
 .fi-sidebar .fi-user-menu-trigger .fi-user-menu-trigger-text { display: block; min-width: 0; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fi-sidebar .fi-user-menu-trigger > .fi-icon { color: var(--admin-muted); }
+.fi-sidebar .fi-user-menu-trigger > .fi-icon { display: none; }
 .fi-sidebar .fi-user-menu-trigger:focus-visible { outline: 2px solid #6a9632; outline-offset: 2px; }
 .primkop-admin-brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; color: var(--admin-green); font-size: 1.05rem; font-weight: 700; }
 .primkop-admin-brand img { width: 32px; height: 32px; object-fit: contain; }

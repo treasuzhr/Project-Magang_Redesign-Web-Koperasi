@@ -2,6 +2,7 @@
     use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
     use App\Filament\Resources\Pinjamans\PinjamanResource;
     use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
+    use Filament\Enums\UserMenuPosition;
     use Filament\Support\Facades\FilamentView;
     use Filament\View\PanelsRenderHook;
 @endphp
@@ -25,7 +26,7 @@
             </div>
         @endif
 
-        <x-filament-panels::user-menu />
+        <x-filament-panels::user-menu :position="UserMenuPosition::Topbar" />
 
         {{ FilamentView::renderHook(PanelsRenderHook::TOPBAR_END) }}
     </nav>

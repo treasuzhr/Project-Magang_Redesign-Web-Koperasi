@@ -89,6 +89,20 @@ class LoanApplicationTest extends TestCase
         $this->get($templateUrl)->assertRedirect('/login');
     }
 
+    public function test_special_loan_cannot_be_submitted_without_an_akad(): void
+    {
+        PinjamanJenis::where('kode', PinjamanJenis::USP_KHUSUS)->update(['butuh_dokumen_akad' => false]);
+        $form = route('anggota.pinjaman.ajukan');
+        $this->from($form)->post($form, $this->payload(['loan_type' => PinjamanJenis::USP_KHUSUS]))
+            ->assertRedirect($form)
+            ->assertSessionHasErrors(['akad_document' => 'Unggah dokumen akad murabahah yang sudah diisi.']);
+
+        $response = $this->get($form)->assertOk()->assertSee('Wajib. Format PDF, maksimal 2 MB.');
+        $this->assertMatchesRegularExpression('/<input[^>]*name="akad_document"[^>]*\brequired\b/', $response->getContent());
+        $this->assertTrue($response->viewData('showAkadField'));
+        $this->assertDatabaseCount('pinjamans', 0);
+    }
+
     public function test_special_loan_accepts_only_pdf_attachments_within_the_size_limit(): void
     {
         Storage::fake('local');
@@ -122,6 +136,7 @@ class LoanApplicationTest extends TestCase
         $this->assertSame($expected, app(LoanSimulator::class)->calculate(12000000, 12, '1.0000'));
         $this->getJson('/anggota/pinjaman/simulasi?'.http_build_query($this->payload(['interest' => 0])))->assertOk()->assertExactJson($expected);
         $this->getJson('/anggota/pinjaman/simulasi?'.http_build_query($this->payload(['loan_type' => 'toko'])))->assertOk()->assertJsonPath('interest', 240000);
+        $this->getJson('/anggota/pinjaman/simulasi?loan_type=usipa_khusus&loan_total=12000000&loan_term=12')->assertOk()->assertExactJson($expected);
         $this->assertSame(['principal' => 333333, 'interest' => 10000, 'total' => 343333], app(LoanSimulator::class)->calculate(1000000, 3, '1.0000'));
         $this->assertDatabaseCount('pinjamans', 0);
     }
@@ -183,9 +198,13 @@ class LoanApplicationTest extends TestCase
         $this->post('/anggota/pinjaman/ajukan', $this->payload())->assertRedirect('/anggota/pinjaman/riwayat');
         $this->from('/anggota/pinjaman/ajukan')->post('/anggota/pinjaman/ajukan', $this->payload())->assertSessionHasErrors('loan_type');
         $this->post('/anggota/pinjaman/ajukan', $this->payload(['loan_type' => 'toko']))->assertRedirect('/anggota/pinjaman/riwayat');
-        $this->post('/anggota/pinjaman/ajukan', $this->payload(['loan_type' => 'usipa_khusus', 'payment_method' => 'tunjangan_kinerja']))->assertRedirect('/anggota/pinjaman/riwayat');
+        Storage::fake('local');
+        $this->post('/anggota/pinjaman/ajukan', $this->payload([
+            'loan_type' => 'usipa_khusus', 'payment_method' => 'tunjangan_kinerja',
+            'akad_document' => UploadedFile::fake()->createWithContent('akad.pdf', '%PDF-1.4'),
+        ]))->assertRedirect('/anggota/pinjaman/riwayat');
         $special = Pinjaman::whereHas('jenis', fn ($q) => $q->where('kode', 'usipa_khusus'))->sole();
-        $this->assertNull($special->dokumen_akad_path);
+        Storage::disk('local')->assertExists($special->dokumen_akad_path);
         $this->assertSame('tunjangan_kinerja', $special->metode_bayar);
         $this->assertDatabaseCount('pinjamans', 3);
         $this->assertDatabaseCount('angsurans', 0);
