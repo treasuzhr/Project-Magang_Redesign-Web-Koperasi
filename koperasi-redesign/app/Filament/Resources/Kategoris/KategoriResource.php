@@ -232,7 +232,7 @@ class KategoriResource extends AdminResource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Kategori $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44), TextColumn::make('nama')->label('Nama')->searchable(), TextColumn::make('slug')->label('Slug')->toggleable(isToggledHiddenByDefault: true), TextColumn::make('produks_count')->label('Jumlah produk')])->recordActions([
+        return $table->columns([ImageColumn::make('foto')->label('Gambar')->getStateUsing(fn (Kategori $record): string => app(PublicImageUrl::class)->resolve($record->foto))->imageSize(44)->toggleable(), TextColumn::make('nama')->label('Nama')->searchable()->toggleable(), TextColumn::make('slug')->label('Slug')->toggleable(isToggledHiddenByDefault: true), TextColumn::make('produks_count')->label('Jumlah produk')->toggleable()])->recordActions([
             EditAction::make()->label('Ubah'),
             ActionGroup::make([
                 static::deletionAction(),

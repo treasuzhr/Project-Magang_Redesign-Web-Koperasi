@@ -13,10 +13,21 @@
     <style>
         .member-sidebar {
             position: sticky;
-            top: 100px;
+            top: var(--member-sidebar-top, 100px);
             display: grid;
             gap: 22px;
             align-self: start;
+        }
+
+        @media (min-width: 1024px) {
+            .member-sidebar {
+                --member-sidebar-top: 100px;
+                max-height: calc(100vh - var(--member-sidebar-top) - 16px);
+                max-height: calc(100dvh - var(--member-sidebar-top) - 16px);
+                overflow-y: auto;
+                scrollbar-width: thin;
+                scrollbar-color: #b4c9a8 transparent;
+            }
         }
 
         .member-sidebar .member-card {

@@ -48,18 +48,19 @@ class AdminShuImportTest extends TestCase
         $this->assertStringEndsWith(',13823', $lines[1]);
     }
 
-    public function test_main_shu_page_prioritizes_member_results_and_exposes_template_and_import(): void
+    public function test_main_shu_page_prioritizes_member_results_and_templates_are_on_the_import_page(): void
     {
         $response = $this->get('/admin/shu')->assertOk()
             ->assertSee('SHU per Anggota')
-            ->assertSee('Unduh Template')
             ->assertSee('Impor SHU per Anggota')
+            ->assertDontSee('Unduh templat')
             ->assertDontSee('Buat periode simulasi')
             ->assertDontSee('Simulasi (opsional)');
         $html = $response->getContent();
-        $this->assertSame(1, substr_count($html, 'Unduh Template'));
         $this->assertSame(1, substr_count($html, 'Impor SHU per Anggota'));
-        $this->assertLessThan(strpos($html, 'Impor SHU per Anggota'), strpos($html, 'Unduh Template'));
+        $this->get('/admin/shu/impor')->assertOk()
+            ->assertSee(['Unduh template', route('admin.shu.template', ['format' => 'xlsx'])])
+            ->assertDontSee('Unduh templat CSV');
     }
 
     public function test_cooperative_workbook_maps_shu_columns_and_preserves_a_text_nip(): void

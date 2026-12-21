@@ -830,6 +830,21 @@
             background: #91bb50;
         }
 
+        @media (max-width: 859px) {
+            .login-submit {
+                background: var(--login-forest);
+                color: #fff;
+                font-weight: 700;
+                box-shadow: none;
+            }
+
+            .login-submit:hover {
+                transform: none;
+                background: #28543b;
+                box-shadow: none;
+            }
+        }
+
         .login-submit:disabled {
             cursor: wait;
             opacity: .75;

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ShuPeriodes\Pages;
 
 use App\Filament\Resources\ShuPeriodes\ShuPeriodeResource;
+use App\ImportFile;
 use App\ShuCsvImporter;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -30,8 +31,8 @@ class ImportShuAnggota extends Page
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            FileUpload::make('csv')->label('File Excel atau CSV')->required()
-                ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+            FileUpload::make('csv')->label('File Excel (.xlsx) atau CSV')->required()
+                ->acceptedFileTypes(ImportFile::MIME_TYPES)->rule('extensions:csv,xlsx')
                 ->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')
                 ->preventFilePathTampering(),
         ])->statePath('data');

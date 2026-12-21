@@ -15,11 +15,6 @@ class AdminLoans
 {
     public function __construct(private LoanSimulator $simulator) {}
 
-    private function authorize(): void
-    {
-        abort_unless(auth()->user()?->role === 'admin', 403);
-    }
-
     private function requireStatus(Pinjaman $loan, string $expected): void
     {
         if ($loan->status !== $expected) {
@@ -96,7 +91,8 @@ class AdminLoans
 
     public function disburse(Pinjaman $record, ?string $disbursementDate = null): Pinjaman
     {
-        $this->authorize();
+        $actor = auth()->user();
+        abort_unless(LoanWorkflow::canRecordDisbursement($record, $actor), 403);
         $today = CarbonImmutable::today('Asia/Jakarta')->toDateString();
         $data = Validator::make(['tanggal_pencairan' => $disbursementDate ?? $today], [
             'tanggal_pencairan' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
@@ -105,8 +101,9 @@ class AdminLoans
             'tanggal_pencairan.before_or_equal' => 'Tanggal pencairan tidak boleh lebih dari hari ini.',
         ])->validate();
 
-        DB::transaction(function () use ($record, $data): void {
+        DB::transaction(function () use ($record, $data, $actor): void {
             $loan = Pinjaman::query()->lockForUpdate()->findOrFail($record->id);
+            abort_unless(LoanWorkflow::canRecordDisbursement($loan, $actor), 403);
             $this->requireStatus($loan, 'disetujui');
             $disbursedAt = CarbonImmutable::parse($data['tanggal_pencairan']);
             if ($loan->tanggal_disetujui?->gt($disbursedAt)) {

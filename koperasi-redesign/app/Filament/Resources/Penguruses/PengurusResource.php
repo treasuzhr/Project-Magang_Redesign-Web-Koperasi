@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Penguruses;
 
-use Closure;
 use App\Filament\Resources\AdminResource;
 use App\Filament\Resources\Penguruses\Pages\CreatePengurus;
 use App\Filament\Resources\Penguruses\Pages\EditPengurus;
@@ -11,6 +10,7 @@ use App\Filament\Support\PublicImageUpload;
 use App\Models\Pengurus;
 use App\PublicImageUrl;
 use BackedEnum;
+use Closure;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -121,17 +121,17 @@ class PengurusResource extends AdminResource
             ImageColumn::make('foto')->label('Foto')
                 ->getStateUsing(fn (Pengurus $record): string => app(PublicImageUrl::class)->resolve($record->foto))
                 ->checkFileExistence(false)
-                ->imageSize(44),
-            TextColumn::make('nama')->label('Nama')->searchable()->sortable(),
-            TextColumn::make('jabatan')->label('Jabatan')->searchable(),
-            TextColumn::make('kelompok')->label('Kelompok')->formatStateUsing(fn (?string $state): string => match ($state) {
+                ->imageSize(44)->toggleable(),
+            TextColumn::make('nama')->label('Nama')->searchable()->sortable()->toggleable(),
+            TextColumn::make('jabatan')->label('Jabatan')->searchable()->toggleable(),
+            TextColumn::make('kelompok')->label('Kelompok')->toggleable()->formatStateUsing(fn (?string $state): string => match ($state) {
                 'pembina' => 'Pembina',
                 'unit' => 'Unit',
                 default => 'Pengurus',
             }),
-            TextColumn::make('periode')->label('Periode')->sortable(),
+            TextColumn::make('periode')->label('Periode')->sortable()->toggleable(),
             TextColumn::make('urutan')->label('Urutan')->sortable()->toggleable(isToggledHiddenByDefault: true),
-            ToggleColumn::make('aktif')->label('Aktif')->disabled(fn (): bool => ! static::canViewAny()),
+            ToggleColumn::make('aktif')->label('Aktif')->toggleable()->disabled(fn (): bool => ! static::canViewAny()),
         ])->recordActions([
             EditAction::make()->label('Ubah'),
             ActionGroup::make([DeleteAction::make()->label('Hapus')->authorize(fn (): bool => static::canViewAny())])

@@ -19,14 +19,15 @@ class AdminDatesTest extends TestCase
     public function test_disbursement_and_completion_dates_control_schedules_and_shu_year(): void
     {
         $this->seed(CooperativeDemoSeeder::class);
-        $this->actingAs(User::where('role', 'admin')->first());
         $this->travelTo(now()->setDate(2027, 1, 5)->startOfDay());
         $loan = Pinjaman::first();
         $loan->angsurans()->delete();
         $loan->update(['status' => 'disetujui', 'tanggal_disetujui' => '2026-12-20']);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         app(AdminLoans::class)->disburse($loan);
         $this->assertSame('2027-01-05', $loan->tanggal_pencairan->toDateString());
         $this->assertSame('2027-02-05', $loan->angsurans()->orderBy('angsuran_ke')->first()->jatuh_tempo->toDateString());
+        $this->actingAs(User::where('role', 'admin')->first());
         $order = Pesanan::first();
         $order->update(['status' => 'siap', 'tanggal' => '2026-12-31', 'selesai_pada' => null]);
         $before = app(MemberOverview::class)->annualSpending($order->anggota, 2027);

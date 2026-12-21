@@ -54,10 +54,6 @@ class ListShuPeriodes extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('template')
-                ->label('Unduh Template')
-                ->color('gray')
-                ->url(fn (): string => route('admin.shu.template')),
             Action::make('import')->label('Impor SHU per Anggota')->color('gray')->url(ShuPeriodeResource::getUrl('import')),
             ExportActions::make('admin.export.shu', fn (self $livewire): array => [
                 'shu_tahun' => $livewire->filterYear ?: null,

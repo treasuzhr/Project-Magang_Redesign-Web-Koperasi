@@ -23,6 +23,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class AdminSavingsTest extends TestCase
@@ -55,7 +56,7 @@ class AdminSavingsTest extends TestCase
         app(AdminSavings::class)->correct($setor, 'Salah pencatatan');
     }
 
-    public function test_admin_can_record_filter_and_import_nabung_deposits_only(): void
+    public function test_nabung_deposits_can_be_recorded_and_filtered_by_admin_and_imported_by_kanit(): void
     {
         $kind = SimpananTransaksi::SUKARELA_NABUNG;
         $component = Livewire::test(ListSimpananTransaksis::class)->mountAction('record')
@@ -74,8 +75,10 @@ class AdminSavingsTest extends TestCase
         $this->assertDatabaseMissing('simpanan_transaksis', ['jenis' => $kind, 'tipe' => 'tarik']);
 
         $csv = UploadedFile::fake()->createWithContent('nabung.csv', "nip,jenis,jumlah,tanggal,keterangan\n{$this->member->user->nip},{$kind},50000,2025-02-01,Setoran tambahan\n");
+        $admin = auth()->user();
+        $this->actingAs($this->loanUnitHead());
         $importer = app(SavingsCsvImporter::class);
-        $preview = $importer->preview($csv->getPathname(), $kind);
+        $preview = $importer->preview($csv->getPathname());
         $this->assertSame(1, $preview['counts']['valid']);
         $importer->confirm($importer->storePreview($preview));
         $this->assertDatabaseHas('simpanan_transaksis', ['jenis' => $kind, 'tipe' => 'setor', 'nominal' => 50000]);
@@ -85,6 +88,7 @@ class AdminSavingsTest extends TestCase
         $this->assertSame([2025], $overview->savingsYears());
         $this->assertSame([2025, 2024], $overview->savingsYears(includeNabung: true));
         $this->get(route('admin.simpanan.template', ['jenis' => $kind]))->assertDownload('templat-setoran.csv');
+        $this->actingAs($admin);
         $this->get(route('admin.export.simpanan', ['jenis' => $kind]))->assertDownload('transaksi-simpanan-'.today()->toDateString().'.xlsx');
     }
 
@@ -197,6 +201,7 @@ class AdminSavingsTest extends TestCase
 
     public function test_csv_validation_duplicates_reimport_and_report(): void
     {
+        $admin = auth()->user();
         $nip = $this->member->user->nip;
         $file = UploadedFile::fake()->createWithContent('setoran.csv', "nip,jenis,jumlah,tanggal,keterangan\n{$nip},wajib,5000,2025-02-01,Gaji\n{$nip},wajib,5000,2025-02-01,Ganda\nUNKNOWN,wajib,5,2025-02-01,x\n{$nip},invalid,5,2025-02-01,x\n{$nip},wajib,-5,2025-02-01,x\n");
         $page = $this->uploadSavings($file)
@@ -224,6 +229,7 @@ class AdminSavingsTest extends TestCase
         $this->assertSame(0, app(SavingsCsvImporter::class)->pendingPreview($repeat->get('previewToken'))['counts']['valid']);
         $this->assertSame(1, SimpananTransaksi::count());
         $this->assertSame(5000, app(MemberOverview::class)->savings($this->member)['summary']['wajib']);
+        $this->actingAs($admin);
         Livewire::test(ViewAnggota::class, ['record' => $this->member->id])->assertSee('Rp 5.000');
         $this->actingAs($this->member->user)->get('/anggota/simpanan/wajib')->assertOk()->assertViewHas('summary', fn (array $summary): bool => $summary['wajib'] === 5000);
         $this->get('/admin/simpanan')->assertForbidden();
@@ -258,20 +264,84 @@ class AdminSavingsTest extends TestCase
         $this->assertDatabaseHas('simpanan_transaksis', ['anggota_id' => $this->member->id, 'nominal' => 5000]);
     }
 
-    public function test_savings_import_dialog_explains_csv_template_format(): void
+    public function test_savings_import_page_explains_how_to_fill_and_upload_the_template(): void
     {
+        $this->get('/admin/simpanan')->assertOk()->assertDontSee('Impor setoran');
+        $this->get('/admin/simpanan/impor')->assertForbidden();
+
+        $this->actingAs($this->loanUnitHead());
+        $this->get('/admin/simpanan')->assertOk()->assertSee('Impor setoran')->assertDontSee('Unduh templat');
         $this->get('/admin/simpanan/impor')->assertOk()->assertSee([
-            'Unduh templat',
+            'Unduh template',
+            route('admin.simpanan.template', ['format' => 'xlsx']),
             'NIP/NRP sebagai teks',
-            'kode jenis huruf kecil (pokok / wajib / sukarela / khusus / sukarela_nabung)',
-            'jumlah angka polos tanpa titik atau Rp',
-            'tanggal YYYY-MM-DD',
-            'Simpan sebagai CSV',
-        ]);
+            'bisa diisi dengan pokok, wajib, sukarela, khusus, atau sukarela_nabung',
+            'jumlah tanpa titik atau Rp',
+            'tanggal dalam format YYYY-MM-DD',
+            'Unggah file Excel atau CSV, periksa pratinjau, lalu konfirmasi untuk menyimpan setoran.',
+            'Pratinjau berlaku 30 menit.',
+        ])->assertDontSee(['Unduh templat CSV', 'Jenis simpanan untuk impor']);
     }
 
-    public function test_wajib_workbook_uses_month_end_and_ignores_other_sheets(): void
+    public function test_usipa_unit_head_navigation_marks_the_current_module(): void
     {
+        $this->actingAs($this->loanUnitHead());
+        $modules = ['/admin/pinjaman', '/admin/simpanan', '/admin/pengajuan-tarik'];
+
+        foreach ([...$modules, '/admin/simpanan/impor'] as $page) {
+            $response = $this->get($page)->assertOk();
+            $current = $page === '/admin/simpanan/impor' ? '/admin/simpanan' : $page;
+
+            foreach ($modules as $module) {
+                $href = preg_quote(url($module), '~');
+                $response->assertSeeHtml('href="'.url($module).'"');
+                $activeLink = '~<a\b(?=[^>]*\bhref="'.$href.'")(?=[^>]*\baria-current="page")(?=[^>]*\bfi-color-primary\b)[^>]*>~';
+                if ($module === $current) {
+                    $this->assertMatchesRegularExpression($activeLink, $response->getContent());
+                } else {
+                    $this->assertDoesNotMatchRegularExpression($activeLink, $response->getContent());
+                }
+            }
+        }
+    }
+
+    public function test_savings_import_is_restricted_to_the_active_usipa_unit_head(): void
+    {
+        $admin = auth()->user();
+        $transaction = app(AdminSavings::class)->record($this->input());
+        $kanit = $this->loanUnitHead();
+        $disabled = $this->loanUnitHead();
+        $disabled->forceFill(['loan_officer_disabled_at' => now()])->save();
+
+        Livewire::test(ListSimpananTransaksis::class)->assertCanSeeTableRecords([$transaction])->assertActionHidden('importSavings');
+        $this->actingAs($kanit)->get('/admin/pinjaman')->assertOk()
+            ->assertSeeHtml('href="'.url('/admin/simpanan').'"')
+            ->assertSeeHtml('href="'.url('/admin/pengajuan-tarik').'"');
+        Livewire::test(ListSimpananTransaksis::class)->assertCanSeeTableRecords([$transaction])
+            ->assertActionVisible('importSavings')->assertActionHidden('record')
+            ->assertTableActionHidden('correct', $transaction)->assertTableActionHidden('editNote', $transaction);
+
+        $file = UploadedFile::fake()->createWithContent('setoran.csv', "nip,jenis,jumlah,tanggal,keterangan\n{$this->member->user->nip},wajib,5000,2025-02-01,Gaji\n");
+        $token = $this->uploadSavings($file)->get('previewToken');
+        $importer = app(SavingsCsvImporter::class);
+        foreach ([$admin, $this->loanUnitHead('toko'), $this->loanUnitHead('usipa_khusus'), $disabled, $this->member->user] as $actor) {
+            $this->actingAs($actor)->get('/admin/simpanan/impor')->assertForbidden();
+            try {
+                $importer->confirm($token);
+                $this->fail('Akun tanpa izin tidak boleh mengonfirmasi impor.');
+            } catch (HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+        }
+
+        $this->assertDatabaseCount('simpanan_transaksis', 1);
+        $this->actingAs($kanit);
+        $this->assertSame(1, $importer->confirm($token)['created']);
+    }
+
+    public function test_legacy_workbook_detects_pokok_and_wajib_and_ignores_other_sheets(): void
+    {
+        $this->actingAs($this->loanUnitHead());
         $member = Anggota::factory()->create();
         $file = tempnam(sys_get_temp_dir(), 'savings-');
         $writer = new Writer;
@@ -279,22 +349,26 @@ class AdminSavingsTest extends TestCase
         $writer->getCurrentSheet()->setName('simpanan_wajib_2024');
         $writer->addRow(Row::fromValues(['nrp_nip', ...array_map('strtoupper', SavingsCsvImporter::MONTH_COLUMNS)]));
         $writer->addRow(Row::fromValues([$member->user->nip, 0, 100000]));
+        $writer->addNewSheetAndMakeItCurrent()->setName('simpanan_pokok');
+        $writer->addRow(Row::fromValues(['nrp_nip', 'tanggal', 'jumlah']));
+        $writer->addRow(Row::fromValues([$member->user->nip, '2024-01-01', 50000]));
         $writer->addNewSheetAndMakeItCurrent()->setName('simpanan_sukarela_2024');
         $writer->addRow(Row::fromValues([$member->user->nip, 999999]));
         $writer->close();
 
         try {
-            $page = Livewire::withQueryParams(['jenis' => 'wajib'])->test(ImportSimpanan::class)
-                ->assertSet('activeType', 'wajib')
+            $page = Livewire::test(ImportSimpanan::class)
                 ->set('data.csv', UploadedFile::fake()->createWithContent('simpanan.xlsx', file_get_contents($file)))
                 ->call('preview')->assertHasNoErrors()->assertSee('2024-02-29');
             $this->assertSame(0, $member->simpananTransaksis()->count());
 
             $page->call('confirmImport');
-            $transaction = $member->simpananTransaksis()->sole();
-            $this->assertSame('wajib', $transaction->jenis);
-            $this->assertSame('2024-02-29', $transaction->tanggal->toDateString());
-            $this->assertSame(100000, $transaction->nominal);
+            $transactions = $member->simpananTransaksis()->get()->keyBy('jenis');
+            $this->assertSame(['pokok', 'wajib'], $transactions->keys()->sort()->values()->all());
+            $this->assertSame('2024-02-29', $transactions['wajib']->tanggal->toDateString());
+            $this->assertSame(100000, $transactions['wajib']->nominal);
+            $this->assertSame('2024-01-01', $transactions['pokok']->tanggal->toDateString());
+            $this->assertSame(50000, $transactions['pokok']->nominal);
         } finally {
             unlink($file);
         }
@@ -313,6 +387,40 @@ class AdminSavingsTest extends TestCase
 
         $this->assertSame(0, SimpananTransaksi::count());
         $this->assertNull(app(SavingsCsvImporter::class)->pendingPreview($token));
+    }
+
+    public function test_standard_excel_template_accepts_more_than_one_savings_type(): void
+    {
+        $this->actingAs($this->loanUnitHead());
+        $this->get(route('admin.simpanan.template', ['format' => 'xlsx']))->assertDownload('templat-setoran.xlsx');
+        $member = Anggota::factory()->create();
+        $file = tempnam(sys_get_temp_dir(), 'savings-xlsx-');
+        $writer = new Writer;
+        $writer->openToFile($file);
+        $writer->getCurrentSheet()->setName('setoran');
+        $writer->addRow(Row::fromValues(['nip', 'jenis', 'jumlah', 'tanggal', 'keterangan']));
+        $writer->addRow(Row::fromValues([$member->user->nip, 'sukarela', 100000, '2024-03-31']));
+        $writer->addRow(Row::fromValues([$member->user->nip, 'wajib', 35000, '2024-02-29']));
+        $writer->addRow(Row::fromValues([$member->user->nip, SimpananTransaksi::SUKARELA_NABUNG, 50000, '2024-03-31']));
+        $writer->close();
+
+        try {
+            Livewire::test(ImportSimpanan::class)
+                ->set('data.csv', UploadedFile::fake()->createWithContent('simpanan.xlsx', file_get_contents($file)))
+                ->call('preview')->assertHasNoErrors()
+                ->assertSeeHtml('>Sukarela</td>')->assertSeeHtml('>Wajib</td>')->assertSeeHtml('>Nabung</td>')
+                ->call('confirmImport');
+
+            $transactions = $member->simpananTransaksis()->get();
+            $this->assertCount(3, $transactions);
+            $this->assertSame([
+                'sukarela' => 100000,
+                SimpananTransaksi::SUKARELA_NABUNG => 50000,
+                'wajib' => 35000,
+            ], $transactions->pluck('nominal', 'jenis')->sortKeys()->all());
+        } finally {
+            unlink($file);
+        }
     }
 
     public function test_savings_import_preview_expires_after_thirty_minutes(): void
@@ -346,6 +454,10 @@ class AdminSavingsTest extends TestCase
 
     private function uploadSavings(UploadedFile $file)
     {
+        if (! auth()->user()?->isSavingsUnitHead()) {
+            $this->actingAs($this->loanUnitHead());
+        }
+
         return Livewire::test(ImportSimpanan::class)
             ->set('data.csv', $file)
             ->call('preview')

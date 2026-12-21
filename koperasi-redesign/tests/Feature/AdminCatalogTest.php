@@ -20,6 +20,7 @@ use App\Models\Produk;
 use App\Models\User;
 use App\ProductCsvImporter;
 use App\PublicImageUrl;
+use Database\Seeders\BundledProductPhotoSeeder;
 use Database\Seeders\CooperativeDemoSeeder;
 use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
@@ -33,6 +34,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
@@ -330,6 +333,24 @@ class AdminCatalogTest extends TestCase
         $this->assertSame(asset('images/demo/placeholder.png'), $images->resolve($product->foto));
     }
 
+    public function test_product_photo_seeder_fills_empty_photos_and_preserves_uploads(): void
+    {
+        $this->admin();
+        $category = $this->category();
+        $empty = Produk::create($this->input($category, 'AGAR NUTRIJEL COKLAT') + ['foto' => null]);
+        $uploaded = Produk::create(array_replace($this->input($category, 'ADEM SARI CHINGKU'), ['foto' => 'produk/unggahan-uji.jpg']));
+        $unmapped = Produk::create($this->input($category, 'Produk Tanpa Aset') + ['foto' => null]);
+
+        $this->seed(BundledProductPhotoSeeder::class);
+        $this->seed(BundledProductPhotoSeeder::class);
+
+        $path = 'assets/images/shared/'.config('bundled_images.products')['AGAR NUTRIJEL COKLAT'];
+        $this->assertSame($path, $empty->fresh()->foto);
+        $this->assertSame('produk/unggahan-uji.jpg', $uploaded->fresh()->foto);
+        $this->assertNull($unmapped->fresh()->foto);
+        $this->get('/produk')->assertOk()->assertSee(asset($path), false);
+    }
+
     public function test_category_image_rejects_svg_and_files_over_two_megabytes(): void
     {
         Storage::fake('public');
@@ -434,6 +455,9 @@ class AdminCatalogTest extends TestCase
         Storage::fake('local');
         $this->admin();
         $this->category();
+        Livewire::test(ListProduks::class)->assertDontSee('Unduh templat')
+            ->mountAction('importProducts')->assertMountedActionModalSee(['Unduh template', route('admin.produk.template', ['format' => 'xlsx'])])
+            ->assertDontSee('Unduh templat CSV');
         $file = UploadedFile::fake()->createWithContent('produk.csv', "nama,harga,kategori\nBarang Import,3500,Kategori Fiktif\nTidak Valid,-1,Kategori Fiktif\n");
         $component = Livewire::test(ListProduks::class)->callAction('importProducts', ['csv' => $file])->assertHasNoActionErrors()->assertNotified();
         $result = $component->get('importResult');
@@ -459,6 +483,28 @@ class AdminCatalogTest extends TestCase
         $this->assertSame(0, $this->get('/produk?q=Eksklusif')->assertOk()->viewData('products')->total());
         Livewire::test(ListProduks::class)->set('activeTab', 'semua')->filterTable('aktif', false)->assertCanSeeTableRecords([$product]);
         Livewire::test(ListProduks::class)->set('activeTab', 'semua')->filterTable('kategori_id', (string) $category->id)->searchTable('Eksklusif')->assertCanSeeTableRecords([$product]);
+    }
+
+    public function test_product_import_accepts_excel(): void
+    {
+        Storage::fake('local');
+        $this->admin();
+        $this->category();
+        $this->get(route('admin.produk.template', ['format' => 'xlsx']))->assertDownload('templat-produk.xlsx');
+        $file = tempnam(sys_get_temp_dir(), 'product-xlsx-');
+        $writer = new Writer;
+        $writer->openToFile($file);
+        $writer->addRow(Row::fromValues(['nama', 'harga', 'kategori']));
+        $writer->addRow(Row::fromValues(['Produk Excel', 3500, 'Kategori Fiktif']));
+        $writer->close();
+
+        try {
+            $upload = UploadedFile::fake()->createWithContent('produk.xlsx', file_get_contents($file));
+            Livewire::test(ListProduks::class)->callAction('importProducts', ['csv' => $upload])->assertHasNoActionErrors();
+            $this->assertDatabaseHas('produks', ['nama' => 'Produk Excel', 'harga' => 3500]);
+        } finally {
+            unlink($file);
+        }
     }
 
     public function test_members_and_guests_cannot_access_catalog_administration_or_import(): void
@@ -492,6 +538,7 @@ class AdminCatalogTest extends TestCase
         $loan = $first->anggota->pinjamans()->create(['pinjaman_jenis_id' => $kind->id, 'kode' => 'VERIFIKASI-DEMO', 'jumlah' => 12000000, 'tenor_bulan' => 12, 'bunga_persen_per_bulan' => 1, 'metode_bayar' => 'potong_gaji', 'status' => 'diajukan', 'tanggal_pengajuan' => today()]);
         $loans = app(AdminLoans::class);
         $this->approveLoan($loan);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         $loans->disburse($loan);
         $this->actingAs($this->loanOfficer('juru_bayar'));
         $loans->markPaid($loan, [$loan->angsurans()->firstOrFail()->id], today()->toDateString());

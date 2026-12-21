@@ -75,6 +75,11 @@ main.article-redesign.news-missing .button { margin-top: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { main.article-redesign .detail-enter { animation: none; opacity: 1; transform: none; } }
 
+@media (max-width: 639px) {
+    main.article-redesign .news-article__breadcrumbs { flex-wrap: wrap; row-gap: 4px; }
+    main.article-redesign .news-article__breadcrumbs > [aria-current] { white-space: normal; overflow-wrap: anywhere; }
+}
+
 main.article-redesign .news-inline-image { width: 100%; max-width: 100%; height: auto; max-height: 480px; margin: 2em auto; overflow: hidden; border-radius: 18px; }
 main.article-redesign .news-inline-image--portrait { max-width: 480px; }
 main.article-redesign .news-inline-image img { display: block; width: auto; max-width: 100%; height: auto; max-height: 480px; margin: 0 auto; object-fit: contain; }

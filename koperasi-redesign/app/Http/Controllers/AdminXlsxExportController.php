@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Filament\Support\DateRangeFilter;
+use App\LoanWorkflow;
 use App\Models\Anggota;
 use App\Models\Pesanan;
+use App\Models\Pinjaman;
 use App\Models\ShuPeriode;
 use App\Models\SimpananTransaksi;
 use App\ShuCsvImporter;
@@ -164,6 +166,50 @@ class AdminXlsxExportController
         }, [2 => 'yyyy-mm-dd hh:mm:ss']);
     }
 
+    public function loans(Request $request): StreamedResponse
+    {
+        $this->authorizeAdmin();
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(Pinjaman::STATUSES)],
+            'jenis' => ['nullable', 'integer', 'exists:pinjaman_jenis,id'],
+            'dari' => ['nullable', 'date_format:Y-m-d'],
+            'sampai' => ['nullable', 'date_format:Y-m-d'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $headers = ['kode', 'anggota', 'jenis', 'jumlah', 'tenor_bulan', 'status', 'tanggal_pengajuan', 'tanggal_pencairan'];
+
+        return $this->download('pinjaman', $headers, function (callable $append) use ($filters): void {
+            $query = DateRangeFilter::apply(Pinjaman::query(), 'tanggal_pengajuan', $filters)
+                ->with(['anggota:id,nama', 'jenis:id,nama'])
+                ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+                ->when($filters['jenis'] ?? null, fn (Builder $query, int $type) => $query->where('pinjaman_jenis_id', $type));
+
+            $search = preg_replace('/(\s|\x{3164}|\x{1160})+/u', ' ', $filters['search'] ?? '') ?? '';
+            foreach (array_filter(str_getcsv($search, separator: ' ', escape: '\\'), fn ($word): bool => filled($word)) as $word) {
+                $pattern = '%'.$word.'%';
+                $query->where(fn (Builder $query): Builder => $query->whereLike('kode', $pattern)
+                    ->orWhereHas('anggota', fn (Builder $member): Builder => $member->whereLike('nama', $pattern))
+                    ->orWhereHas('anggota.user', fn (Builder $user): Builder => $user->whereLike('nip', $pattern)));
+            }
+
+            $query->chunkByIdDesc(250, function ($loans) use ($append): void {
+                foreach ($loans as $loan) {
+                    $append([
+                        $loan->kode,
+                        $loan->anggota->nama,
+                        $loan->jenis->nama,
+                        $loan->jumlah,
+                        $loan->tenor_bulan,
+                        LoanWorkflow::label($loan),
+                        $loan->tanggal_pengajuan,
+                        $loan->tanggal_pencairan,
+                    ]);
+                }
+            });
+        }, [6 => 'yyyy-mm-dd', 7 => 'yyyy-mm-dd']);
+    }
+
     private function legacyShuValues(ShuPeriode $period, int $memberId, int $total, array $report): array
     {
         $allocations = DB::table('shu_anggotas')->where('shu_periode_id', $period->id)->where('anggota_id', $memberId)->get()->keyBy('kode_komponen');
@@ -226,7 +272,11 @@ class AdminXlsxExportController
 
         if ($format === 'print') {
             return response()->stream(function () use ($prefix, $headers, $write, $formatValues): void {
-                echo view('filament.admin.export-print', ['title' => ucfirst(str_replace('-', ' ', $prefix)), 'headers' => $headers])->render();
+                echo view('filament.admin.export-print', [
+                    'title' => $prefix === 'shu-per-anggota' ? 'SHU per Anggota' : ucfirst(str_replace('-', ' ', $prefix)),
+                    'headers' => $headers,
+                    'exportedOn' => now(config('filament.admin_timezone'))->locale('id')->translatedFormat('d F Y'),
+                ])->render();
                 $write(function (array $values) use ($formatValues): void {
                     echo '<tr>';
                     foreach ($formatValues($values) as $value) {
@@ -234,7 +284,7 @@ class AdminXlsxExportController
                     }
                     echo '</tr>';
                 });
-                echo '</tbody></table></body></html>';
+                echo '</tbody></table></div></main></body></html>';
             }, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store']);
         }
 

@@ -11,6 +11,7 @@ use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
@@ -36,6 +37,11 @@ class PengajuanTarikResource extends AdminResource
     protected static ?string $recordTitleAttribute = 'id';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWallet;
+
+    public static function canViewAny(): bool
+    {
+        return parent::canViewAny() || (auth()->user()?->isSavingsUnitHead() ?? false);
+    }
 
     public static function getNavigationBadge(): ?string
     {
@@ -80,7 +86,7 @@ class PengajuanTarikResource extends AdminResource
                     'catatan_admin',
                 ))
                 ->successNotificationTitle('Pengajuan disetujui.')
-                ->visible(fn (PengajuanTarikSimpanan $record): bool => $record->status === 'menunggu'),
+                ->visible(fn (PengajuanTarikSimpanan $record): bool => $record->status === 'menunggu' && auth()->user()?->isSavingsUnitHead()),
             Action::make('reject')
                 ->label('Tolak')
                 ->color('danger')
@@ -97,25 +103,25 @@ class PengajuanTarikResource extends AdminResource
                     'catatan_admin',
                 ))
                 ->successNotificationTitle('Pengajuan ditolak.')
-                ->visible(fn (PengajuanTarikSimpanan $record): bool => $record->status === 'menunggu'),
+                ->visible(fn (PengajuanTarikSimpanan $record): bool => $record->status === 'menunggu' && auth()->user()?->isSavingsUnitHead()),
         ];
     }
 
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->date('d M Y')->sortable(),
-            TextColumn::make('anggota.nama')->label('Anggota')->searchable()->sortable(),
+            TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->date('d M Y')->sortable()->toggleable(),
+            TextColumn::make('anggota.nama')->label('Anggota')->searchable()->sortable()->toggleable(),
             TextColumn::make('anggota.user.nip')->label('NRP')->searchable()->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('nominal')->label('Nominal')->alignEnd()
+            TextColumn::make('nominal')->label('Nominal')->alignEnd()->toggleable()
                 ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
-            TextColumn::make('status')->badge()->color(fn (string $state): string => match ($state) {
+            TextColumn::make('status')->badge()->toggleable()->color(fn (string $state): string => match ($state) {
                 'menunggu' => 'warning',
                 'disetujui' => 'success',
                 'ditolak' => 'danger',
                 default => 'gray',
             })->formatStateUsing(fn (string $state): string => ucfirst($state))->sortable(),
-            TextColumn::make('catatan_admin')->label('Catatan admin')->limit(40)
+            TextColumn::make('catatan_admin')->label('Catatan petugas')->limit(40)
                 ->tooltip(fn (PengajuanTarikSimpanan $record): ?string => $record->catatan_admin)
                 ->placeholder('-')->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('diproses_pada')->label('Tanggal diproses')->dateTime('d M Y H:i', timezone: config('filament.admin_timezone'))
@@ -126,8 +132,8 @@ class PengajuanTarikResource extends AdminResource
                 array_map('ucfirst', PengajuanTarikSimpanan::STATUSES),
             )),
             Filter::make('tanggal_pengajuan')->label('Tanggal pengajuan')->schema([
-                \Filament\Forms\Components\DatePicker::make('dari')->label('Dari'),
-                \Filament\Forms\Components\DatePicker::make('sampai')->label('Sampai'),
+                DatePicker::make('dari')->label('Dari'),
+                DatePicker::make('sampai')->label('Sampai'),
             ])->query(fn (Builder $query, array $data): Builder => $query
                 ->when($data['dari'] ?? null, fn (Builder $builder, string $date): Builder => $builder->whereDate('tanggal_pengajuan', '>=', $date))
                 ->when($data['sampai'] ?? null, fn (Builder $builder, string $date): Builder => $builder->whereDate('tanggal_pengajuan', '<=', $date))),
@@ -158,7 +164,7 @@ class PengajuanTarikResource extends AdminResource
             TextEntry::make('saldo_sukarela')->label('Saldo sukarela saat ini')
                 ->state(fn (PengajuanTarikSimpanan $record): int => $record->anggota->saldoSimpanan('sukarela'))
                 ->formatStateUsing(fn (int $state): string => 'Rp '.number_format($state, 0, ',', '.')),
-            TextEntry::make('catatan_admin')->label('Catatan admin')->placeholder('-'),
+            TextEntry::make('catatan_admin')->label('Catatan petugas')->placeholder('-'),
             TextEntry::make('diprosesOleh.name')->label('Diproses oleh')->placeholder('-'),
             TextEntry::make('diproses_pada')->label('Tanggal diproses')->dateTime('d M Y H:i', timezone: config('filament.admin_timezone'))->placeholder('-'),
         ])->columns(2);

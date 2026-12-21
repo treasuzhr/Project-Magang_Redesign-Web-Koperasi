@@ -499,6 +499,10 @@
     margin-inline-end: auto;
 }
 
+.fi-resource-list-records-page.fi-resource-anggota .fi-ta-header-toolbar .fi-ta-search-field {
+    max-width: 24rem;
+}
+
 /* Improve form control contrast without affecting schema layout. */
 .fi-body .fi-input-wrp:not(.fi-invalid) {
     --tw-ring-color: #c0cec0;

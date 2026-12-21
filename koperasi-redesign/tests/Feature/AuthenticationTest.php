@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -381,10 +382,25 @@ class AuthenticationTest extends TestCase
 
     public function test_guest_navbar_is_unchanged_and_authenticated_navbar_has_user_menu(): void
     {
-        $this->get('/')->assertOk()->assertSee('>Masuk</a>', false)->assertDontSee('class="nav-user"', false);
+        $this->get('/')->assertOk()->assertSee('>Masuk</a>', false)->assertDontSee('class="nav-user"', false)
+            ->assertDontSee('nav-member-dashboard', false);
         $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
         $this->actingAs($admin)->get('/')->assertOk()->assertSee($admin->name)
             ->assertSee('href="'.route('filament.admin.pages.dashboard').'"', false)->assertSee('action="'.route('logout').'"', false);
+
+        $member = $this->member();
+        $member->anggota->update(['nama' => 'Anggota Uji']);
+        $this->actingAs($member)->get('/')->assertOk()
+            ->assertSeeInOrder(['id="primary-navigation"', '>Kontak</a>', 'nav-member-dashboard', 'class="nav-actions"', 'aria-label="Keranjang"', 'class="nav-user"'], false)
+            ->assertSee('href="'.route('anggota.dashboard').'"', false)
+            ->assertSeeInOrder(['class="nav-user__avatar" aria-label="Menu pengguna: Anggota Uji"', '<span aria-hidden="true">AU</span>', 'class="nav-user__name">Anggota Uji</p>'], false)
+            ->assertDontSee('&#8964;', false);
+
+        Storage::fake('public')->put('avatars/anggota-uji.png', 'foto');
+        $member->anggota->update(['avatar_path' => 'avatars/anggota-uji.png']);
+        $this->get('/')->assertOk()->assertSeeInOrder([
+            'class="nav-user__avatar"', '<img src="'.url(Storage::disk('public')->url('avatars/anggota-uji.png')).'?v=', 'class="nav-user__name"',
+        ], false);
     }
 
     public function test_deactivated_member_is_logged_out_on_the_next_request(): void

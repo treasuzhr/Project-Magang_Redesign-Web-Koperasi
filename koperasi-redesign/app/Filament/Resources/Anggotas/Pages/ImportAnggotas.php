@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Anggotas\Pages;
 
 use App\Filament\Resources\Anggotas\AnggotaResource;
+use App\ImportFile;
 use App\MemberWorkbookImporter;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -37,9 +38,9 @@ class ImportAnggotas extends Page
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            FileUpload::make('file')->label('File Excel')->required()
-                ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
-                ->rule('extensions:xlsx')->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')
+            FileUpload::make('file')->label('File Excel (.xlsx) atau CSV')->required()
+                ->acceptedFileTypes(ImportFile::MIME_TYPES)
+                ->rule('extensions:csv,xlsx')->maxSize(2048)->disk('local')->directory('admin-imports')->visibility('private')
                 ->preventFilePathTampering(),
         ])->statePath('data');
     }
@@ -49,7 +50,7 @@ class ImportAnggotas extends Page
         abort_unless(auth()->user()?->role === 'admin', 403);
         $path = $this->form->getState()['file'] ?? null;
         if (! is_string($path) || ! str_starts_with($path, 'admin-imports/') || str_contains($path, '..')) {
-            throw ValidationException::withMessages(['data.file' => 'File Excel tidak valid.']);
+            throw ValidationException::withMessages(['data.file' => 'File impor anggota tidak valid.']);
         }
 
         try {

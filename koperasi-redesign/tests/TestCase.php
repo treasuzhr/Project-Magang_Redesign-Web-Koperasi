@@ -23,6 +23,15 @@ abstract class TestCase extends BaseTestCase
         ]);
     }
 
+    protected function loanUnitHead(string $code = 'usipa'): User
+    {
+        $unit = PinjamanJenis::firstOrCreate(['kode' => $code], [
+            'nama' => $code, 'bunga_persen_per_bulan' => 1, 'plafon_maks' => 15000000, 'tenor_maks' => 10,
+        ]);
+
+        return $this->loanOfficer('kepala_unit', $unit);
+    }
+
     protected function approveLoan(Pinjaman $loan): Pinjaman
     {
         $original = auth()->user();

@@ -2,16 +2,13 @@
     <div class="space-y-6">
         <x-filament::section heading="Impor SHU per Anggota">
             <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">
-                Unggah Excel dengan satu sheet SHU koperasi atau gunakan templat CSV. Simpan NRP/NIP sebagai teks di Excel agar seluruh digit tetap utuh.
+                Unggah Excel dengan satu sheet SHU koperasi atau file CSV sesuai format SHU. Simpan NRP/NIP sebagai teks di Excel agar seluruh digit tetap utuh.
                 Baris valid baru disimpan setelah dikonfirmasi.
                 Tahun yang sudah Ditetapkan terkunci. Pratinjau berlaku 30 menit dan hanya dapat dikonfirmasi sekali.
             </p>
             <div class="mb-5 flex flex-wrap gap-3">
                 <x-filament::button tag="a" :href="route('admin.shu.template', ['format' => 'xlsx'])" icon="heroicon-m-arrow-down-tray">
-                    Unduh templat Excel
-                </x-filament::button>
-                <x-filament::button tag="a" :href="route('admin.shu.template')" icon="heroicon-m-arrow-down-tray">
-                    Unduh templat CSV
+                    Unduh template
                 </x-filament::button>
             </div>
             <form wire:submit="preview" class="space-y-4">

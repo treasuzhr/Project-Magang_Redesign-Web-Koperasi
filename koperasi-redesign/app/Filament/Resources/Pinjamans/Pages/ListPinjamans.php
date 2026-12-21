@@ -4,7 +4,9 @@ namespace App\Filament\Resources\Pinjamans\Pages;
 
 use App\Filament\Concerns\RefreshesAdminQueueTable;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
+use App\Filament\Support\ExportActions;
 use App\LoanAkadTemplate;
+use App\Models\Pinjaman;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -61,6 +63,17 @@ class ListPinjamans extends ListRecords
 
                     Notification::make()->title('Template akad berhasil disimpan')->success()->send();
                 }),
+            ExportActions::make('admin.export.pinjaman', function (self $livewire): array {
+                $range = $livewire->getTableFilterState('tanggal_pengajuan') ?? [];
+
+                return [
+                    'status' => in_array($livewire->activeTab, Pinjaman::STATUSES, true) ? $livewire->activeTab : null,
+                    'jenis' => $livewire->getTableFilterState('pinjaman_jenis_id')['value'] ?? null,
+                    'dari' => $range['dari'] ?? null,
+                    'sampai' => $range['sampai'] ?? null,
+                    'search' => $livewire->getTableSearch(),
+                ];
+            })->visible(fn (): bool => auth()->user()?->role === 'admin'),
         ];
     }
 
