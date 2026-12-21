@@ -121,10 +121,10 @@ class AdminPanelProvider extends PanelProvider
                     NavigationGroup::make('Utama')->collapsible(false)->items([
                         ...(Dashboard::canAccess() ? Dashboard::getNavigationItems() : []),
                         ...(MonitoringMart::canAccess() ? MonitoringMart::getNavigationItems() : []),
+                        ...(AnggotaResource::canAccess() ? array_map(fn (NavigationItem $item): NavigationItem => $item->icon(Heroicon::OutlinedUsers), AnggotaResource::getNavigationItems()) : []),
                         ...(AkunPetugasResource::canAccess() ? AkunPetugasResource::getNavigationItems() : []),
                     ]),
                     NavigationGroup::make('Keuangan')->collapsible(false)->items([
-                        ...(AnggotaResource::canAccess() ? array_map(fn (NavigationItem $item): NavigationItem => $item->icon(Heroicon::OutlinedUsers), AnggotaResource::getNavigationItems()) : []),
                         ...(SimpananTransaksiResource::canAccess() ? SimpananTransaksiResource::getNavigationItems() : []),
                         ...(PengajuanTarikResource::canAccess() ? PengajuanTarikResource::getNavigationItems() : []),
                         ...(PinjamanResource::canAccess() ? PinjamanResource::getNavigationItems() : []),
