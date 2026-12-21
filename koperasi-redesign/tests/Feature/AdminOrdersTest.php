@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\AdminOrders;
+use App\Filament\Pages\MonitoringMart;
 use App\Filament\Resources\Pesanans\Pages\ListPesanans;
 use App\Filament\Resources\Pesanans\Pages\ViewPesanan;
 use App\Filament\Resources\Pesanans\PesananResource;
@@ -155,6 +156,33 @@ class AdminOrdersTest extends TestCase
 
         $this->assertSame('2026-02-01 20:30:00', $order->refresh()->getRawOriginal('tanggal'));
         $this->assertSame('2026-02-02 02:15:00', $order->getRawOriginal('selesai_pada'));
+    }
+
+    public function test_market_report_filters_past_orders_by_jakarta_calendar_date(): void
+    {
+        $this->admin();
+        $this->travelTo(now()->setDate(2025, 2, 6)->setTime(4, 0));
+        $this->order('selesai')->update([
+            'total' => 30000,
+            'tanggal' => '2025-02-04 16:59:59',
+            'selesai_pada' => '2025-02-04 17:00:00',
+        ]);
+        $this->order('selesai')->update([
+            'total' => 47000,
+            'tanggal' => '2025-02-05 16:59:59',
+            'selesai_pada' => '2025-02-05 17:00:00',
+        ]);
+
+        Livewire::test(MonitoringMart::class)
+            ->assertSee('6 Februari 2025')->assertSee('Rp 47.000')
+            ->set('reportDate', '2025-02-05')
+            ->assertSee('5 Februari 2025')->assertSee('Rp 30.000')->assertDontSee('Rp 47.000')
+            ->assertSee('Stok tersedia saat ini')
+            ->set('reportDate', '2025-02-07')
+            ->assertSee('Pilih hari ini atau tanggal sebelumnya.');
+
+        $this->get('/admin/monitoring-mart?tanggal=2025-02-05')
+            ->assertOk()->assertSee('5 Februari 2025')->assertSee('Rp 30.000');
     }
 
     public function test_market_access_is_separate_from_system_admin_and_store_head_monitoring(): void

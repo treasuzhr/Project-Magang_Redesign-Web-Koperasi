@@ -17,7 +17,9 @@ Artisan::command('pinjaman:buat-petugas', function (): int {
 
         return 1;
     }
-    $role = $this->choice('Peran petugas', User::STAFF_ACCOUNT_ROLES);
+    $roleOptions = array_combine(User::LOAN_OFFICER_ROLES, User::LOAN_OFFICER_ROLES)
+        + ['Admin Toko' => 'admin_market'];
+    $role = $roleOptions[$this->choice('Peran petugas', array_keys($roleOptions))];
     $unit = null;
     if ($role === 'kepala_unit') {
         $code = $this->choice('Unit pinjaman', PinjamanJenis::KODE);

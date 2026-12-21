@@ -77,7 +77,7 @@ class AdminPanelProvider extends PanelProvider
 
                 return match ($user?->role) {
                     'juru_bayar' => 'Primkop Juru Bayar',
-                    'admin_market' => 'Primkop Admin Market',
+                    'admin_market' => 'Primkop Admin Toko',
                     'kepala_unit' => 'Primkop '.($user->loanUnit?->kanitTitle() ?? 'Kanit'),
                     'ketua_primkop' => 'Ketua Primkop',
                     default => 'Primkop Admin',

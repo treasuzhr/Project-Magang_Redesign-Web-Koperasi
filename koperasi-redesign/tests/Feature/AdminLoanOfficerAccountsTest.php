@@ -116,7 +116,7 @@ class AdminLoanOfficerAccountsTest extends TestCase
     public function test_console_can_provision_one_active_chair_and_rejects_a_second(): void
     {
         $this->artisan('pinjaman:buat-petugas')
-            ->expectsChoice('Peran petugas', 'ketua_primkop', User::STAFF_ACCOUNT_ROLES)
+            ->expectsChoice('Peran petugas', 'ketua_primkop', [...User::LOAN_OFFICER_ROLES, 'Admin Toko'])
             ->expectsQuestion('Nama petugas', 'Ketua Fiktif Pertama')
             ->expectsQuestion('Username petugas', 'KETUA-FIKTIF-01')
             ->expectsQuestion('Kata sandi sementara', 'Sementara-Ketua-123')
@@ -124,7 +124,7 @@ class AdminLoanOfficerAccountsTest extends TestCase
         $this->assertDatabaseHas('users', ['nip' => 'KETUA-FIKTIF-01', 'role' => 'ketua_primkop', 'must_change_password' => true]);
 
         $this->artisan('pinjaman:buat-petugas')
-            ->expectsChoice('Peran petugas', 'ketua_primkop', User::STAFF_ACCOUNT_ROLES)
+            ->expectsChoice('Peran petugas', 'ketua_primkop', [...User::LOAN_OFFICER_ROLES, 'Admin Toko'])
             ->expectsQuestion('Nama petugas', 'Ketua Fiktif Kedua')
             ->expectsQuestion('Username petugas', 'KETUA-FIKTIF-02')
             ->expectsQuestion('Kata sandi sementara', 'Sementara-Ketua-456')

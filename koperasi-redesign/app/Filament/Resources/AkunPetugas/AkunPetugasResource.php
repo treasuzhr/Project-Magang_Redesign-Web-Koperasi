@@ -41,7 +41,7 @@ class AkunPetugasResource extends AdminResource
 
     private const ROLE_LABELS = [
         'juru_bayar' => 'Juru Bayar',
-        'admin_market' => 'Admin Market',
+        'admin_market' => 'Admin Toko',
         'kepala_unit' => 'Kanit',
         'ketua_primkop' => 'Ketua Primkop',
     ];
