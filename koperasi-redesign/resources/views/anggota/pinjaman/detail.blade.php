@@ -17,6 +17,7 @@
             'Total sudah dibayar' => $rupiah($loan['paid_total']),
             'Sisa pokok' => $rupiah($loan['remaining']),
             'Sisa angsuran' => $loan['remaining_installments'].' angsuran',
+            ...($loan['rejection_reason'] ? ['Alasan penolakan' => $loan['rejection_reason']] : []),
             'Jumlah tunggakan' => $loan['overdue_count'].' angsuran',
         ])->map(fn ($value, $label) => ['label' => $label, 'value' => $value])->values()->all();
         $summaryColumns = [['key' => 'label', 'label' => 'Informasi'], ['key' => 'value', 'label' => 'Rincian']];
@@ -28,6 +29,7 @@
             ['key' => 'total', 'label' => 'Total', 'format' => 'currency', 'align' => 'right'],
             ['key' => 'status', 'label' => 'Status', 'format' => 'badge'],
             ['key' => 'paid_date', 'label' => 'Tanggal bayar'],
+            ['key' => 'payment_type', 'label' => 'Jenis pembayaran'],
         ];
     @endphp
     <div class="member-shell page-width">

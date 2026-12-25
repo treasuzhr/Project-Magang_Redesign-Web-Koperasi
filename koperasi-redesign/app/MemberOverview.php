@@ -147,11 +147,12 @@ class MemberOverview
             'payment_method' => $loan->metode_bayar === 'potong_gaji' ? 'Potong Gaji' : 'Tunjangan Kinerja',
             'remaining' => max(0, $loan->jumlah - (int) $loan->paid_principal),
             'paid_total' => (int) $loan->paid_total, 'remaining_installments' => (int) $loan->unpaid_count,
-            'overdue_count' => (int) $loan->overdue_count, 'status' => ucfirst($loan->status),
+            'overdue_count' => (int) $loan->overdue_count, 'status' => LoanWorkflow::label($loan),
             'date' => $loan->tanggal_pengajuan->toDateString(),
             'disbursed_date' => $loan->tanggal_pencairan?->locale('id')->translatedFormat('j F Y'),
             'approved_date' => $loan->tanggal_disetujui?->locale('id')->translatedFormat('j F Y') ?? '-',
-            'needs_akad' => $loan->jenis->butuh_dokumen_akad,
+            'needs_akad' => $loan->jenis->requiresAkadDocument(),
+            'rejection_reason' => $loan->status === 'ditolak' ? ($loan->rejection_reason ?? $loan->catatan_admin) : null,
             'action_url' => route('anggota.pinjaman.detail', ['id' => $loan->id]),
             'action_aria_label' => 'Lihat detail pengajuan '.$loan->kode,
         ];
@@ -167,6 +168,7 @@ class MemberOverview
             'period' => $installment->jatuh_tempo->locale('id')->translatedFormat('F Y'),
             'principal' => $installment->pokok, 'interest' => $installment->bunga, 'total' => $installment->total,
             'status' => $installment->status === 'lunas' ? 'Lunas' : ($installment->jatuh_tempo->lt(today(config('filament.admin_timezone'))->startOfMonth()) ? 'Tunggak' : 'Belum'),
+            'payment_type' => AdminLoans::PAYMENT_TYPES[$installment->jenis_pembayaran] ?? '-',
             'paid_date' => $installment->tanggal_bayar?->locale('id')->translatedFormat('j F Y') ?? '-',
         ])->all();
         $result['akad_available'] = $loan->dokumen_akad_path !== null && Storage::disk('local')->exists($loan->dokumen_akad_path);
@@ -184,7 +186,7 @@ class MemberOverview
             'active_remaining' => (int) $loans->where('status', 'berjalan')->sum(fn (Pinjaman $loan): int => max(0, $loan->jumlah - (int) $loan->paid_principal)),
             // There is no disbursement ledger/date yet. These statuses indicate disbursed loans.
             'disbursed_total' => (int) $loans->whereIn('status', ['berjalan', 'lunas'])->sum('jumlah'),
-            'pending_total' => (int) $loans->where('status', 'diajukan')->sum('jumlah'),
+            'pending_total' => (int) $loans->whereIn('status', ['diajukan', Pinjaman::PENDING_REJECTION])->sum('jumlah'),
         ];
     }
 

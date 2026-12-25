@@ -36,10 +36,10 @@ abstract class TestCase extends BaseTestCase
     {
         $original = auth()->user();
         $service = app(AdminLoans::class);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
+        $service->checkDocuments($loan);
         $this->actingAs($this->loanOfficer('juru_bayar'));
         $service->verify($loan);
-        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
-        $service->approve($loan);
         if ($loan->jenis->kode === PinjamanJenis::USP_KHUSUS) {
             $this->actingAs($this->loanOfficer('ketua_primkop'));
             $service->approve($loan);

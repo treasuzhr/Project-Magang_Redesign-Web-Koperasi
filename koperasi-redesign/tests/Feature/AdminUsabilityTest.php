@@ -59,6 +59,8 @@ class AdminUsabilityTest extends TestCase
 
     public function test_inline_category_and_product_tabs_and_delete_tooltips(): void
     {
+        $this->actingAs(User::factory()->create(['role' => 'admin_market', 'must_change_password' => false]));
+
         $product = Produk::first();
         $target = Kategori::whereKeyNot($product->kategori_id)->first();
         Livewire::test(ListProduks::class)->set('activeTab', 'semua')->call('updateTableColumnState', 'kategori_id', (string) $product->id, (string) $target->id)->assertNotified('Kategori diperbarui');
@@ -94,6 +96,8 @@ class AdminUsabilityTest extends TestCase
 
     public function test_bulk_filtered_selection_and_merge_move_every_product(): void
     {
+        $this->actingAs(User::factory()->create(['role' => 'admin_market', 'must_change_password' => false]));
+
         $source = Kategori::create(['nama' => 'Sumber uji', 'slug' => 'sumber-uji']);
         $target = Kategori::first();
         for ($i = 0; $i < 30; $i++) {
@@ -111,5 +115,30 @@ class AdminUsabilityTest extends TestCase
         Livewire::test(ListKategoris::class)->callTableAction('mergeCategory', $source, ['kategori_id' => $target->id])->assertHasNoTableActionErrors();
         $this->assertModelMissing($source);
         $this->assertSame($target->id, $one->fresh()->kategori_id);
+    }
+
+    public function test_system_admin_can_view_catalog_but_cannot_manage_products_or_categories(): void
+    {
+        $category = Kategori::create(['nama' => 'Kategori uji', 'slug' => 'kategori-uji']);
+        $emptyCategory = Kategori::create(['nama' => 'Kategori kosong uji', 'slug' => 'kategori-kosong-uji']);
+        $product = Produk::create(['nama' => 'Produk uji', 'kategori_id' => $category->id, 'harga' => 1000, 'aktif' => true]);
+
+        $products = Livewire::test(ListProduks::class)->searchTable($product->nama)
+            ->assertCanSeeTableRecords([$product])
+            ->assertActionDoesNotExist('create')
+            ->assertTableActionHidden('edit', $product)
+            ->assertTableActionHidden('delete', $product)
+            ->assertTableBulkActionHidden('moveCategory');
+
+        foreach (['kategori_id', 'aktif'] as $column) {
+            $this->assertTrue($products->instance()->getTable()->getColumn($column)->record($product)->isDisabled());
+        }
+
+        Livewire::test(ListKategoris::class)->searchTable('uji')
+            ->assertCanSeeTableRecords([$category, $emptyCategory])
+            ->assertActionHidden('create')
+            ->assertTableActionHidden('edit', $category)
+            ->assertTableActionHidden('mergeCategory', $category)
+            ->assertTableActionHidden('delete', $emptyCategory);
     }
 }

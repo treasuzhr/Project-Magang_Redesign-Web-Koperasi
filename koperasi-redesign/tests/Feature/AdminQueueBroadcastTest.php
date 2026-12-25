@@ -84,8 +84,13 @@ class AdminQueueBroadcastTest extends TestCase
         ], $events->map(fn (AdminQueueCreated $event) => $event->broadcastWith())->all());
         foreach ($events as $event) {
             $this->assertInstanceOf(ShouldBroadcastNow::class, $event);
-            $this->assertInstanceOf(PrivateChannel::class, $event->broadcastOn());
-            $this->assertSame('private-admin.antrean', $event->broadcastOn()->name);
+            $channels = is_array($event->broadcastOn()) ? $event->broadcastOn() : [$event->broadcastOn()];
+            $this->assertContainsOnlyInstancesOf(PrivateChannel::class, $channels);
+            $expected = ['private-admin.antrean'];
+            if ($event->type === 'loans') {
+                $expected[] = 'private-pinjaman.unit.'.Pinjaman::sole()->pinjaman_jenis_id;
+            }
+            $this->assertSame($expected, array_column($channels, 'name'));
             $this->assertSame('queue.created', $event->broadcastAs());
         }
     }
@@ -113,6 +118,34 @@ class AdminQueueBroadcastTest extends TestCase
         $this->postJson('/broadcasting/auth', ['channel_name' => 'private-unknown', 'socket_id' => '123.456'])->assertForbidden();
         $this->travel(40)->minutes();
         $this->postJson('/broadcasting/auth', $payload)->assertUnauthorized();
+    }
+
+    public function test_loan_channel_authorization_is_scoped_to_active_officer_and_unit(): void
+    {
+        config([
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'test-app-key',
+            'broadcasting.connections.reverb.secret' => 'test-app-secret',
+            'broadcasting.connections.reverb.app_id' => 'test-app',
+        ]);
+        require base_path('routes/channels.php');
+        $head = $this->loanUnitHead();
+        $this->actingAs($head);
+        $auth = fn (string $channel) => $this->postJson('/broadcasting/auth', [
+            'channel_name' => 'private-'.$channel, 'socket_id' => '123.456',
+        ]);
+        $unitChannel = 'pinjaman.unit.'.$head->unit_pinjaman_id;
+        $lastActivity = now()->subMinutes(5)->timestamp;
+        $this->withSession(['auth_session_started_at' => $lastActivity, 'auth_last_activity_at' => $lastActivity]);
+        $auth($unitChannel)->assertOk()->assertJsonStructure(['auth'])->assertSessionHas('auth_last_activity_at', $lastActivity);
+        $auth('pinjaman.unit.'.($head->unit_pinjaman_id + 1))->assertForbidden();
+        $auth('pinjaman.juru-bayar')->assertForbidden();
+        $auth('admin.antrean')->assertForbidden();
+        $head->forceFill(['loan_officer_disabled_at' => now()])->save();
+        $auth($unitChannel)->assertRedirect('/login');
+        $this->actingAs($this->loanOfficer('juru_bayar'));
+        $auth('pinjaman.juru-bayar')->assertOk();
+        $auth($unitChannel)->assertForbidden();
     }
 
     #[DataProvider('disabledBroadcastConnections')]

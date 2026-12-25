@@ -34,6 +34,7 @@ use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\SetAdminLocale;
 use App\Http\Responses\AdminLogoutResponse;
+use App\LoanWorkflow;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
@@ -103,7 +104,7 @@ class AdminPanelProvider extends PanelProvider
             ->userMenu(position: UserMenuPosition::Sidebar)
             // The queue script uses Filament's Echo factory after checking Reverb availability.
             ->broadcasting(false)
-            ->renderHook(PanelsRenderHook::BODY_END, fn () => auth()->user()?->role === 'admin' ? view('filament.admin.queue-script') : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => LoanWorkflow::canAccess(auth()->user()) ? view('filament.admin.queue-script') : '')
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.queue-target', ['type' => 'orders']), ListPesanans::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.queue-target', ['type' => 'loans']), ListPinjamans::class)
             ->renderHook(TablesRenderHook::TOOLBAR_START, fn () => view('filament.admin.queue-target', ['type' => 'withdrawals']), ListPengajuanTariks::class)

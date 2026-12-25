@@ -35,6 +35,7 @@
                 action="{{ route('anggota.pinjaman.submit') }}"
                 novalidate
                 data-loan-form
+                data-extra-threshold="{{ $extraLoanFileThreshold }}"
                 data-loan-kinds="{{ json_encode($loanKindData) }}"
                 data-simulation-url="{{ route('anggota.pinjaman.simulasi') }}"
             >
@@ -95,11 +96,26 @@
                                 name="akad_document"
                                 label="Unggah akad yang sudah diisi"
                                 type="file"
-                                accept=".pdf,application/pdf"
-                                help="Wajib. Format PDF, maksimal 2 MB."
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                help="Wajib. PDF, JPG, atau PNG, maksimal 2 MB."
                                 :error="$errors->first('akad_document') ?: null"
-                                required
+                                :required="$showAkadField"
                             />
+                        </fieldset>
+
+                        <fieldset class="loan-akad" data-loan-extra @disabled(! $showExtraLoanFiles) @if (! $showExtraLoanFiles) hidden @endif>
+                            <legend>Berkas tambahan USIPA Khusus</legend>
+                            @if ($showBjbRequirements)
+                                <p class="loan-field__help">Berkas pengajuan untuk pemeriksaan persyaratan Bank BJB.</p>
+                            @endif
+                            <x-anggota.form-field id="loan-insurance" name="insurance_document"
+                                label="Form asuransi" type="file" accept=".pdf,.jpg,.jpeg,.png"
+                                help="PDF, JPG, atau PNG, maksimal 2 MB."
+                                :error="$errors->first('insurance_document') ?: null" :required="$showExtraLoanFiles" />
+                            <x-anggota.form-field id="loan-heir-selfie" name="heir_selfie"
+                                label="Foto selfie ahli waris" type="file" accept=".jpg,.jpeg,.png"
+                                help="JPG atau PNG, maksimal 2 MB."
+                                :error="$errors->first('heir_selfie') ?: null" :required="$showExtraLoanFiles" />
                         </fieldset>
 
                         <x-anggota.form-field

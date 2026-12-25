@@ -71,7 +71,8 @@ class AdminDashboardWidgetsTest extends TestCase
             }
         }
         $this->assertNotContains('Akun saya', $labels);
-        $this->assertCount(14, $labels);
+        $this->assertCount(15, $labels);
+        $this->assertContains('Rekap Mart', $labels);
         $this->assertContains('Akun Pengurus', $labels);
         $this->assertContains('Pengurus', $labels);
         $this->assertContains('Pengaturan Situs', $labels);
@@ -267,13 +268,13 @@ class AdminDashboardWidgetsTest extends TestCase
         $this->assertSame([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1088, 777], $savings['setor']);
         $this->assertSame(array_fill(0, 12, 0), $savings['tarik']);
         $this->assertSame([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0], $orders['counts']);
-        $this->assertSame([1, 0, 0, 2, 0], $statuses['counts']);
+        $this->assertSame([1, 0, 0, 2, 0, 0], $statuses['counts']);
         $this->assertSame($savings['setor'], (new \ReflectionMethod(SavingsChart::class, 'getData'))->invoke(Livewire::test(SavingsChart::class)->instance())['datasets'][0]['data']);
         $this->assertSame($orders['counts'], (new \ReflectionMethod(OrdersChart::class, 'getData'))->invoke(Livewire::test(OrdersChart::class)->instance())['datasets'][0]['data']);
         $loanData = (new \ReflectionMethod(LoanStatusChart::class, 'getData'))->invoke(Livewire::test(LoanStatusChart::class)->instance());
         $this->assertSame($statuses['counts'], $loanData['datasets'][0]['data']);
         $this->assertSame($statuses['labels'], $loanData['labels']);
-        $this->assertSame(['#0E3B2B', '#315A25', '#4C7A10', '#86B239', '#A5B49E'], $loanData['datasets'][0]['backgroundColor']);
+        $this->assertSame(['#0E3B2B', '#315A25', '#4C7A10', '#86B239', '#A5B49E', '#CE8A2A'], $loanData['datasets'][0]['backgroundColor']);
     }
 
     public function test_savings_by_type_chart_uses_category_labels_and_database_aggregated_net_balances(): void

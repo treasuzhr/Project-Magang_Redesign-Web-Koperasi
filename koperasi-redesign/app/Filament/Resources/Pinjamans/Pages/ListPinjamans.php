@@ -6,6 +6,7 @@ use App\Filament\Concerns\RefreshesAdminQueueTable;
 use App\Filament\Resources\Pinjamans\PinjamanResource;
 use App\Filament\Support\ExportActions;
 use App\LoanAkadTemplate;
+use App\LoanWorkflow;
 use App\Models\Pinjaman;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -92,10 +93,7 @@ class ListPinjamans extends ListRecords
     public function getTabs(): array
     {
         if (auth()->user()?->role === 'ketua_primkop') {
-            $pendingApproval = fn (Builder $query): Builder => $query
-                ->where('status', 'diajukan')
-                ->whereNotNull('diperiksa_pada')
-                ->whereNotNull('disetujui_unit_pada');
+            $pendingApproval = fn (Builder $query): Builder => LoanWorkflow::waitingFor($query, 'ketua_primkop');
 
             return [
                 'menunggu_ketua' => Tab::make('Menunggu persetujuan')
@@ -110,7 +108,7 @@ class ListPinjamans extends ListRecords
         $counts = PinjamanResource::getEloquentQuery()->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status')->all();
         $tabs = [];
         if (auth()->user()?->role === 'juru_bayar') {
-            $pendingReview = fn (Builder $query): Builder => $query->where('status', 'diajukan')->whereNull('diperiksa_pada');
+            $pendingReview = fn (Builder $query): Builder => LoanWorkflow::waitingFor($query, 'juru_bayar');
             $tabs['perlu_diperiksa'] = Tab::make('Perlu diperiksa')
                 ->icon(Heroicon::OutlinedClipboardDocumentCheck)
                 ->badge($pendingReview(PinjamanResource::getEloquentQuery())->count())
@@ -118,7 +116,18 @@ class ListPinjamans extends ListRecords
                 ->modifyQueryUsing($pendingReview);
         }
 
+        if (auth()->user()?->role === 'kepala_unit') {
+            $check = fn (Builder $query): Builder => LoanWorkflow::waitingFor($query, 'kepala_unit');
+            $tabs['perlu_cek_berkas'] = Tab::make('Cek berkas')
+                ->badge($check(PinjamanResource::getEloquentQuery())->count())->badgeColor('warning')->modifyQueryUsing($check);
+        }
+
+        $rejectionTab = Tab::make('Menunggu penolakan Kanit')
+            ->badge($counts[Pinjaman::PENDING_REJECTION] ?? 0)->badgeColor('warning')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', Pinjaman::PENDING_REJECTION));
+
         return $tabs + ['diajukan' => Tab::make('Perlu diproses')->icon(Heroicon::OutlinedDocumentText)->badge($counts['diajukan'] ?? 0)->badgeColor('warning')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'diajukan')),
+            Pinjaman::PENDING_REJECTION => $rejectionTab,
             'disetujui' => Tab::make('Siap dicairkan')->icon(Heroicon::OutlinedBanknotes)->badge($counts['disetujui'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'disetujui')),
             'berjalan' => Tab::make('Berjalan')->icon(Heroicon::OutlinedArrowPath)->badge($counts['berjalan'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'berjalan')),
             'lunas' => Tab::make('Lunas')->icon(Heroicon::OutlinedCheckCircle)->badge($counts['lunas'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'lunas')),

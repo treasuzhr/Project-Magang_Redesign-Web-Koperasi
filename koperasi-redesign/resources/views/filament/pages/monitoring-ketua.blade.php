@@ -3,6 +3,7 @@
         $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
         $loanStatuses = [
             'diajukan' => 'Dalam pengajuan',
+            \App\Models\Pinjaman::PENDING_REJECTION => 'Menunggu penolakan Kanit',
             'disetujui' => 'Siap dicairkan',
             'berjalan' => 'Berjalan',
             'lunas' => 'Lunas',

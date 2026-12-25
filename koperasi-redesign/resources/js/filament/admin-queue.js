@@ -126,7 +126,7 @@ if (settings) {
             subscribed = false;
             client.disconnect();
         };
-        const channel = client.private('admin.antrean');
+        const channel = client.private(settings.channel);
         const connection = client.connector.pusher.connection;
         connection.bind('state_change', ({ current }) => {
             if (current !== 'connected') subscribed = false;

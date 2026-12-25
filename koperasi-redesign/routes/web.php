@@ -190,7 +190,7 @@ Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin', Requi
     Route::get('/admin/export/pinjaman.xlsx', [AdminXlsxExportController::class, 'loans'])->name('admin.export.pinjaman');
 });
 
-Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin'])->group(function () {
+Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:admin,juru_bayar,kepala_unit,ketua_primkop', RequirePasswordChange::class])->group(function () {
     Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])->name('admin.queue.broadcast-auth');
     Route::get('/admin/antrean/sesi', AdminQueueSessionController::class)->name('admin.queue.session');
 });

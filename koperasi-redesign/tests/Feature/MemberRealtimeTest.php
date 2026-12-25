@@ -116,11 +116,11 @@ class MemberRealtimeTest extends TestCase
         $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         $service->disburse($loan);
         $installments = $loan->angsurans()->orderBy('angsuran_ke')->pluck('id')->all();
-        $this->actingAs($this->loanOfficer('juru_bayar'));
         $service->markPaid($loan, [$installments[0]], today()->toDateString());
         $service->markPaid($loan, [$installments[1]], today()->toDateString());
         $service->reject($rejected, 'Catatan internal tes');
         $this->assertEvents([
+            [$member->id, 'loan.berkas-lengkap', $loan->id],
             [$member->id, 'loan.disetujui', $loan->id],
             [$member->id, 'loan.berjalan', $loan->id],
             [$member->id, 'loan.angsuran-dibayar', $loan->id],

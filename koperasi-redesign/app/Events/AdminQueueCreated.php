@@ -14,11 +14,27 @@ class AdminQueueCreated implements ShouldBroadcastNow, ShouldDispatchAfterCommit
     public function __construct(
         public readonly string $type,
         public readonly int $id,
+        public readonly ?int $loanUnit = null,
+        public readonly ?string $loanRole = null,
+        public readonly bool $updated = false,
+        public readonly ?string $previousLoanRole = null,
     ) {}
 
-    public function broadcastOn(): PrivateChannel
+    public function broadcastOn(): PrivateChannel|array
     {
-        return new PrivateChannel(self::CHANNEL);
+        $admin = new PrivateChannel(self::CHANNEL);
+        if ($this->type !== 'loans' || $this->loanUnit === null) {
+            return $admin;
+        }
+
+        $roles = array_unique(array_filter([$this->loanRole ?? 'kepala_unit', $this->previousLoanRole]));
+        $channels = array_map(fn (string $role): PrivateChannel => new PrivateChannel(match ($role) {
+            'juru_bayar' => 'pinjaman.juru-bayar',
+            'ketua_primkop' => 'pinjaman.ketua',
+            default => 'pinjaman.unit.'.$this->loanUnit,
+        }), $roles);
+
+        return [$admin, ...$channels];
     }
 
     public function broadcastAs(): string
@@ -34,7 +50,7 @@ class AdminQueueCreated implements ShouldBroadcastNow, ShouldDispatchAfterCommit
             'label' => match ($this->type) {
                 'orders' => 'Pesanan baru',
                 'withdrawals' => 'Pengajuan tarik baru',
-                'loans' => 'Pengajuan pinjaman baru',
+                'loans' => $this->updated ? 'Status pengajuan pinjaman diperbarui' : 'Pengajuan pinjaman baru',
             },
         ];
     }

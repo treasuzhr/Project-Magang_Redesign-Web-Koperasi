@@ -48,11 +48,23 @@ class LoanWorkflow
             return null;
         }
 
-        if ($loan->diperiksa_pada === null) {
-            return 'juru_bayar';
+        if ($loan->berkas_diperiksa_pada === null) {
+            return 'kepala_unit';
         }
 
-        return $loan->disetujui_unit_pada === null ? 'kepala_unit' : 'ketua_primkop';
+        return $loan->diperiksa_pada === null ? 'juru_bayar' : 'ketua_primkop';
+    }
+
+    public static function waitingFor(Builder $query, string $role): Builder
+    {
+        $query->where('status', 'diajukan');
+
+        return match ($role) {
+            'kepala_unit' => $query->whereNull('berkas_diperiksa_pada'),
+            'juru_bayar' => $query->whereNotNull('berkas_diperiksa_pada')->whereNull('diperiksa_pada'),
+            'ketua_primkop' => $query->whereNotNull('berkas_diperiksa_pada')->whereNotNull('diperiksa_pada'),
+            default => $query,
+        };
     }
 
     public static function canAct(Pinjaman $loan, ?User $user, string $role): bool
@@ -62,7 +74,8 @@ class LoanWorkflow
 
     public static function canReject(Pinjaman $loan, ?User $user): bool
     {
-        return self::canView($loan, $user) && self::stage($loan) === $user?->role;
+        return self::canView($loan, $user) && (self::stage($loan) === $user?->role
+            || ($user?->role === 'kepala_unit' && $loan->status === Pinjaman::PENDING_REJECTION));
     }
 
     public static function canRecordDisbursement(Pinjaman $loan, ?User $user): bool
@@ -73,15 +86,19 @@ class LoanWorkflow
     public static function label(Pinjaman $loan): string
     {
         return match (self::stage($loan)) {
-            'juru_bayar' => 'Menunggu Juru Bayar',
-            'kepala_unit' => 'Menunggu Kepala Unit',
-            'ketua_primkop' => 'Menunggu Ketua Primkop',
-            default => ucfirst($loan->status),
+            'juru_bayar' => 'Menunggu cek gaji Juru Bayar',
+            'kepala_unit' => 'Menunggu cek berkas Kanit',
+            'ketua_primkop' => 'Menunggu persetujuan Ketua',
+            default => match ($loan->status) {
+                Pinjaman::PENDING_REJECTION => 'Menunggu konfirmasi Kanit',
+                'disetujui' => 'Menunggu pencairan',
+                default => ucfirst($loan->status),
+            },
         };
     }
 
-    public static function canRecordPayment(?User $user): bool
+    public static function canRecordPayment(Pinjaman $loan, ?User $user): bool
     {
-        return $user?->role === 'juru_bayar' && $user->isLoanOfficer();
+        return self::canRecordDisbursement($loan, $user);
     }
 }

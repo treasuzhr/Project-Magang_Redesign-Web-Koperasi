@@ -4,6 +4,9 @@ $key = env('VITE_REVERB_APP_KEY');
 $port = (int) env('VITE_REVERB_PORT', 8080);
 
 return [
+    // TODO: Confirm BJB requirements and approved wording before enabling.
+    'loan_bjb_requirements' => false,
+
     'admin_timezone' => 'Asia/Jakarta',
 
     'broadcasting' => [

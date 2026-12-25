@@ -598,6 +598,9 @@ class AnggotaController extends Controller
             'monthlyTotalEstimate' => $estimate === null ? '-' : $currency($estimate['total']),
             'formattedLoanTotal' => $amount !== null && filter_var($amount, FILTER_VALIDATE_INT) !== false ? $currency((int) $amount) : '',
             'showAkadField' => $kind?->requiresAkadDocument() ?? false,
+            'showExtraLoanFiles' => $kind?->requiresExtraDocuments((int) $amount) ?? false,
+            'extraLoanFileThreshold' => PinjamanJenis::EXTRA_DOCUMENT_THRESHOLD,
+            'showBjbRequirements' => config('filament.loan_bjb_requirements', false),
             'akadTemplateAvailable' => $template->activePath() !== null,
         ]);
     }

@@ -8,6 +8,7 @@ use App\Models\Angsuran;
 use App\Models\Berita;
 use App\Models\Dokumen;
 use App\Models\Kategori;
+use App\Models\Pinjaman;
 use App\Models\PinjamanJenis;
 use App\Models\Produk;
 use App\Models\ShuPeriode;
@@ -181,9 +182,18 @@ class CooperativeDemoSeeder extends Seeder
             $this->loan($members[$index + 3], $kinds[PinjamanJenis::KODE[$index % 3]], $status, '2025-08-15', 'DEMO-PIN-STATUS-'.$status);
         }
         $this->loan($members[1], $kinds['usipa'], 'berjalan', '2025-08-15', 'DEMO-PIN-ANGGOTA-KEDUA');
+        $this->loan($members[7], $kinds['usipa'], 'diajukan', '2025-08-15', 'DEMO-PIN-CEK-GAJI')
+            ->forceFill(['berkas_diperiksa_pada' => '2025-08-15 09:00:00'])->save();
+        $this->loan($members[8], $kinds['usipa_khusus'], 'diajukan', '2025-08-15', 'DEMO-PIN-ANTREAN-KETUA')
+            ->forceFill(['berkas_diperiksa_pada' => '2025-08-15 09:00:00', 'diperiksa_pada' => '2025-08-15 10:00:00'])->save();
+        $this->loan($members[9], $kinds['toko'], Pinjaman::PENDING_REJECTION, '2025-08-15', 'DEMO-PIN-PENOLAKAN-KANIT')
+            ->forceFill([
+                'berkas_diperiksa_pada' => '2025-08-15 09:00:00', 'rejected_by' => 'juru_bayar',
+                'rejection_note' => 'Contoh kapasitas potongan tidak mencukupi.',
+            ])->save();
     }
 
-    private function loan(Anggota $member, PinjamanJenis $kind, string $status, string $date, string $code): void
+    private function loan(Anggota $member, PinjamanJenis $kind, string $status, string $date, string $code): Pinjaman
     {
         $approved = in_array($status, ['disetujui', 'berjalan', 'lunas'], true);
         $loan = $member->pinjamans()->create([
@@ -197,8 +207,11 @@ class CooperativeDemoSeeder extends Seeder
             // No fictional file path: the akad document has not been supplied.
             'dokumen_akad_path' => null,
         ]);
-        if (! $approved) {
-            return;
+        if ($status === 'ditolak') {
+            $loan->forceFill(['rejected_by' => 'kepala_unit', 'rejection_reason' => $loan->catatan_admin])->save();
+        }
+        if (! in_array($status, ['berjalan', 'lunas'], true)) {
+            return $loan;
         }
         // Integer rupiah: distribute any principal remainder across the first installments.
         $principal = intdiv($loan->jumlah, $loan->tenor_bulan);
@@ -213,8 +226,10 @@ class CooperativeDemoSeeder extends Seeder
                 'pokok' => $pokok, 'bunga' => $interest, 'total' => $pokok + $interest,
                 'status' => $paid ? 'lunas' : ($status === 'berjalan' && $number === 3 ? 'tunggak' : 'belum'),
                 'tanggal_bayar' => $paid ? $due->toDateString() : null,
-            ]);
+            ])->forceFill(['jenis_pembayaran' => $paid ? 'biasa' : null])->save();
         }
+
+        return $loan;
     }
 
     private function seedOrders(Collection $members): void

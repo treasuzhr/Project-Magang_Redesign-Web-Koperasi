@@ -131,7 +131,7 @@ class AdminOverview
     {
         $counts = Pinjaman::query()->select('status')->selectRaw('COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
 
-        return ['labels' => array_map('ucfirst', Pinjaman::STATUSES), 'counts' => array_map(fn (string $status): int => (int) ($counts[$status] ?? 0), Pinjaman::STATUSES)];
+        return ['labels' => array_map(fn (string $status): string => $status === Pinjaman::PENDING_REJECTION ? 'Menunggu penolakan Kanit' : ucfirst($status), Pinjaman::STATUSES), 'counts' => array_map(fn (string $status): int => (int) ($counts[$status] ?? 0), Pinjaman::STATUSES)];
     }
 
     /** @return array{labels: array<int, string>, balances: array<int, int>, hasData: bool} */

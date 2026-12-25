@@ -97,13 +97,13 @@ class LoanApplicationTest extends TestCase
             ->assertRedirect($form)
             ->assertSessionHasErrors(['akad_document' => 'Unggah dokumen akad murabahah yang sudah diisi.']);
 
-        $response = $this->get($form)->assertOk()->assertSee('Wajib. Format PDF, maksimal 2 MB.');
+        $response = $this->get($form)->assertOk()->assertSee('Wajib. PDF, JPG, atau PNG, maksimal 2 MB.');
         $this->assertMatchesRegularExpression('/<input[^>]*name="akad_document"[^>]*\brequired\b/', $response->getContent());
         $this->assertTrue($response->viewData('showAkadField'));
         $this->assertDatabaseCount('pinjamans', 0);
     }
 
-    public function test_special_loan_accepts_only_pdf_attachments_within_the_size_limit(): void
+    public function test_special_loan_validates_file_type_and_size_and_keeps_existing_pdf_download(): void
     {
         Storage::fake('local');
         $form = route('anggota.pinjaman.ajukan');
@@ -128,6 +128,33 @@ class LoanApplicationTest extends TestCase
         Storage::disk('local')->assertExists($loan->dokumen_akad_path);
         $this->assertSame('%PDF-1.4', Storage::disk('local')->get($loan->dokumen_akad_path));
         $this->get(route('anggota.pinjaman.akad', $loan->id))->assertDownload($loan->kode.'.pdf');
+    }
+
+    public function test_special_loan_only_requires_the_two_additional_files_above_fifty_million(): void
+    {
+        Storage::fake('local');
+        PinjamanJenis::where('kode', PinjamanJenis::USP_KHUSUS)->update(['plafon_maks' => 100_000_000]);
+        $form = route('anggota.pinjaman.ajukan');
+        $pdf = UploadedFile::fake()->createWithContent('akad.pdf', '%PDF-1.4');
+        $payload = $this->payload(['loan_type' => 'usipa_khusus', 'loan_total' => '50.000.001', 'akad_document' => $pdf]);
+        $this->from($form)->post($form, $payload)->assertSessionHasErrors(['insurance_document', 'heir_selfie']);
+        $this->get($form)->assertSee('data-loan-extra', false)
+            ->assertSee('name="insurance_document"', false)
+            ->assertSee('name="heir_selfie"', false)
+            ->assertViewHas('showExtraLoanFiles', true);
+        $this->from($form)->post($form, array_replace($payload, [
+            'loan_total' => '50.000.000', 'insurance_document' => $pdf,
+        ]))->assertSessionHasErrors('insurance_document');
+        $this->get($form)->assertViewHas('showExtraLoanFiles', false);
+        $this->assertDatabaseCount('pinjamans', 0);
+        $png = UploadedFile::fake()->createWithContent('selfie.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFy8AAAAASUVORK5CYII='));
+        $this->post($form, $payload + ['insurance_document' => $pdf, 'heir_selfie' => $png])
+            ->assertRedirect(route('anggota.pinjaman.riwayat'));
+        $loan = Pinjaman::sole();
+        Storage::disk('local')->assertExists([$loan->dokumen_akad_path, $loan->dokumen_asuransi_path, $loan->foto_ahli_waris_path]);
+        $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis))
+            ->get(route('admin.pinjaman.akad', ['pinjaman' => $loan, 'document' => 'heir_selfie']))
+            ->assertDownload(basename($loan->foto_ahli_waris_path));
     }
 
     public function test_flat_simulation_uses_database_interest_and_returns_rounded_rupiah(): void
@@ -167,7 +194,7 @@ class LoanApplicationTest extends TestCase
         $after = app(MemberOverview::class)->loanSummary($this->member);
         $this->assertSame($summary['disbursed_total'], $after['disbursed_total']);
         $this->assertSame($summary['active_remaining'], $after['active_remaining']);
-        $this->get('/anggota/pinjaman/riwayat')->assertOk()->assertSee($loan->kode)->assertSee('Diajukan')->assertSee('Pengajuan pinjaman Anda berhasil dikirim.');
+        $this->get('/anggota/pinjaman/riwayat')->assertOk()->assertSee($loan->kode)->assertSee('Menunggu cek berkas Kanit')->assertSee('Pengajuan pinjaman Anda berhasil dikirim.');
         $this->travelBack();
     }
 

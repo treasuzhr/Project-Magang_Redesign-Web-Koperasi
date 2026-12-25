@@ -20,7 +20,7 @@ class LoanStatusChart extends AdminChart
     {
         $series = app(AdminOverview::class)->loanStatuses();
 
-        return ['labels' => $series['labels'], 'datasets' => [['label' => 'Pinjaman', 'data' => $series['counts'], 'backgroundColor' => ['#0E3B2B', '#315A25', '#4C7A10', '#86B239', '#A5B49E'], 'borderWidth' => 2, 'borderColor' => '#FFFFFF']]];
+        return ['labels' => $series['labels'], 'datasets' => [['label' => 'Pinjaman', 'data' => $series['counts'], 'backgroundColor' => ['#0E3B2B', '#315A25', '#4C7A10', '#86B239', '#A5B49E', '#CE8A2A'], 'borderWidth' => 2, 'borderColor' => '#FFFFFF']]];
     }
 
     protected function getOptions(): RawJs

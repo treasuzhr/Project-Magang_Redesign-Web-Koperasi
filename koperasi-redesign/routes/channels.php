@@ -10,3 +10,10 @@ Broadcast::channel('anggota.{id}', fn (User $user, string $id): bool => $user->r
     && ! $user->must_change_password
     && ctype_digit($id)
     && $user->anggota()->whereKey($id)->where('status', 'aktif')->exists());
+
+Broadcast::channel('pinjaman.juru-bayar', fn (User $user): bool => $user->role === 'juru_bayar'
+    && $user->isLoanOfficer() && ! $user->must_change_password);
+Broadcast::channel('pinjaman.ketua', fn (User $user): bool => $user->role === 'ketua_primkop'
+    && $user->isLoanOfficer() && ! $user->must_change_password);
+Broadcast::channel('pinjaman.unit.{unit}', fn (User $user, string $unit): bool => $user->role === 'kepala_unit'
+    && $user->isLoanOfficer() && ! $user->must_change_password && (string) $user->unit_pinjaman_id === $unit);

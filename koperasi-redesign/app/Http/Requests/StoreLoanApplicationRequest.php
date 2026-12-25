@@ -28,12 +28,18 @@ class StoreLoanApplicationRequest extends FormRequest
         $kind = is_string($this->input('loan_type')) ? PinjamanJenis::where('kode', $this->input('loan_type'))->first() : null;
         $requiresAkad = $this->routeIs('anggota.pinjaman.submit') && $kind?->requiresAkadDocument();
 
+        $extra = $this->routeIs('anggota.pinjaman.submit')
+            && $kind?->requiresExtraDocuments((int) LoanSimulator::normalizeAmount($this->input('loan_total')));
+        $documentRules = ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'extensions:pdf,jpg,jpeg,png', 'max:2048'];
+
         return [
             'loan_type' => ['bail', 'required', 'string', Rule::in(PinjamanJenis::KODE), Rule::exists('pinjaman_jenis', 'kode')],
             'loan_total' => ['bail', 'required', 'integer', 'min:1', 'max:'.($kind?->plafon_maks ?? PHP_INT_MAX)],
             'loan_term' => ['bail', 'required', 'integer', 'min:1', 'max:'.($kind?->tenor_maks ?? 65535)],
             'payment_method' => [$this->routeIs('anggota.pinjaman.simulasi') ? 'sometimes' : 'required', Rule::in(Pinjaman::METODE_BAYAR)],
-            'akad_document' => ['bail', $requiresAkad ? 'required' : 'prohibited', 'nullable', 'file', 'mimes:pdf', 'extensions:pdf', 'max:2048'],
+            'akad_document' => ['bail', $requiresAkad ? 'required' : 'prohibited', ...$documentRules],
+            'insurance_document' => ['bail', $extra ? 'required' : 'prohibited', ...$documentRules],
+            'heir_selfie' => ['bail', $extra ? 'required' : 'prohibited', 'nullable', 'file', 'mimes:jpg,jpeg,png', 'extensions:jpg,jpeg,png', 'max:2048'],
         ];
     }
 
@@ -55,8 +61,8 @@ class StoreLoanApplicationRequest extends FormRequest
             'akad_document.required' => 'Unggah dokumen akad murabahah yang sudah diisi.',
             'akad_document.prohibited' => 'Dokumen akad hanya dapat diunggah untuk jenis pinjaman yang menggunakan akad.',
             'akad_document.file' => 'Pilih berkas PDF untuk dokumen akad.',
-            'akad_document.mimes' => 'Dokumen akad harus berupa PDF.',
-            'akad_document.extensions' => 'Dokumen akad harus berupa PDF.',
+            'akad_document.mimes' => 'Dokumen akad harus berupa PDF, JPG, atau PNG.',
+            'akad_document.extensions' => 'Dokumen akad harus berupa PDF, JPG, atau PNG.',
             'akad_document.max' => 'Ukuran dokumen akad maksimal 2 MB.',
             'akad_document.uploaded' => 'Dokumen akad gagal diunggah. Pilih kembali berkas PDF maksimal 2 MB.',
         ];

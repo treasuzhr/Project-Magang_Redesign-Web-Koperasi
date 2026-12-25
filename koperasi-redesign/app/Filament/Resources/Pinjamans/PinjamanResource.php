@@ -46,7 +46,14 @@ class PinjamanResource extends AdminResource
 
     public static function getNavigationBadge(): ?string
     {
-        return (string) static::getEloquentQuery()->where('status', 'diajukan')->count();
+        $role = auth()->user()?->role ?? '';
+        $queue = static::getEloquentQuery();
+        $count = LoanWorkflow::waitingFor(clone $queue, $role)->count();
+        if ($role === 'kepala_unit') {
+            $count += $queue->whereIn('status', [Pinjaman::PENDING_REJECTION, 'disetujui'])->count();
+        }
+
+        return (string) $count;
     }
 
     public static function canViewAny(): bool
@@ -62,19 +69,25 @@ class PinjamanResource extends AdminResource
     public static function workflowActions(): array
     {
         return [
-            Action::make('verify')->label('Selesai diperiksa')->requiresConfirmation()
+            Action::make('checkDocuments')->label('Berkas lengkap')->requiresConfirmation()
+                ->visible(fn (Pinjaman $record): bool => LoanWorkflow::canAct($record, auth()->user(), 'kepala_unit'))
+                ->action(fn (Pinjaman $record): Pinjaman => app(AdminLoans::class)->checkDocuments($record))
+                ->successNotificationTitle('Pemeriksaan berkas dicatat.'),
+            Action::make('verify')->label('Gaji atau tunkin cukup')->requiresConfirmation()
                 ->visible(fn (Pinjaman $record): bool => LoanWorkflow::canAct($record, auth()->user(), 'juru_bayar'))
                 ->action(fn (Pinjaman $record): Pinjaman => app(AdminLoans::class)->verify($record))
-                ->successNotificationTitle('Pengajuan diteruskan ke Kepala Unit.'),
+                ->successNotificationTitle('Pemeriksaan gaji atau tunkin dicatat.'),
             Action::make('approve')->label('Setujui')->requiresConfirmation()
-                ->visible(fn (Pinjaman $record): bool => LoanWorkflow::canAct($record, auth()->user(), 'kepala_unit')
-                    || LoanWorkflow::canAct($record, auth()->user(), 'ketua_primkop'))
+                ->visible(fn (Pinjaman $record): bool => LoanWorkflow::canAct($record, auth()->user(), 'ketua_primkop'))
                 ->action(fn (Pinjaman $record): Pinjaman => app(AdminLoans::class)->approve($record))
-                ->successNotificationTitle(fn (Pinjaman $record): string => $record->status === 'disetujui'
-                    ? 'Pengajuan disetujui.' : 'Pengajuan diteruskan ke Ketua Primkop.'),
-            Action::make('reject')->label('Tolak')->color('danger')->visible(fn (Pinjaman $record): bool => LoanWorkflow::canReject($record, auth()->user()))
-                ->schema([Textarea::make('catatan_admin')->label('Catatan penolakan')->required()->maxLength(10000)])
-                ->action(fn (Pinjaman $record, array $data): Pinjaman => app(AdminLoans::class)->reject($record, $data['catatan_admin']))->successNotificationTitle('Pengajuan ditolak.'),
+                ->successNotificationTitle('Pengajuan disetujui.'),
+            Action::make('reject')->label(fn (): string => auth()->user()?->role === 'kepala_unit' ? 'Tolak pengajuan' : 'Teruskan penolakan ke Kanit')
+                ->color('danger')->visible(fn (Pinjaman $record): bool => LoanWorkflow::canReject($record, auth()->user()))
+                ->schema([Textarea::make('catatan_admin')
+                    ->label(fn (): string => auth()->user()?->role === 'kepala_unit' ? 'Alasan final untuk anggota' : 'Catatan internal untuk Kanit')
+                    ->required()->maxLength(fn (): int => auth()->user()?->role === 'kepala_unit' ? 10000 : 1000)])
+                ->action(fn (Pinjaman $record, array $data): Pinjaman => app(AdminLoans::class)->reject($record, $data['catatan_admin']))
+                ->successNotificationTitle(fn (): string => auth()->user()?->role === 'kepala_unit' ? 'Pengajuan ditolak.' : 'Penolakan diteruskan ke Kanit.'),
             Action::make('disburse')->label('Catat pencairan')->requiresConfirmation()
                 ->visible(fn (Pinjaman $record): bool => $record->status === 'disetujui' && LoanWorkflow::canRecordDisbursement($record, auth()->user()))
                 ->schema([
@@ -117,7 +130,7 @@ class PinjamanResource extends AdminResource
             TextColumn::make('tenor_bulan')->label('Tenor (bulan)')->toggleable(),
             TextColumn::make('metode_bayar')->label('Metode bayar')->toggleable(isToggledHiddenByDefault: true)->formatStateUsing(fn (string $state): string => $state === 'potong_gaji' ? 'Potong Gaji' : 'Tunjangan Kinerja'),
             TextColumn::make('status')->badge()->toggleable()->color(fn (string $state): string => match ($state) {
-                'diajukan' => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
+                'diajukan', Pinjaman::PENDING_REJECTION => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
             })->formatStateUsing(fn (Pinjaman $record): string => LoanWorkflow::label($record)),
             TextColumn::make('tanggal_pengajuan')->label('Tanggal pengajuan')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->sortable()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
@@ -142,12 +155,15 @@ class PinjamanResource extends AdminResource
             TextEntry::make('bunga_persen_per_bulan')->label('Bunga per bulan')->formatStateUsing(fn (string $state): string => (float) $state.'%'),
             TextEntry::make('metode_bayar')->label('Metode bayar')->formatStateUsing(fn (string $state): string => $state === 'potong_gaji' ? 'Potong Gaji' : 'Tunjangan Kinerja'),
             TextEntry::make('status')->badge()->color(fn (string $state): string => match ($state) {
-                'diajukan' => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
+                'diajukan', Pinjaman::PENDING_REJECTION => 'warning', 'disetujui' => 'info', 'berjalan' => 'success', 'ditolak' => 'danger', default => 'gray'
             })->formatStateUsing(fn (Pinjaman $record): string => LoanWorkflow::label($record)),
             TextEntry::make('tanggal_pengajuan')->label('Tanggal pengajuan')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y')),
             TextEntry::make('tanggal_disetujui')->label('Tanggal disetujui')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('d M Y'))->placeholder('-'),
             TextEntry::make('tanggal_pencairan')->label('Dicairkan pada')->date('d M Y')->visible(fn (Pinjaman $record): bool => $record->tanggal_pencairan !== null),
             TextEntry::make('catatan_admin')->label('Catatan admin')->placeholder('-'),
+            TextEntry::make('rejected_by')->label('Asal penolakan')->visible(fn (Pinjaman $record): bool => filled($record->rejected_by)),
+            TextEntry::make('rejection_note')->label('Catatan internal penolakan')->visible(fn (Pinjaman $record): bool => filled($record->rejection_note)),
+            TextEntry::make('rejection_reason')->label('Alasan final')->visible(fn (Pinjaman $record): bool => filled($record->rejection_reason)),
         ];
 
         return $schema->components([
@@ -161,6 +177,12 @@ class PinjamanResource extends AdminResource
                     TextEntry::make('akad')->hiddenLabel()
                         ->state(fn (Pinjaman $record): string => app(MemberOverview::class)->privateDocumentPath($record->dokumen_akad_path) ? 'Unduh dokumen akad' : 'Dokumen akad belum tersedia.')
                         ->url(fn (Pinjaman $record): ?string => app(MemberOverview::class)->privateDocumentPath($record->dokumen_akad_path) ? route('admin.pinjaman.akad', $record) : null),
+                    TextEntry::make('asuransi')->hiddenLabel()->state('Unduh form asuransi')
+                        ->visible(fn (Pinjaman $record): bool => app(MemberOverview::class)->privateDocumentPath($record->dokumen_asuransi_path) !== null)
+                        ->url(fn (Pinjaman $record): string => route('admin.pinjaman.akad', ['pinjaman' => $record, 'document' => 'insurance_document'])),
+                    TextEntry::make('selfie')->hiddenLabel()->state('Unduh foto selfie ahli waris')
+                        ->visible(fn (Pinjaman $record): bool => app(MemberOverview::class)->privateDocumentPath($record->foto_ahli_waris_path) !== null)
+                        ->url(fn (Pinjaman $record): string => route('admin.pinjaman.akad', ['pinjaman' => $record, 'document' => 'heir_selfie'])),
                 ])
                 ->columnSpanFull(),
         ]);

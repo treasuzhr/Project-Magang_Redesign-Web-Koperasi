@@ -15,6 +15,19 @@ class PinjamanJenis extends Model
 
     public const USP_KHUSUS = 'usipa_khusus';
 
+    public const EXTRA_DOCUMENT_THRESHOLD = 50_000_000;
+
+    public const DOCUMENT_PATHS = [
+        'akad_document' => 'dokumen_akad_path',
+        'insurance_document' => 'dokumen_asuransi_path',
+        'heir_selfie' => 'foto_ahli_waris_path',
+    ];
+
+    public function requiresExtraDocuments(int $amount): bool
+    {
+        return $this->kode === self::USP_KHUSUS && $amount > self::EXTRA_DOCUMENT_THRESHOLD;
+    }
+
     public function requiresAkadDocument(): bool
     {
         return $this->kode === self::USP_KHUSUS || $this->butuh_dokumen_akad;

@@ -20,7 +20,8 @@ class EnforceSessionLifetime
         $now = now()->timestamp;
         $passiveMember = $user->role === 'anggota'
             && ($request->routeIs('anggota.realtime.auth', 'anggota.realtime.session') || MemberRealtime::isDataRequest($request));
-        $passive = $passiveMember || ($user->role === 'admin' && $this->isPassiveAdminRequest($request));
+        $passiveStaff = ($user->role === 'admin' || $user->isLoanOfficer()) && $this->isPassiveAdminRequest($request);
+        $passive = $passiveMember || $passiveStaff;
         $startedAt = $request->session()->get('auth_session_started_at');
         $lastActivityAt = $request->session()->get('auth_last_activity_at');
 

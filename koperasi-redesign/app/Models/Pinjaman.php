@@ -7,12 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['anggota_id', 'pinjaman_jenis_id', 'kode', 'jumlah', 'tenor_bulan', 'bunga_persen_per_bulan', 'metode_bayar', 'status', 'tanggal_pengajuan', 'tanggal_disetujui', 'tanggal_pencairan', 'catatan_admin', 'dokumen_akad_path'])]
+#[Fillable(['anggota_id', 'pinjaman_jenis_id', 'kode', 'jumlah', 'tenor_bulan', 'bunga_persen_per_bulan', 'metode_bayar', 'status', 'tanggal_pengajuan', 'tanggal_disetujui', 'tanggal_pencairan', 'catatan_admin', 'dokumen_akad_path', 'dokumen_asuransi_path', 'foto_ahli_waris_path'])]
 class Pinjaman extends Model
 {
     protected $table = 'pinjamans';
 
-    public const STATUSES = ['diajukan', 'disetujui', 'ditolak', 'berjalan', 'lunas'];
+    public const PENDING_REJECTION = 'menunggu_penolakan_kanit';
+
+    public const STATUSES = ['diajukan', 'disetujui', 'ditolak', 'berjalan', 'lunas', self::PENDING_REJECTION];
 
     public const METODE_BAYAR = ['potong_gaji', 'tunjangan_kinerja'];
 

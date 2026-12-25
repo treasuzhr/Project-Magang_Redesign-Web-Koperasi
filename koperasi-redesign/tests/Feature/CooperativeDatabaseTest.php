@@ -211,7 +211,7 @@ class CooperativeDatabaseTest extends TestCase
         $this->assertSame(3, PinjamanJenis::count());
         foreach (Pinjaman::with(['jenis', 'angsurans'])->get() as $loan) {
             $this->assertTrue($loan->anggota()->exists());
-            if (in_array($loan->status, ['diajukan', 'ditolak'], true)) {
+            if (in_array($loan->status, ['diajukan', Pinjaman::PENDING_REJECTION, 'disetujui', 'ditolak'], true)) {
                 $this->assertCount(0, $loan->angsurans);
 
                 continue;

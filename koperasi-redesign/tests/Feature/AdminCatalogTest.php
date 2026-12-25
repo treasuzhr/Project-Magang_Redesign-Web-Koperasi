@@ -540,7 +540,6 @@ class AdminCatalogTest extends TestCase
         $this->approveLoan($loan);
         $this->actingAs($this->loanOfficer('kepala_unit', $loan->jenis));
         $loans->disburse($loan);
-        $this->actingAs($this->loanOfficer('juru_bayar'));
         $loans->markPaid($loan, [$loan->angsurans()->firstOrFail()->id], today()->toDateString());
         $this->admin();
         $order = $first->anggota->pesanans()->where('status', 'baru')->firstOrFail();

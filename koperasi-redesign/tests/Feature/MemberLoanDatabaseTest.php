@@ -114,9 +114,14 @@ class MemberLoanDatabaseTest extends TestCase
     {
         $member = $this->member();
         $this->actingAs($member->user);
-        foreach (['diajukan', 'ditolak', 'disetujui'] as $status) {
+        foreach ([
+            'diajukan' => 'Menunggu cek berkas Kanit',
+            Pinjaman::PENDING_REJECTION => 'Menunggu konfirmasi Kanit',
+            'ditolak' => 'Ditolak',
+            'disetujui' => 'Menunggu pencairan',
+        ] as $status => $label) {
             $loan = $this->loan($member, $status);
-            $response = $this->get('/anggota/pinjaman/'.$loan->id)->assertOk()->assertSee(ucfirst($status))->assertSee('Belum ada jadwal angsuran.');
+            $response = $this->get('/anggota/pinjaman/'.$loan->id)->assertOk()->assertSee($label)->assertSee('Belum ada jadwal angsuran.');
             if ($status === 'ditolak') {
                 $this->assertMatchesRegularExpression('/<span[^>]+class="[^\"]*member-loan-status--rejected[^\"]*"[^>]*>Ditolak<\/span>/', $response->getContent());
             }
