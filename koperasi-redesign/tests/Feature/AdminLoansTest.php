@@ -53,7 +53,7 @@ class AdminLoansTest extends TestCase
     private function loan(string $code = 'usipa'): Pinjaman
     {
         $member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
-        $kind = PinjamanJenis::firstOrCreate(['kode' => $code], ['nama' => $code === 'usipa' ? 'Unit Simpan Pinjam' : $code, 'bunga_persen_per_bulan' => 1, 'plafon_maks' => 50000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => $code === PinjamanJenis::USP_KHUSUS]);
+        $kind = PinjamanJenis::firstOrCreate(['kode' => $code], ['nama' => $code === 'usipa' ? 'USIPA' : $code, 'bunga_persen_per_bulan' => 1, 'plafon_maks' => 50000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => $code === PinjamanJenis::USP_KHUSUS]);
 
         return $member->pinjamans()->create(['pinjaman_jenis_id' => $kind->id, 'kode' => fake()->unique()->numerify('ADM-########'), 'jumlah' => 1000001, 'tenor_bulan' => 3, 'bunga_persen_per_bulan' => '1.0000', 'metode_bayar' => 'potong_gaji', 'status' => 'diajukan', 'tanggal_pengajuan' => '2026-01-01']);
     }
@@ -197,7 +197,7 @@ class AdminLoansTest extends TestCase
         $this->assertSame(['belum'], $rows->pluck('status')->unique()->values()->all());
         $this->assertFalse(PinjamanResource::canEdit($loan));
         $this->assertFalse(PinjamanResource::canCreate());
-        $this->actingAs($loan->anggota->user)->get('/anggota/pinjaman/'.$loan->id)->assertOk()->assertSee('Unit Simpan Pinjam');
+        $this->actingAs($loan->anggota->user)->get('/anggota/pinjaman/'.$loan->id)->assertOk()->assertSee('USIPA');
         $this->assertSame([1000001, 1000001, 0], array_column($this->get('/anggota')->assertOk()->viewData('stats')['pinjaman'], 'amount'));
         $this->travelBack();
     }
@@ -474,7 +474,7 @@ class AdminLoansTest extends TestCase
         }
 
         $this->actingAs($rightHead);
-        $this->get('/admin/pinjaman')->assertOk()->assertSee('Primkop Kanit USP Khusus');
+        $this->get('/admin/pinjaman')->assertOk()->assertSee('Primkop Kanit USIPASUS');
         Livewire::test(ViewPinjaman::class, ['record' => $special->getRouteKey()])
             ->callAction(TestAction::make('approve')->schemaComponent('payrollReview', 'content'))
             ->assertHasNoActionErrors();
@@ -522,9 +522,9 @@ class AdminLoansTest extends TestCase
         $this->assertSame('filament.admin.pages.monitoring-ketua', AuthController::dashboardRoute($chair));
         $this->actingAs($chair)->get($url)->assertOk()->assertSeeInOrder([
             'Saldo simpanan', 'Rp 240.000', 'Nabung', 'Rp 90.000',
-            'Pengajuan tarik simpanan', 'Rp 17.500', 'Pinjaman lintas unit', 'Unit Simpan Pinjam',
+            'Pengajuan tarik simpanan', 'Rp 17.500', 'Pinjaman lintas unit', 'USIPA',
             'SHU per periode', 'Rp 350.000', 'Keanggotaan', 'Struktur pengurus', 'Melapor kepada Pengurus Uji',
-        ])->assertSee('Persetujuan USIPA Khusus')->assertDontSee($loan->anggota->nama)->assertDontSee($loan->kode);
+        ])->assertSee('Persetujuan USIPASUS')->assertDontSee($loan->anggota->nama)->assertDontSee($loan->kode);
         $this->get('/admin/anggota')->assertForbidden();
         $this->get('/admin/shu')->assertForbidden();
 
@@ -540,8 +540,8 @@ class AdminLoansTest extends TestCase
 
         foreach ([
             [$this->loanOfficer('kepala_unit', $shop->jenis), $shop, 'Primkop Kanit Toko'],
-            [$this->loanOfficer('kepala_unit', $regular->jenis), $regular, 'Primkop Kanit USP'],
-            [$this->loanOfficer('kepala_unit', $special->jenis), $special, 'Primkop Kanit USP Khusus'],
+            [$this->loanOfficer('kepala_unit', $regular->jenis), $regular, 'Primkop Kanit USIPA'],
+            [$this->loanOfficer('kepala_unit', $special->jenis), $special, 'Primkop Kanit USIPASUS'],
             [$this->loanOfficer('ketua_primkop'), $special, 'Ketua Primkop'],
         ] as [$officer, $loan, $brand]) {
             $this->flushSession()->actingAs($officer);

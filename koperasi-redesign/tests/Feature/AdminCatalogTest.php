@@ -110,6 +110,22 @@ class AdminCatalogTest extends TestCase
         Storage::disk('public')->assertMissing($replacementPhoto);
     }
 
+    public function test_edit_stock_replaces_current_quantity_only_when_filled(): void
+    {
+        $this->admin();
+        $product = Produk::create($this->input($this->category()) + ['stok' => 2]);
+        Livewire::test(EditProduk::class, ['record' => $product->id])
+            ->assertSee('Atur stok menjadi')->assertSee('Stok sekarang: 2')
+            ->assertSee('Angka ini menggantikan stok sekarang. Untuk barang yang datang, pakai order restok.')
+            ->assertSet('data.stok', null)
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame(2, $product->fresh()->stok);
+
+        Livewire::test(EditProduk::class, ['record' => $product->id])->fillForm(['stok' => 1])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame(1, $product->fresh()->stok);
+    }
+
     public function test_ordered_product_cannot_be_deleted_and_its_order_items_keep_the_product_link(): void
     {
         $this->admin();

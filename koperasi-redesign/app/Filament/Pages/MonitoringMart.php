@@ -32,6 +32,22 @@ class MonitoringMart extends Page
         return $user?->role === 'admin' || $user?->isMarketAdmin() || $user?->isStoreUnitHead();
     }
 
+    public static function getNavigationBadge(): ?string
+    {
+        if (! auth()->user()?->isMarketAdmin()) {
+            return null;
+        }
+
+        $count = Produk::query()->where('aktif', true)->outOfStock()->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): string|array|null
+    {
+        return 'warning';
+    }
+
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);

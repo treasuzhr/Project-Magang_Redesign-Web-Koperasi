@@ -26,7 +26,7 @@ class LoanApplicationTest extends TestCase
     {
         parent::setUp();
         $this->member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
-        foreach (['toko' => 'Toko', 'usipa' => 'Unit Simpan Pinjam', 'usipa_khusus' => 'USP Khusus'] as $code => $label) {
+        foreach (['toko' => 'Toko', 'usipa' => 'USIPA', 'usipa_khusus' => 'USIPASUS'] as $code => $label) {
             PinjamanJenis::create(['kode' => $code, 'nama' => $label, 'bunga_persen_per_bulan' => $code === 'toko' ? 2 : 1,
                 'plafon_maks' => 50000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => $code === 'usipa_khusus']);
         }
@@ -68,7 +68,7 @@ class LoanApplicationTest extends TestCase
         Storage::fake('local');
         $this->kind->update(['plafon_maks' => 21000000, 'tenor_maks' => 17, 'bunga_persen_per_bulan' => '1.2500']);
         $response = $this->get('/anggota/pinjaman/ajukan')->assertOk()->assertSee('name="_token"', false)
-            ->assertSee('USP Khusus')->assertSee('value="usipa"', false)->assertSee('value="potong_gaji"', false)
+            ->assertSee('USIPASUS')->assertSee('value="usipa"', false)->assertSee('value="potong_gaji"', false)
             ->assertSee('Simulasi bersifat estimasi, hasil final mengikuti persetujuan koperasi.')
             ->assertSee('enctype="multipart/form-data"', false);
         $this->assertMatchesRegularExpression('/<fieldset[^>]*data-loan-akad\s+disabled\s+hidden\b/', $response->getContent());

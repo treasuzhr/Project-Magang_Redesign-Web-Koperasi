@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Anggota;
 use App\Models\User;
 use Database\Seeders\CooperativeDemoSeeder;
+use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -28,7 +30,7 @@ class AuthenticationTest extends TestCase
     private function login(User $user, string $password = 'password'): TestResponse
     {
         return $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->post('/login', [
-            'member_id' => $user->nip, 'password' => $password, 'captcha' => 'ab2cde',
+            'member_id' => $user->nip, 'password' => $password, 'captcha' => 'AB2CDE',
         ]);
     }
 
@@ -77,14 +79,39 @@ class AuthenticationTest extends TestCase
 
     public function test_unknown_nip_and_wrong_password_have_the_same_generic_error(): void
     {
-        $user = $this->member();
-        foreach ([[$user->nip, 'incorrect'], ['DOES-NOT-EXIST', 'password']] as [$nip, $password]) {
+        $user = $this->member(['password' => 'ContohSandi123']);
+        foreach ([[$user->nip, 'incorrect'], [$user->nip, 'contohsandi123'], ['DOES-NOT-EXIST', 'password']] as [$nip, $password]) {
             $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])->from('/login')->post('/login', [
                 'member_id' => $nip, 'password' => $password, 'captcha' => 'AB2CDE',
             ])->assertRedirect('/login')->assertSessionHasErrors(['member_id' => 'Username atau password tidak sesuai'])
+                ->assertSessionHasInput('member_id', $nip)
                 ->assertSessionMissing('_old_input.password')->assertSessionMissing('_old_input.captcha');
             $this->assertGuest();
         }
+    }
+
+    public function test_login_rejects_different_nip_case_even_if_the_provider_finds_the_account(): void
+    {
+        $user = $this->member(['nip' => 'NrP-Ab12']);
+        // Only the lookup is mocked, so the real guard still verifies the password and authorizes login.
+        $provider = \Mockery::mock(EloquentUserProvider::class, [app('hash'), User::class])->makePartial();
+        $provider->shouldReceive('retrieveByCredentials')->once()->andReturn($user);
+        Auth::guard()->setProvider($provider);
+
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
+            ->from('/login')->post('/login', ['member_id' => 'nrp-ab12', 'password' => 'password', 'captcha' => 'AB2CDE'])
+            ->assertRedirect('/login')->assertSessionHasErrors(['member_id' => 'Username atau password tidak sesuai']);
+        $this->assertGuest();
+    }
+
+    public function test_login_accepts_exact_credentials_with_spaces_around_the_nip(): void
+    {
+        $user = $this->member(['nip' => 'NrP-Ab12', 'password' => 'ContohSandi123']);
+        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
+            ->post('/login', ['member_id' => '  NrP-Ab12  ', 'password' => 'ContohSandi123', 'captcha' => 'AB2CDE'])
+            ->assertRedirect('/anggota');
+        $this->assertAuthenticatedAs($user);
+        $this->get('/anggota')->assertOk();
     }
 
     public function test_inactive_members_and_accounts_without_a_member_profile_cannot_login(): void
@@ -314,7 +341,7 @@ class AuthenticationTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.30'])
             ->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
             ->from('/login')->post('/login', [
-                'member_id' => $user->nip, 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
+                'member_id' => mb_strtolower($user->nip), 'password' => 'wrong-password', 'captcha' => 'AB2CDE',
             ])->assertSessionHasErrors(['member_id' => 'Terlalu banyak percobaan masuk. Coba lagi beberapa saat lagi.']);
 
         $this->assertSame(10, RateLimiter::attempts($nipKey));

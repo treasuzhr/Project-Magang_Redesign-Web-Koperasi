@@ -13,7 +13,7 @@ class MemberLoansTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['toko' => 'Toko', 'usipa' => 'Unit Simpan Pinjam', 'usipa_khusus' => 'USP Khusus'] as $code => $name) {
+        foreach (['toko' => 'Toko', 'usipa' => 'USIPA', 'usipa_khusus' => 'USIPASUS'] as $code => $name) {
             PinjamanJenis::create(['kode' => $code, 'nama' => $name, 'bunga_persen_per_bulan' => 1, 'plafon_maks' => 50000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => $code === 'usipa_khusus']);
         }
     }
@@ -40,9 +40,9 @@ class MemberLoansTest extends TestCase
             ->assertSee('value="toko"', false)
             ->assertSee('>Toko</option>', false)
             ->assertSee('value="usipa"', false)
-            ->assertSee('>Unit Simpan Pinjam</option>', false)
+            ->assertSee('>USIPA</option>', false)
             ->assertSee('value="usipa_khusus"', false)
-            ->assertSee('>USP Khusus</option>', false)
+            ->assertSee('>USIPASUS</option>', false)
             ->assertSee('-- Pilih Metode Pembayaran --')
             ->assertSee('value="tunjangan_kinerja"', false)
             ->assertSee('>Tunjangan Kinerja</option>', false)
@@ -130,7 +130,7 @@ class MemberLoansTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertSee('<option value="usipa_khusus" selected>USP Khusus</option>', false)
+            ->assertSee('<option value="usipa_khusus" selected>USIPASUS</option>', false)
             ->assertSee('Pilih metode pembayaran dulu.');
     }
 
@@ -149,10 +149,10 @@ class MemberLoansTest extends TestCase
         $this->get('/anggota/pinjaman/riwayat')
             ->assertOk()
             ->assertSee('loan-history-table', false)
-            ->assertSee('data-table-min-width="1000"', false)
             ->assertSee('data-stack-layout="loan-history"', false)
-            ->assertSee('@container member-table (max-width: 999px)', false)
-            ->assertSee('grid-template-areas:', false)
+            ->assertSee('class="loan-history-cards"', false)
+            ->assertSee('class="loan-history-card__detail"', false)
+            ->assertSee('class="loan-history-card__facts"', false)
             ->assertSee('data-column="term"', false)
             ->assertSee('12 bulan')
             ->assertSee('class="member-table__center"', false)

@@ -81,6 +81,20 @@ class MemberLoanDatabaseTest extends TestCase
         $this->assertSame([$sameDate->id, $latest->id, $old->id], array_column($rows, 'id'));
     }
 
+    public function test_history_cards_show_the_full_loan_type_and_application_number(): void
+    {
+        $member = $this->member();
+        $loan = $this->loan($member, 'lunas', 'usipa_khusus', ['kode' => 'PIN-01MABF00K87D6Q6E69S1KB3D5B']);
+
+        $this->actingAs($member->user)->get('/anggota/pinjaman/riwayat')->assertOk();
+        $this->get('/anggota/pinjaman/riwayat', ['X-Member-Refresh' => '1'])
+            ->assertOk()->assertHeader('X-Member-Refresh', '1')
+            ->assertSee('class="loan-history-card"', false)
+            ->assertSeeText('Unit Simpan Pinjam Khusus')->assertDontSeeText('USIPASUS')
+            ->assertSee('aria-label="Lihat detail pengajuan '.$loan->kode.'"', false)
+            ->assertSee('loan-history-card__status--paid', false);
+    }
+
     public function test_detail_totals_schedule_and_derived_overdue_do_not_write_to_database(): void
     {
         $this->travelTo(now()->setDate(2025, 5, 15)->startOfDay());
@@ -92,7 +106,7 @@ class MemberLoanDatabaseTest extends TestCase
         $this->installment($loan, 2, '2025-04-15');
         $before = $loan->angsurans()->orderBy('id')->get()->toArray();
         $response = $this->actingAs($member->user)->get('/anggota/pinjaman/'.$loan->id)->assertOk()
-            ->assertSee('USP Khusus')->assertSee('Tunjangan Kinerja')->assertSee('Dokumen akad belum tersedia.')
+            ->assertSee('USIPASUS')->assertSee('Tunjangan Kinerja')->assertSee('Dokumen akad belum tersedia.')
             ->assertSee('Rp 900.000')->assertSee('Rp 110.000')->assertSee('Tunggak');
         $data = $response->viewData('loan');
         $this->assertSame(110000, $data['paid_total']);

@@ -24,8 +24,8 @@ class PinjamanJenis extends Model
     {
         return match ($this->kode) {
             'toko' => 'Kanit Toko',
-            'usipa' => 'Kanit USP',
-            self::USP_KHUSUS => 'Kanit USP Khusus',
+            'usipa' => 'Kanit USIPA',
+            self::USP_KHUSUS => 'Kanit USIPASUS',
             default => 'Kanit '.$this->nama,
         };
     }

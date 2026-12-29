@@ -140,7 +140,7 @@ class MemberOverview
         return [
             'id' => $loan->id, 'application_number' => $loan->kode,
             'loan_type' => match ($loan->jenis->kode) {
-                'toko' => 'Toko', 'usipa' => 'Unit Simpan Pinjam', 'usipa_khusus' => 'USP Khusus',
+                'toko' => 'Toko', 'usipa' => 'USIPA', 'usipa_khusus' => 'USIPASUS',
             },
             'total' => $loan->jumlah, 'term' => $loan->tenor_bulan,
             'interest_rate' => $loan->bunga_persen_per_bulan,

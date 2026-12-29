@@ -31,7 +31,7 @@ class ListPinjamans extends ListRecords
     {
         return auth()->user()?->isLoanOfficer()
             ? view('filament.admin.payroll-page-header', auth()->user()->role === 'ketua_primkop'
-                ? ['title' => 'Persetujuan', 'accent' => 'USIPA Khusus']
+                ? ['title' => 'Persetujuan', 'accent' => 'USIPASUS']
                 : ['title' => 'Daftar', 'accent' => 'pinjaman'])
             : parent::getHeader();
     }
@@ -45,7 +45,7 @@ class ListPinjamans extends ListRecords
                 ->color('gray')
                 ->visible(fn (): bool => auth()->user()?->role === 'admin')
                 ->modalHeading('Template akad murabahah')
-                ->modalDescription(fn (): string => 'Anggota mengunduh template ini saat mengajukan pinjaman USP Khusus. '.(app(LoanAkadTemplate::class)->activePath() === null
+                ->modalDescription(fn (): string => 'Anggota mengunduh template ini saat mengajukan pinjaman USIPASUS. '.(app(LoanAkadTemplate::class)->activePath() === null
                     ? 'Belum ada template.'
                     : 'Template tersedia. Simpan file baru untuk menggantinya.'))
                 ->modalSubmitActionLabel('Simpan template')
@@ -103,7 +103,7 @@ class ListPinjamans extends ListRecords
                     ->badge($pendingApproval(PinjamanResource::getEloquentQuery())->count())
                     ->badgeColor('warning')
                     ->modifyQueryUsing($pendingApproval),
-                'semua' => Tab::make('Semua USIPA Khusus')->icon(Heroicon::OutlinedQueueList),
+                'semua' => Tab::make('Semua USIPASUS')->icon(Heroicon::OutlinedQueueList),
             ];
         }
 

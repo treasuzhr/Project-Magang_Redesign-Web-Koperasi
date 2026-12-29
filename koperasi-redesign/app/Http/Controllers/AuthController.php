@@ -29,10 +29,11 @@ class AuthController extends Controller
         }
         $rawNip = $request->input('member_id', '');
         $nip = is_string($rawNip) ? trim($rawNip) : '';
-        $normalizedNip = mb_strtolower($nip);
-        $key = 'login:'.hash('sha256', $normalizedNip.'|'.$request->ip());
+        // Keep capitalization variants in the same rate-limit bucket.
+        $rateLimitNip = mb_strtolower($nip);
+        $key = 'login:'.hash('sha256', $rateLimitNip.'|'.$request->ip());
         $ipKey = 'login-ip:'.hash('sha256', (string) $request->ip());
-        $nipKey = 'login-nip:'.hash('sha256', $normalizedNip);
+        $nipKey = 'login-nip:'.hash('sha256', $rateLimitNip);
         if (RateLimiter::tooManyAttempts($key, 5) || RateLimiter::tooManyAttempts($ipKey, 30) || RateLimiter::tooManyAttempts($nipKey, 10)) {
             return back()->withErrors(['member_id' => 'Terlalu banyak percobaan masuk. Coba lagi beberapa saat lagi.'])->withInput($request->only('member_id'));
         }
@@ -53,14 +54,15 @@ class AuthController extends Controller
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput($request->only('member_id'));
         }
-        if ($expected === '' || ! hash_equals($expected, strtoupper($request->string('captcha')->toString()))) {
+        if ($expected === '' || ! hash_equals($expected, $request->input('captcha'))) {
             return back()->withErrors(['captcha' => 'Kode verifikasi tidak sesuai.'])->withInput($request->only('member_id'));
         }
         if (! is_numeric($createdAt) || now()->timestamp - (int) $createdAt > 180) {
             return back()->withErrors(['captcha' => 'Kode sudah kedaluwarsa, muat ulang gambar.'])->withInput($request->only('member_id'));
         }
         $authenticated = Auth::attemptWhen(['nip' => $nip, 'password' => $request->input('password')],
-            fn (User $user): bool => $user->hasStaffAccess() || ($user->role === 'anggota' && $user->anggota()->where('status', 'aktif')->exists()));
+            fn (User $user): bool => $user->nip === $nip
+                && ($user->hasStaffAccess() || ($user->role === 'anggota' && $user->anggota()->where('status', 'aktif')->exists())));
         if (! $authenticated) {
             RateLimiter::hit($nipKey, 900);
 

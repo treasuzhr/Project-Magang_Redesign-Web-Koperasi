@@ -49,7 +49,7 @@
                     Monitoring
                 </x-filament::button>
                 <x-filament::button tag="a" :color="$approvals ? 'primary' : 'gray'" :href="PinjamanResource::getUrl('index')" :aria-current="$approvals ? 'page' : null">
-                    Persetujuan USIPA Khusus
+                    Persetujuan USIPASUS
                 </x-filament::button>
             </div>
         @endif
