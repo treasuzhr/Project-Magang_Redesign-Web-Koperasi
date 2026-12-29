@@ -179,7 +179,7 @@
                     </div>
                     <x-anggota.server-table-controls table-id="savings-detail-table" :paginator="$paginator" position="top" />
                     <div class="member-table-wrap">
-                        <table class="member-table" aria-label="Transaksi simpanan sukarela tahun {{ $tahun }}">
+                        <table class="member-table member-table--compact" aria-label="Transaksi simpanan sukarela tahun {{ $tahun }}">
                             <caption class="member-sr-only">Transaksi simpanan sukarela tahun {{ $tahun }}</caption>
                             <thead>
                                 <tr>

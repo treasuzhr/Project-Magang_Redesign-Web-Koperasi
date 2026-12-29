@@ -340,7 +340,7 @@
             </a>
         </div>
         <div class="member-nav__divider"></div>
-        <form class="member-nav__logout" method="POST" action="{{ route('logout') }}">
+        <form class="member-nav__logout" method="POST" action="{{ route('logout') }}" data-cart-logout>
             @csrf
             <button type="submit">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7V5.75A1.75 1.75 0 0 0 12.25 4h-6.5A1.75 1.75 0 0 0 4 5.75v12.5A1.75 1.75 0 0 0 5.75 20h6.5A1.75 1.75 0 0 0 14 18.25V17m-1-5H22m0 0-3-3m3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>

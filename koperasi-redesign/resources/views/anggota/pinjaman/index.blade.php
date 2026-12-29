@@ -39,7 +39,28 @@
                 @if ($activeLoans === [])
                     <x-anggota.info-box>Anda belum memiliki pinjaman aktif.</x-anggota.info-box>
                 @else
-                    <x-anggota.data-table table-id="active-loans-table" caption="Pinjaman aktif anggota" :columns="$columns" :rows="$activeLoans" :paginator="$paginator" stack-mobile />
+                    @php
+                        $activeColumns = array_map(function (array $column): array {
+                            if ($column['key'] === 'date') {
+                                $column['date_format'] = 'd M Y';
+                            }
+                            if ($column['key'] === 'status') {
+                                $column['label'] = 'Status';
+                            }
+
+                            return $column;
+                        }, $columns);
+                    @endphp
+                    <x-anggota.data-table
+                        table-id="active-loans-table"
+                        table-class="loan-active-table"
+                        caption="Pinjaman aktif anggota"
+                        :columns="$activeColumns"
+                        :rows="$activeLoans"
+                        :paginator="$paginator"
+                        :container-min-width="780"
+                        stack-mobile
+                    />
                 @endif
             </section>
             @endfragment

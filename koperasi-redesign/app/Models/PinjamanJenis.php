@@ -15,6 +15,12 @@ class PinjamanJenis extends Model
 
     public const USP_KHUSUS = 'usipa_khusus';
 
+    public const UNIT_LABELS = [
+        'toko' => 'Unit Toko',
+        'usipa' => 'Unit Simpan Pinjam Anggota',
+        self::USP_KHUSUS => 'Unit Simpan Pinjam Khusus',
+    ];
+
     public const EXTRA_DOCUMENT_THRESHOLD = 50_000_000;
 
     public const DOCUMENT_PATHS = [
@@ -33,14 +39,9 @@ class PinjamanJenis extends Model
         return $this->kode === self::USP_KHUSUS || $this->butuh_dokumen_akad;
     }
 
-    public function kanitTitle(): string
+    public function unitLabel(): string
     {
-        return match ($this->kode) {
-            'toko' => 'Kanit Toko',
-            'usipa' => 'Kanit USP',
-            self::USP_KHUSUS => 'Kanit USP Khusus',
-            default => 'Kanit '.$this->nama,
-        };
+        return self::UNIT_LABELS[$this->kode] ?? $this->nama;
     }
 
     protected function casts(): array

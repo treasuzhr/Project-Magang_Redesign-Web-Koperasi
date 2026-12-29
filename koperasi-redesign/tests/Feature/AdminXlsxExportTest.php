@@ -248,6 +248,9 @@ class AdminXlsxExportTest extends TestCase
             'catatan_admin' => 'catatan-khusus-uji', 'dokumen_akad_path' => 'akad-uji.docx',
         ];
         $expected = $member->pinjamans()->create(['kode' => 'PIN-AKTIF'] + $data);
+        $awaitingSalary = $member->pinjamans()->create(['kode' => 'PIN-VALIDASI', 'status' => 'diajukan'] + $data);
+        $awaitingSalary->forceFill(['berkas_diperiksa_pada' => now()])->save();
+        $member->pinjamans()->create(['kode' => 'PIN-BERKAS', 'status' => 'diajukan'] + $data);
         $member->pinjamans()->create(['kode' => 'PIN-SELESAI', 'status' => 'lunas'] + $data);
         $member->pinjamans()->create(['kode' => 'PIN-LUAR-TANGGAL', 'tanggal_pengajuan' => '2026-04-30'] + $data);
         $member->pinjamans()->create(['kode' => 'PIN-TOKO', 'pinjaman_jenis_id' => $otherType->id] + $data);
@@ -263,9 +266,17 @@ class AdminXlsxExportTest extends TestCase
         $rows = $this->exportRows('pinjaman', $filters);
         $this->assertCount(2, $rows);
         $this->assertSame(['kode', 'anggota', 'jenis', 'jumlah', 'tenor_bulan', 'status', 'tanggal_pengajuan', 'tanggal_pencairan'], $rows[0]);
-        $this->assertSame(['PIN-AKTIF', 'Anggota Uji', 'USP', 1000000, 10, 'Berjalan'], array_slice($rows[1], 0, 6));
+        $this->assertSame(['PIN-AKTIF', 'Anggota Uji', 'Unit Simpan Pinjam Anggota', 1000000, 10, 'Berjalan'], array_slice($rows[1], 0, 6));
         $this->assertSame('2026-05-10', $rows[1][6]->format('Y-m-d'));
         $this->assertSame('2026-05-12', $rows[1][7]->format('Y-m-d'));
+
+        $stageFilters = ['dalam_proses' => 1, 'tahap' => 'juru_bayar'];
+        Livewire::test(ListPinjamans::class)->filterTable('status', 'juru_bayar')
+            ->assertCanSeeTableRecords([$awaitingSalary])->assertCanNotSeeTableRecords([$expected])
+            ->assertActionHasUrl('export', route('admin.export.pinjaman', $stageFilters));
+        $stageRows = $this->exportRows('pinjaman', $stageFilters);
+        $this->assertCount(2, $stageRows);
+        $this->assertSame('PIN-VALIDASI', $stageRows[1][0]);
 
         foreach (['csv', 'print'] as $format) {
             $report = $this->get(route('admin.export.pinjaman', $filters + ['format' => $format]))->assertOk()->streamedContent();

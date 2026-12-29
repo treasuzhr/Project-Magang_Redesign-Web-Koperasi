@@ -48,10 +48,6 @@ class CartController extends Controller
             'id' => (int) $data['product_id'],
             'qty' => (int) $data['quantity'],
         ]);
-        $request->session()->put([
-            'url.intended' => route('cart.index'),
-            'checkout.return_to_cart' => true,
-        ]);
 
         return redirect()->route('login')
             ->with('status', 'Silakan masuk untuk menambahkan pesanan ke keranjang.');
@@ -68,8 +64,6 @@ class CartController extends Controller
     public function showCheckout(Request $request): View|RedirectResponse
     {
         if (! $request->user()) {
-            $request->session()->forget('checkout.return_to_cart');
-
             return redirect()->guest(route('login'))
                 ->with('status', 'Silakan masuk untuk melanjutkan pemesanan.');
         }

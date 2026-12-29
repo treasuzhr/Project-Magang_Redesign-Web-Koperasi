@@ -56,7 +56,7 @@ class MonitoringKetua extends Page
             'savings' => $savings,
             'withdrawals' => $withdrawals,
             'loanCounts' => $loans,
-            'loanUnits' => PinjamanJenis::query()->orderBy('id')->get(['id', 'nama']),
+            'loanUnits' => PinjamanJenis::query()->orderBy('id')->get(['id', 'kode', 'nama']),
             'shuPeriods' => ShuPeriode::query()->orderByDesc('tahun')->get(['tahun', 'status', 'shu_bersih']),
             'members' => $members,
             'officers' => Pengurus::query()->where('aktif', true)->with('atasan:id,nama')

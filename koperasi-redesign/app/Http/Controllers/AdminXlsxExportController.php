@@ -171,6 +171,8 @@ class AdminXlsxExportController
         $this->authorizeAdmin();
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(Pinjaman::STATUSES)],
+            'dalam_proses' => ['nullable', 'boolean'],
+            'tahap' => ['nullable', Rule::in(array_keys(LoanWorkflow::panelStatusOptions()))],
             'jenis' => ['nullable', 'integer', 'exists:pinjaman_jenis,id'],
             'dari' => ['nullable', 'date_format:Y-m-d'],
             'sampai' => ['nullable', 'date_format:Y-m-d'],
@@ -181,8 +183,10 @@ class AdminXlsxExportController
 
         return $this->download('pinjaman', $headers, function (callable $append) use ($filters): void {
             $query = DateRangeFilter::apply(Pinjaman::query(), 'tanggal_pengajuan', $filters)
-                ->with(['anggota:id,nama', 'jenis:id,nama'])
+                ->with(['anggota:id,nama', 'jenis:id,kode,nama'])
                 ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+                ->when($filters['dalam_proses'] ?? null, fn (Builder $query) => $query->whereIn('status', LoanWorkflow::IN_PROCESS_STATUSES))
+                ->when($filters['tahap'] ?? null, fn (Builder $query, string $status) => LoanWorkflow::filterPanelStatus($query, $status))
                 ->when($filters['jenis'] ?? null, fn (Builder $query, int $type) => $query->where('pinjaman_jenis_id', $type));
 
             $search = preg_replace('/(\s|\x{3164}|\x{1160})+/u', ' ', $filters['search'] ?? '') ?? '';
@@ -198,10 +202,10 @@ class AdminXlsxExportController
                     $append([
                         $loan->kode,
                         $loan->anggota->nama,
-                        $loan->jenis->nama,
+                        $loan->jenis->unitLabel(),
                         $loan->jumlah,
                         $loan->tenor_bulan,
-                        LoanWorkflow::label($loan),
+                        LoanWorkflow::panelLabel($loan),
                         $loan->tanggal_pengajuan,
                         $loan->tanggal_pencairan,
                     ]);

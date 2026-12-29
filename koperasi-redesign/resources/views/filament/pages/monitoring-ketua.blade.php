@@ -1,14 +1,7 @@
 <x-filament-panels::page>
     @php
         $rupiah = fn (int $amount): string => 'Rp '.number_format($amount, 0, ',', '.');
-        $loanStatuses = [
-            'diajukan' => 'Dalam pengajuan',
-            \App\Models\Pinjaman::PENDING_REJECTION => 'Menunggu penolakan Kanit',
-            'disetujui' => 'Siap dicairkan',
-            'berjalan' => 'Berjalan',
-            'lunas' => 'Lunas',
-            'ditolak' => 'Ditolak',
-        ];
+        $loanStatuses = array_intersect_key(\App\LoanWorkflow::PANEL_LABELS, array_flip(\App\Models\Pinjaman::STATUSES));
     @endphp
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -56,7 +49,7 @@
                     <tbody class="divide-y divide-gray-200">
                         @foreach ($loanUnits as $unit)
                             <tr>
-                                <th scope="row" class="px-3 py-3 text-left font-medium">{{ $unit->nama }}</th>
+                                <th scope="row" class="px-3 py-3 text-left font-medium">{{ $unit->unitLabel() }}</th>
                                 @foreach ($loanStatuses as $status => $label)
                                     <td class="px-3 py-3 text-right tabular-nums">{{ $loanCounts->get($unit->id)?->get($status, 0) ?? 0 }}</td>
                                 @endforeach

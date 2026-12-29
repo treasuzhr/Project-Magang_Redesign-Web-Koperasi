@@ -16,10 +16,6 @@
             transition: transform .24s ease;
         }
 
-        .withdrawal-card > .member-table-controls--bottom {
-            margin-top: 18px;
-        }
-
         .withdrawal-card:hover {
             transform: translateY(-3px);
         }
@@ -552,11 +548,11 @@
     </section>
 
     @fragment('withdrawal-history')
-    <section class="withdrawal-card" data-member-region="withdrawal-history" data-reveal aria-labelledby="withdrawal-history-title">
-        <h2 class="withdrawal-card__title" id="withdrawal-history-title">Riwayat pengajuan tarik</h2>
+    <section class="member-table-card" data-member-region="withdrawal-history" data-reveal aria-labelledby="withdrawal-history-title">
+        <h2 class="member-table-card__title" id="withdrawal-history-title">Riwayat pengajuan tarik</h2>
         <x-anggota.server-table-controls table-id="withdrawals-table" :paginator="$paginator" position="top" />
         <div class="withdrawal-table-wrap">
-            <table class="withdrawal-table">
+            <table class="withdrawal-table member-table--compact">
                 <caption class="member-sr-only">Riwayat pengajuan tarik simpanan</caption>
                 <thead>
                     <tr>
@@ -572,7 +568,7 @@
                         <tr data-withdrawal-row>
                             <td class="withdrawal-table__number" data-column="number" data-label="No.">{{ $row['number'] }}</td>
                             <td class="withdrawal-table__date" data-column="date" data-label="Tanggal pengajuan">
-                                {{ \Illuminate\Support\Carbon::parse($row['tanggal_pengajuan'])->locale('id')->translatedFormat('j F Y') }}
+                                {{ \Illuminate\Support\Carbon::parse($row['tanggal_pengajuan'])->locale('id')->translatedFormat('j M Y') }}
                             </td>
                             <td data-column="source" data-label="Sumber saldo">{{ $row['sumber_saldo'] }}</td>
                             <td class="withdrawal-table__amount" data-column="amount" data-label="Jumlah">

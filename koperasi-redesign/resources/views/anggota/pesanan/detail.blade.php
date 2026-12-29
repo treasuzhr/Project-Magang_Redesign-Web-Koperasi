@@ -65,7 +65,7 @@
                 <section class="member-table-card member-reveal" data-reveal aria-labelledby="order-items-title">
                     <h2 id="order-items-title" class="member-sr-only">Detail barang order</h2>
                     <div class="member-table-wrap">
-                        <table class="member-order-items">
+                        <table class="member-order-items member-table--compact">
                             <caption class="member-sr-only">Barang pada order tanggal {{ $order['date'] }}</caption>
                             <thead>
                                 <tr>
@@ -79,10 +79,12 @@
                                 @foreach ($order['items'] as $item)
                                     <tr>
                                         <td class="member-order-items__product" data-label="Nama produk">
-                                            <div class="member-order-items__thumbnail" aria-hidden="true">
-                                                <img src="{{ $item['image'] }}" alt="" width="60" height="60" loading="lazy">
+                                            <div class="member-order-items__product-content">
+                                                <div class="member-order-items__thumbnail" aria-hidden="true">
+                                                    <img src="{{ $item['image'] }}" alt="" width="60" height="60" loading="lazy">
+                                                </div>
+                                                <span>{{ $item['name'] }}</span>
                                             </div>
-                                            <span>{{ $item['name'] }}</span>
                                         </td>
                                         <td class="member-table__right" data-label="Harga">
                                             Rp {{ number_format($item['price'], 0, ',', '.') }}

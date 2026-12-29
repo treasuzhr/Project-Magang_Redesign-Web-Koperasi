@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Models\Anggota;
+use App\Models\Angsuran;
 use App\Models\Dokumen;
 use App\Models\Pinjaman;
 use App\Models\ShuPeriode;
@@ -119,7 +120,7 @@ class MemberOverview
             ->withSum(['angsurans as paid_principal' => fn (Builder $query) => $query->where('status', 'lunas')], 'pokok')
             ->withSum(['angsurans as paid_total' => fn (Builder $query) => $query->where('status', 'lunas')], 'total')
             ->withCount(['angsurans as unpaid_count' => fn (Builder $query) => $query->where('status', '!=', 'lunas')])
-            ->withCount(['angsurans as overdue_count' => fn (Builder $query) => $query->where('status', '!=', 'lunas')->where('jatuh_tempo', '<', today(config('filament.admin_timezone'))->startOfMonth()->toDateString())]);
+            ->withCount(['angsurans as overdue_count' => fn (Builder $query) => $query->where('status', '!=', 'lunas')->where('jatuh_tempo', '<', today(config('filament.admin_timezone'))->toDateString())]);
     }
 
     /** @return LengthAwarePaginator<int, array<string, mixed>> */
@@ -139,9 +140,7 @@ class MemberOverview
     {
         return [
             'id' => $loan->id, 'application_number' => $loan->kode,
-            'loan_type' => match ($loan->jenis->kode) {
-                'toko' => 'Toko', 'usipa' => 'Unit Simpan Pinjam', 'usipa_khusus' => 'USP Khusus',
-            },
+            'loan_type' => $loan->jenis->unitLabel(),
             'total' => $loan->jumlah, 'term' => $loan->tenor_bulan,
             'interest_rate' => $loan->bunga_persen_per_bulan,
             'payment_method' => $loan->metode_bayar === 'potong_gaji' ? 'Potong Gaji' : 'Tunjangan Kinerja',
@@ -163,11 +162,12 @@ class MemberOverview
     {
         $loan = $this->loanQuery($anggota)->with(['angsurans' => fn (HasMany $query) => $query->orderBy('angsuran_ke')->orderBy('id')])->findOrFail($id);
         $result = $this->loanRow($loan);
-        $result['schedule'] = $loan->angsurans->map(fn ($installment): array => [
+        $result['monthly_installment'] = app(LoanSimulator::class)->monthlySummary($loan);
+        $result['schedule'] = $loan->angsurans->map(fn (Angsuran $installment): array => [
             'number' => $installment->angsuran_ke,
             'period' => $installment->jatuh_tempo->locale('id')->translatedFormat('F Y'),
             'principal' => $installment->pokok, 'interest' => $installment->bunga, 'total' => $installment->total,
-            'status' => $installment->status === 'lunas' ? 'Lunas' : ($installment->jatuh_tempo->lt(today(config('filament.admin_timezone'))->startOfMonth()) ? 'Tunggak' : 'Belum'),
+            'status' => $installment->statusLabel(),
             'payment_type' => AdminLoans::PAYMENT_TYPES[$installment->jenis_pembayaran] ?? '-',
             'paid_date' => $installment->tanggal_bayar?->locale('id')->translatedFormat('j F Y') ?? '-',
         ])->all();
@@ -205,12 +205,12 @@ class MemberOverview
 
                 return [
                     'id' => $loan->id, 'code' => $loan->kode, 'type' => $loan->jenis->kode,
-                    'type_name' => $loan->jenis->nama, 'amount' => $loan->jumlah,
+                    'type_name' => $loan->jenis->unitLabel(), 'amount' => $loan->jumlah,
                     'remaining_principal' => max(0, $loan->jumlah - (int) $loan->paid_principal),
                     'next_installment' => $next === null ? null : [
                         'number' => $next->angsuran_ke, 'due_date' => $next->jatuh_tempo->toDateString(), 'amount' => $next->total,
                     ],
-                    'overdue_count' => $loan->angsurans->where('status', 'tunggak')->count(),
+                    'overdue_count' => $loan->angsurans->filter(fn (Angsuran $installment): bool => $installment->isOverdue())->count(),
                 ];
             });
     }

@@ -33,7 +33,7 @@
                     :rows="$rows"
                     :paginator="$paginator"
                     empty-text="Belum ada pesanan."
-                    :container-min-width="960"
+                    :container-min-width="780"
                     stack-mobile
                     table-class="member-orders-table"
                 />

@@ -40,7 +40,7 @@
                     title="Data SHU"
                     :columns="$columns"
                     :rows="$rows"
-                    :container-min-width="960"
+                    :container-min-width="780"
                     stack-mobile
                 />
             </div>

@@ -9,6 +9,6 @@
             <p>{{ $code }}</p>
         </div>
 
-        <p class="primkop-payroll-loan-status">{{ $status }}</p>
+        <x-filament::badge :color="$statusColor">{{ $status }}</x-filament::badge>
     </div>
 </header>

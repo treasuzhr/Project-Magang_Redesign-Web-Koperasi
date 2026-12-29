@@ -1,6 +1,6 @@
 import '../css/cart.css';
 import { createCartCatalog } from './modules/cart-catalog.js';
-import { readCart, saveCart, subscribeCart, MAX_ITEMS, MAX_QUANTITY } from './modules/cart-store.js';
+import { canUseCart, readCart, saveCart, subscribeCart, MAX_ITEMS, MAX_QUANTITY } from './modules/cart-store.js';
 
 function queuedProduct(page) {
     const id = Number(page.dataset.pendingProductId);
@@ -12,7 +12,7 @@ function queuedProduct(page) {
 }
 
 const page = document.querySelector('[data-shopping-cart]');
-if (page) {
+if (page && canUseCart()) {
     const currency = new Intl.NumberFormat('id-ID');
     const money = value => `Rp ${currency.format(value)}`;
     const errorNotice = page.querySelector('[data-cart-error]');
@@ -30,6 +30,8 @@ if (page) {
     let updatingStorage = false;
     let renderedHtml;
     const render = async (refresh = false) => {
+        if (!canUseCart()) return;
+
         const current = ++revision;
         const cart = readCart();
         const ids = [...cart.keys()];
@@ -40,7 +42,7 @@ if (page) {
         errorNotice.hidden = true;
         try {
             const data = await loadCatalog(ids, refresh);
-            if (revision !== current) return;
+            if (revision !== current || !canUseCart()) return;
             const available = new Map(data.products.map(product => [product.id, product.stock]));
             if (addition) {
                 pendingProduct = null;

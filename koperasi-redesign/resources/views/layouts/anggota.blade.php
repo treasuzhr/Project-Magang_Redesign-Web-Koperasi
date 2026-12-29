@@ -14,6 +14,7 @@
         data-member-echo="{{ json_encode(config('filament.broadcasting.echo'), JSON_THROW_ON_ERROR) }}"
     @endif>
         @yield('member-content')
+        @include('anggota.partials.table-styles')
     </main>
     @if ($realtimeArea !== null)
         @vite('resources/js/member-realtime.js')

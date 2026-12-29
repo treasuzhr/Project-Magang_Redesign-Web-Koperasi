@@ -1,8 +1,8 @@
 import '../../css/cart-badge.css';
-import { readCart, saveCart, subscribeCart } from './cart-store.js';
+import { clearCart, readCart, subscribeCart } from './cart-store.js';
 
 export function initCartBadge() {
-    if (document.querySelector('[data-checkout-success]')) saveCart(new Map());
+    if (document.querySelector('[data-checkout-success]')) clearCart();
     const target = document.querySelector('.navbar .cart-link');
     if (!target) return;
     const update = () => {

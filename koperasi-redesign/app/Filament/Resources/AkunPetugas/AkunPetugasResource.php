@@ -39,13 +39,6 @@ class AkunPetugasResource extends AdminResource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
-    private const ROLE_LABELS = [
-        'juru_bayar' => 'Juru Bayar',
-        'admin_market' => 'Admin Toko',
-        'kepala_unit' => 'Kanit',
-        'ketua_primkop' => 'Ketua Primkop',
-    ];
-
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()->whereIn('role', User::STAFF_ACCOUNT_ROLES)->with('loanUnit');
@@ -67,10 +60,10 @@ class AkunPetugasResource extends AdminResource
             TextInput::make('name')->label('Nama')->required()->maxLength(255),
             TextInput::make('nip')->label('Username')->required()->maxLength(255)
                 ->unique(ignoreRecord: true)->validationMessages(['unique' => 'Username sudah digunakan.']),
-            Select::make('role')->label('Peran')->options(self::ROLE_LABELS)->required()->live(),
-            Select::make('unit_pinjaman_id')->label('Unit pinjaman')
+            Select::make('role')->label('Peran')->options(User::STAFF_ROLE_LABELS)->required()->live(),
+            Select::make('unit_pinjaman_id')->label('Unit')
                 ->options(fn (): array => PinjamanJenis::query()->whereIn('kode', PinjamanJenis::KODE)->orderBy('nama')->get()
-                    ->mapWithKeys(fn (PinjamanJenis $unit): array => [$unit->id => $unit->kanitTitle()])->all())
+                    ->mapWithKeys(fn (PinjamanJenis $unit): array => [$unit->id => $unit->unitLabel()])->all())
                 ->visible(fn (Get $get): bool => $get('role') === 'kepala_unit')->required(),
         ]);
     }
@@ -91,15 +84,14 @@ class AkunPetugasResource extends AdminResource
         return $table->columns([
             TextColumn::make('name')->label('Nama')->searchable()->sortable(),
             TextColumn::make('nip')->label('Username')->searchable(),
-            TextColumn::make('role')->label('Peran')->badge()->formatStateUsing(fn (string $state, User $record): string => $state === 'kepala_unit'
-                ? ($record->loanUnit?->kanitTitle() ?? self::ROLE_LABELS[$state])
-                : self::ROLE_LABELS[$state]),
-            TextColumn::make('loanUnit.nama')->label('Unit')->placeholder('—'),
+            TextColumn::make('role')->label('Peran')->badge()->formatStateUsing(fn (string $state): string => User::STAFF_ROLE_LABELS[$state]),
+            TextColumn::make('loanUnit.nama')->label('Unit')->placeholder('—')
+                ->formatStateUsing(fn (User $record): ?string => $record->loanUnit?->unitLabel()),
             TextColumn::make('status_akun')->label('Status')->badge()
                 ->state(fn (User $record): string => ($record->isLoanOfficer() || $record->isMarketAdmin()) ? 'Aktif' : 'Nonaktif')
                 ->color(fn (string $state): string => $state === 'Aktif' ? 'success' : 'gray'),
         ])->defaultSort('name')->filters([
-            SelectFilter::make('role')->label('Peran')->options(self::ROLE_LABELS),
+            SelectFilter::make('role')->label('Peran')->options(User::STAFF_ROLE_LABELS),
         ])->recordActions([
             EditAction::make()->label('Ubah')->using(fn (Component $livewire, User $record, array $data): User => static::saveFromAction(
                 $livewire, fn (): User => app(AdminLoanOfficerAccounts::class)->update($record, $data),

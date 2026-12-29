@@ -27,6 +27,13 @@ class User extends Authenticatable implements FilamentUser
 
     public const STAFF_ACCOUNT_ROLES = [...self::LOAN_OFFICER_ROLES, 'admin_market'];
 
+    public const STAFF_ROLE_LABELS = [
+        'juru_bayar' => 'Juru Bayar',
+        'admin_market' => 'Admin Toko',
+        'kepala_unit' => 'Kepala Unit',
+        'ketua_primkop' => 'Ketua Primkop',
+    ];
+
     public const ROLES = ['anggota', 'admin', ...self::STAFF_ACCOUNT_ROLES];
 
     public function isMarketAdmin(): bool

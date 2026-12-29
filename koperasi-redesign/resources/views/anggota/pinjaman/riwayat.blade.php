@@ -22,18 +22,24 @@
                 <x-anggota.info-box>{{ session('status') }}</x-anggota.info-box>
             @endif
 
+            @php
+                $historyColumns = array_map(
+                    fn (array $column) => $column['key'] === 'date' ? $column + ['date_format' => 'd M Y'] : $column,
+                    $columns,
+                );
+            @endphp
             @fragment('loan-history')
             <x-anggota.data-table
                 realtime-region="loan-history"
                 table-id="loan-history-table"
                 caption="Riwayat pinjaman anggota"
                 title="Riwayat Pinjaman"
-                :columns="$columns"
+                :columns="$historyColumns"
                 :rows="$rows"
                 :paginator="$paginator"
                 empty-text="Belum ada riwayat pinjaman."
                 table-class="loan-history-table"
-                :container-min-width="1000"
+                :container-min-width="840"
                 stack-layout="loan-history"
                 stack-mobile
             />

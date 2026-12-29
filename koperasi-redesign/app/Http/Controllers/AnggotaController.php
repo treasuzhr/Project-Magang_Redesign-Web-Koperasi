@@ -587,7 +587,7 @@ class AnggotaController extends Controller
         $currency = fn (int $value): string => 'Rp '.number_format($value, 0, ',', '.');
 
         return view('anggota.pinjaman.ajukan', [
-            'loanTypes' => $kinds->map(fn (PinjamanJenis $kind): array => ['value' => $kind->kode, 'label' => $kind->nama])->all(),
+            'loanTypes' => $kinds->map(fn (PinjamanJenis $kind): array => ['value' => $kind->kode, 'label' => $kind->unitLabel()])->all(),
             'loanKindData' => $kinds->keyBy('kode')->map(fn (PinjamanJenis $kind): array => [
                 'bunga_persen_per_bulan' => $kind->bunga_persen_per_bulan, 'plafon_maks' => $kind->plafon_maks,
                 'tenor_maks' => $kind->tenor_maks, 'butuh_dokumen_akad' => $kind->requiresAkadDocument(),

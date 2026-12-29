@@ -61,10 +61,10 @@ class MemberLoanDatabaseTest extends TestCase
         $this->assertSame('2025-01-16', $response->viewData('rows')[0]['date']);
         parse_str(parse_url($paginator->nextPageUrl(), PHP_URL_QUERY), $query);
         $this->assertSame(['status' => 'berjalan', 'jenis' => 'usipa', 'per_page' => '10', 'page' => '3'], $query);
-        $response->assertSee('name="status" value="berjalan"', false)->assertSee('Unit Simpan Pinjam')->assertDontSee('data-member-table=', false);
+        $response->assertSee('name="status" value="berjalan"', false)->assertSee('Unit Simpan Pinjam Anggota')->assertDontSee('data-member-table=', false);
         $active = $this->get('/anggota/pinjaman?per_page=25')->assertOk()->assertDontSee('Ditolak');
         $this->assertCount(25, $active->viewData('activeLoans'));
-        $rejected = $this->get('/anggota/pinjaman/riwayat?jenis=toko&status=ditolak')->assertOk()->assertSee('Toko')->assertSee('Ditolak');
+        $rejected = $this->get('/anggota/pinjaman/riwayat?jenis=toko&status=ditolak')->assertOk()->assertSee('Unit Toko')->assertSee('Ditolak');
         $this->assertMatchesRegularExpression('/<span[^>]+class="[^\"]*member-loan-status--rejected[^\"]*"[^>]*>Ditolak<\/span>/', $rejected->getContent());
         $this->getJson('/anggota/pinjaman/riwayat?jenis=usp')->assertUnprocessable();
         $this->getJson('/anggota/pinjaman/riwayat?status=unknown')->assertUnprocessable();
@@ -86,13 +86,14 @@ class MemberLoanDatabaseTest extends TestCase
         $this->travelTo(now()->setDate(2025, 5, 15)->startOfDay());
         $member = $this->member();
         $loan = $this->loan($member, 'berjalan', 'usipa_khusus', ['metode_bayar' => 'tunjangan_kinerja']);
-        $this->installment($loan, 3, '2025-05-01');
+        $this->installment($loan, 3, '2025-05-15');
         $this->installment($loan, 1, '2025-03-15', 'lunas');
         $this->installment($loan, 4, '2025-06-15');
-        $this->installment($loan, 2, '2025-04-15');
+        $this->installment($loan, 2, '2025-05-14');
         $before = $loan->angsurans()->orderBy('id')->get()->toArray();
         $response = $this->actingAs($member->user)->get('/anggota/pinjaman/'.$loan->id)->assertOk()
-            ->assertSee('USP Khusus')->assertSee('Tunjangan Kinerja')->assertSee('Dokumen akad belum tersedia.')
+            ->assertSee('Unit Simpan Pinjam Khusus')->assertSee('Tunjangan Kinerja')->assertSee('Dokumen akad belum tersedia.')
+            ->assertSee('Pokok angsuran berikutnya')->assertSee('Jasa angsuran berikutnya')->assertSee('Total angsuran berikutnya')
             ->assertSee('Rp 900.000')->assertSee('Rp 110.000')->assertSee('Tunggak');
         $data = $response->viewData('loan');
         $this->assertSame(110000, $data['paid_total']);
@@ -100,8 +101,9 @@ class MemberLoanDatabaseTest extends TestCase
         $this->assertSame(3, $data['remaining_installments']);
         $this->assertSame(1, $data['overdue_count']);
         $this->assertSame([1, 2, 3, 4], array_column($data['schedule'], 'number'));
-        $this->assertSame(['Lunas', 'Tunggak', 'Belum', 'Belum'], array_column($data['schedule'], 'status'));
-        $this->assertSame(['Maret 2025', 'April 2025', 'Mei 2025', 'Juni 2025'], array_column($data['schedule'], 'period'));
+        $this->assertSame('Berjalan', $data['status']);
+        $this->assertSame(['Terbayar', 'Tunggak', 'Belum dibayar', 'Belum dibayar'], array_column($data['schedule'], 'status'));
+        $this->assertSame(['Maret 2025', 'Mei 2025', 'Mei 2025', 'Juni 2025'], array_column($data['schedule'], 'period'));
         $this->assertSame([100000], array_values(array_unique(array_column($data['schedule'], 'principal'))));
         $this->assertSame([10000], array_values(array_unique(array_column($data['schedule'], 'interest'))));
         $this->assertSame('-', $data['schedule'][1]['paid_date']);
@@ -115,7 +117,7 @@ class MemberLoanDatabaseTest extends TestCase
         $member = $this->member();
         $this->actingAs($member->user);
         foreach ([
-            'diajukan' => 'Menunggu cek berkas Kanit',
+            'diajukan' => 'Menunggu pemeriksaan berkas',
             Pinjaman::PENDING_REJECTION => 'Menunggu konfirmasi Kanit',
             'ditolak' => 'Ditolak',
             'disetujui' => 'Menunggu pencairan',

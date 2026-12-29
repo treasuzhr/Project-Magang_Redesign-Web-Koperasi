@@ -47,7 +47,7 @@ Route::get('/', function (DatabaseProductSource $source, SiteContent $content, P
         'aboutImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['about_image']),
         'heroImages' => $heroImages,
     ]);
-})->name('home');
+})->middleware(PreventPrivatePageCaching::class)->name('home');
 
 Route::get('/berita', function () use ($newsArticles) {
     $filters = request()->validate(['page' => ['nullable', 'integer', 'min:1']]);
@@ -61,7 +61,7 @@ Route::get('/berita', function () use ($newsArticles) {
         'featured' => $allArticles->first(),
         'articles' => $articles,
     ]);
-})->name('news.index');
+})->middleware(PreventPrivatePageCaching::class)->name('news.index');
 
 Route::get('/berita/{slug}', function (string $slug) use ($newsArticles) {
     $articles = $newsArticles();
@@ -74,7 +74,7 @@ Route::get('/berita/{slug}', function (string $slug) use ($newsArticles) {
     $related = $articles->where('slug', '!=', $slug)->take(2)->values();
 
     return view('news.show', compact('article', 'related'));
-})->name('news.show');
+})->middleware(PreventPrivatePageCaching::class)->name('news.show');
 
 Route::get('/tentang-kami', function (SiteContent $content) {
     $people = Pengurus::query()->where('aktif', true)->with('atasan')->orderBy('urutan')->orderBy('id')->get();
@@ -85,20 +85,21 @@ Route::get('/tentang-kami', function (SiteContent $content) {
         'siteContent' => $siteContent,
         'aboutImageUrl' => app(PublicImageUrl::class)->resolve($siteContent['about_image']),
     ]);
-})->name('about');
+})->middleware(PreventPrivatePageCaching::class)->name('about');
 
 Route::redirect('/tentang', '/tentang-kami');
 
-Route::get('/kontak', fn (SiteContent $content) => view('contact.index', ['siteContent' => $content->current()]))->name('contact');
+Route::get('/kontak', fn (SiteContent $content) => view('contact.index', ['siteContent' => $content->current()]))
+    ->middleware(PreventPrivatePageCaching::class)->name('contact');
 
-Route::get('/produk', [ProductController::class, 'index'])->name('products.index');
-Route::get('/produk/{product}', [ProductController::class, 'show'])->name('products.show');
+Route::get('/produk', [ProductController::class, 'index'])->middleware(PreventPrivatePageCaching::class)->name('products.index');
+Route::get('/produk/{product}', [ProductController::class, 'show'])->middleware(PreventPrivatePageCaching::class)->name('products.show');
 
-Route::get('/login', [AuthController::class, 'create'])->name('login');
+Route::get('/login', [AuthController::class, 'create'])->middleware(PreventPrivatePageCaching::class)->name('login');
 Route::post('/login', [AuthController::class, 'store'])->name('login.submit');
 Route::get('/login/captcha', LoginCaptchaController::class)
     ->middleware('throttle:60,1')->name('login.captcha');
-Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
+Route::post('/logout', [AuthController::class, 'destroy'])->middleware(PreventPrivatePageCaching::class)->name('logout');
 
 Route::middleware([PreventPrivatePageCaching::class, 'auth'])->group(function () {
     Route::get('/ganti-password', [PasswordController::class, 'edit'])->name('password.edit');
@@ -161,9 +162,11 @@ Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:anggota'])->g
 
 });
 
-Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
+Route::middleware([PreventPrivatePageCaching::class, 'auth', 'role:anggota'])->group(function () {
+    Route::get('/keranjang', [CartController::class, 'index'])->name('cart.index');
+    Route::get('/keranjang/produk', [CartController::class, 'products'])->middleware('throttle:120,1')->name('cart.products');
+});
 Route::post('/keranjang/tambah', [CartController::class, 'addForGuest'])->middleware('throttle:30,1')->name('cart.add-for-guest');
-Route::get('/keranjang/produk', [CartController::class, 'products'])->middleware('throttle:120,1')->name('cart.products');
 Route::get('/checkout', [CartController::class, 'showCheckout'])->middleware(PreventPrivatePageCaching::class)->name('checkout.show');
 Route::post('/checkout', [CartController::class, 'store'])
     ->middleware([PreventPrivatePageCaching::class, 'auth', 'role:anggota', 'throttle:checkout'])->block(10, 10)->name('checkout.store');

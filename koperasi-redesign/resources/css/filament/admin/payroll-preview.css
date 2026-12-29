@@ -21,13 +21,20 @@
     padding: .65rem clamp(1rem, 3vw, 2rem);
 }
 
+.primkop-payroll-brand {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .primkop-payroll-brand .primkop-admin-brand {
     color: #284c39;
+    white-space: normal;
 }
 
 .primkop-payroll-brand .primkop-admin-brand img {
     width: 2.25rem;
     height: 2.25rem;
+    flex: none;
 }
 
 .primkop-payroll-nav .fi-user-menu-trigger {
@@ -69,10 +76,6 @@
 
 .fi-body:has(.primkop-payroll-topbar) :is(.fi-btn, .fi-input-wrp) {
     border-radius: 999px;
-}
-
-.fi-body:has(.primkop-payroll-topbar) .fi-ta-table > thead {
-    background: #f0f5e9;
 }
 
 .fi-body:has(.primkop-payroll-topbar) .primkop-tab.is-active {

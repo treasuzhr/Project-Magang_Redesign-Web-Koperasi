@@ -51,11 +51,9 @@ class PasswordController extends Controller
         $request->session()->regenerate();
         RateLimiter::clear($key);
 
-        if ($user->role === 'anggota' && $request->session()->pull('checkout.return_to_cart', false)) {
-            return redirect()->route('cart.index')->with('status', 'Password berhasil diubah.');
-        }
+        $request->session()->forget(['url.intended', 'checkout.return_to_cart']);
 
-        return redirect()->to(AuthController::pullIntendedPath($request) ?? route(AuthController::dashboardRoute($user)))
+        return redirect()->route(AuthController::dashboardRoute($user))
             ->with('status', 'Password berhasil diubah.');
     }
 }

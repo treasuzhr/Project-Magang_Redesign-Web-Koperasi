@@ -8,6 +8,7 @@ use App\Filament\Support\ExportActions;
 use App\LoanAkadTemplate;
 use App\LoanWorkflow;
 use App\Models\Pinjaman;
+use App\Models\PinjamanJenis;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -32,7 +33,7 @@ class ListPinjamans extends ListRecords
     {
         return auth()->user()?->isLoanOfficer()
             ? view('filament.admin.payroll-page-header', auth()->user()->role === 'ketua_primkop'
-                ? ['title' => 'Persetujuan', 'accent' => 'USIPA Khusus']
+                ? ['title' => 'Persetujuan', 'accent' => PinjamanJenis::UNIT_LABELS[PinjamanJenis::USP_KHUSUS]]
                 : ['title' => 'Daftar', 'accent' => 'pinjaman'])
             : parent::getHeader();
     }
@@ -46,7 +47,7 @@ class ListPinjamans extends ListRecords
                 ->color('gray')
                 ->visible(fn (): bool => auth()->user()?->role === 'admin')
                 ->modalHeading('Template akad murabahah')
-                ->modalDescription(fn (): string => 'Anggota mengunduh template ini saat mengajukan pinjaman USP Khusus. '.(app(LoanAkadTemplate::class)->activePath() === null
+                ->modalDescription(fn (): string => 'Anggota mengunduh template ini saat mengajukan pinjaman '.PinjamanJenis::UNIT_LABELS[PinjamanJenis::USP_KHUSUS].'. '.(app(LoanAkadTemplate::class)->activePath() === null
                     ? 'Belum ada template.'
                     : 'Template tersedia. Simpan file baru untuk menggantinya.'))
                 ->modalSubmitActionLabel('Simpan template')
@@ -70,7 +71,9 @@ class ListPinjamans extends ListRecords
                 $range = $livewire->getTableFilterState('tanggal_pengajuan') ?? [];
 
                 return [
-                    'status' => in_array($livewire->activeTab, Pinjaman::STATUSES, true) ? $livewire->activeTab : null,
+                    'status' => in_array($livewire->activeTab, ['berjalan', 'lunas', 'ditolak'], true) ? $livewire->activeTab : null,
+                    'dalam_proses' => $livewire->activeTab === 'diajukan' ? 1 : null,
+                    'tahap' => $livewire->getTableFilterState('status')['value'] ?? null,
                     'jenis' => $livewire->getTableFilterState('pinjaman_jenis_id')['value'] ?? null,
                     'dari' => $range['dari'] ?? null,
                     'sampai' => $range['sampai'] ?? null,
@@ -92,47 +95,44 @@ class ListPinjamans extends ListRecords
 
     public function getTabs(): array
     {
-        if (auth()->user()?->role === 'ketua_primkop') {
-            $pendingApproval = fn (Builder $query): Builder => LoanWorkflow::waitingFor($query, 'ketua_primkop');
-
-            return [
-                'menunggu_ketua' => Tab::make('Menunggu persetujuan')
-                    ->icon(Heroicon::OutlinedClipboardDocumentCheck)
-                    ->badge($pendingApproval(PinjamanResource::getEloquentQuery())->count())
-                    ->badgeColor('warning')
-                    ->modifyQueryUsing($pendingApproval),
-                'semua' => Tab::make('Semua USIPA Khusus')->icon(Heroicon::OutlinedQueueList),
-            ];
-        }
-
+        $role = auth()->user()?->role;
         $counts = PinjamanResource::getEloquentQuery()->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status')->all();
-        $tabs = [];
-        if (auth()->user()?->role === 'juru_bayar') {
-            $pendingReview = fn (Builder $query): Builder => LoanWorkflow::waitingFor($query, 'juru_bayar');
-            $tabs['perlu_diperiksa'] = Tab::make('Perlu diperiksa')
-                ->icon(Heroicon::OutlinedClipboardDocumentCheck)
-                ->badge($pendingReview(PinjamanResource::getEloquentQuery())->count())
+        $tab = fn (string $status, Heroicon $icon): Tab => Tab::make(LoanWorkflow::PANEL_LABELS[$status])
+            ->icon($icon)->badge($counts[$status] ?? 0)->badgeColor(LoanWorkflow::panelColor($status))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', $status));
+        $history = [
+            'diajukan' => Tab::make('Dalam proses')->icon(Heroicon::OutlinedDocumentText)
+                ->badge(array_sum(array_intersect_key($counts, array_flip(LoanWorkflow::IN_PROCESS_STATUSES))))
                 ->badgeColor('warning')
-                ->modifyQueryUsing($pendingReview);
-        }
-
-        if (auth()->user()?->role === 'kepala_unit') {
-            $check = fn (Builder $query): Builder => LoanWorkflow::waitingFor($query, 'kepala_unit');
-            $tabs['perlu_cek_berkas'] = Tab::make('Cek berkas')
-                ->badge($check(PinjamanResource::getEloquentQuery())->count())->badgeColor('warning')->modifyQueryUsing($check);
-        }
-
-        $rejectionTab = Tab::make('Menunggu penolakan Kanit')
-            ->badge($counts[Pinjaman::PENDING_REJECTION] ?? 0)->badgeColor('warning')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', Pinjaman::PENDING_REJECTION));
-
-        return $tabs + ['diajukan' => Tab::make('Perlu diproses')->icon(Heroicon::OutlinedDocumentText)->badge($counts['diajukan'] ?? 0)->badgeColor('warning')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'diajukan')),
-            Pinjaman::PENDING_REJECTION => $rejectionTab,
-            'disetujui' => Tab::make('Siap dicairkan')->icon(Heroicon::OutlinedBanknotes)->badge($counts['disetujui'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'disetujui')),
-            'berjalan' => Tab::make('Berjalan')->icon(Heroicon::OutlinedArrowPath)->badge($counts['berjalan'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'berjalan')),
-            'lunas' => Tab::make('Lunas')->icon(Heroicon::OutlinedCheckCircle)->badge($counts['lunas'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'lunas')),
-            'ditolak' => Tab::make('Ditolak')->icon(Heroicon::OutlinedXCircle)->badge($counts['ditolak'] ?? 0)->badgeColor('gray')->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'ditolak')),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereIn('status', LoanWorkflow::IN_PROCESS_STATUSES)),
+            'berjalan' => $tab('berjalan', Heroicon::OutlinedArrowPath),
+            'lunas' => $tab('lunas', Heroicon::OutlinedCheckCircle),
+            'ditolak' => $tab('ditolak', Heroicon::OutlinedXCircle),
             'semua' => Tab::make('Semua')->icon(Heroicon::OutlinedQueueList)->badge(array_sum($counts)),
         ];
+
+        $queueTab = match ($role) {
+            'kepala_unit' => 'perlu_cek_berkas',
+            'juru_bayar' => 'perlu_diperiksa',
+            'ketua_primkop' => 'menunggu_ketua',
+            default => null,
+        };
+        if ($queueTab === null) {
+            return $history;
+        }
+
+        $waiting = fn (Builder $query): Builder => $query->where(function (Builder $queue) use ($role): void {
+            $queue->where(fn (Builder $stage): Builder => LoanWorkflow::waitingFor($stage, $role));
+            if ($role === 'kepala_unit') {
+                $queue->orWhereIn('status', [Pinjaman::PENDING_REJECTION, 'disetujui']);
+            }
+        });
+
+        return [
+            $queueTab => Tab::make('Perlu tindakan saya')
+                ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                ->badge($waiting(PinjamanResource::getEloquentQuery())->count())->badgeColor('warning')
+                ->modifyQueryUsing($waiting),
+        ] + $history;
     }
 }

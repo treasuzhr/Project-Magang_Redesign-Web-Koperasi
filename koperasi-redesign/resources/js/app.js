@@ -1,6 +1,7 @@
 import './landing/count-up.js';
 import './landing/hero-slider.js';
 import { initCartBadge } from './modules/cart-badge.js';
+import { initCartSession } from './modules/cart-store.js';
 import './landing/about-effects.js';
 import './landing/ambient-effects.js';
 import './landing/category-showcase.js';
@@ -16,6 +17,7 @@ import './modules/shu-chart.js';
 import './modules/member-password.js';
 import './modules/member-avatar.js';
 
+initCartSession();
 initMotion();
 
 const menuToggle = document.querySelector('.menu-toggle');

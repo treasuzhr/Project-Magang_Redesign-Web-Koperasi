@@ -119,6 +119,7 @@ class MemberDashboardTest extends TestCase
 
     public function test_loan_summary_and_active_loan_details_use_paid_principal_and_unpaid_installments(): void
     {
+        $this->travelTo(now()->setDate(2025, 3, 15)->startOfDay());
         $member = $this->member();
         $active = $this->loan($member, 'berjalan', 1000000, 'ACTIVE');
         foreach (['lunas', 'tunggak', 'belum'] as $index => $status) {
@@ -141,6 +142,7 @@ class MemberDashboardTest extends TestCase
         $this->assertSame(['number' => 2, 'due_date' => '2025-02-15', 'amount' => 210000], $detail['next_installment']);
         $response = $this->actingAs($member->user)->get('/anggota')->assertOk();
         $this->assertSame([800000, 1800000, 250000], array_column($response->viewData('stats')['pinjaman'], 'amount'));
+        $this->travelBack();
     }
 
     public function test_empty_dashboard_has_zero_balances_and_queries_no_absent_blocks(): void

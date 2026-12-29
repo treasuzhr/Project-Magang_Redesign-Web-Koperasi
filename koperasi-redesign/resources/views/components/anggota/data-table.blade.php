@@ -218,7 +218,7 @@
         @endif
     @endif
     <div class="member-table-wrap{{ $stackMobile ? ' member-form-table-wrap' : '' }}">
-        <table @class(['member-table', 'member-table--stack-mobile' => $stackMobile, 'member-table--container-responsive' => $containerMinWidth !== null, $tableClass])>
+        <table @class(['member-table', 'member-table--compact', 'member-table--stack-mobile' => $stackMobile, 'member-table--container-responsive' => $containerMinWidth !== null, $tableClass])>
             <caption class="member-sr-only">{{ $caption }}</caption>
             <thead>
                 <tr>
@@ -238,7 +238,8 @@
                             <td
                                 @class([
                                     'member-table__'.$align,
-                                    '@[1000px]/member-table:whitespace-nowrap' => $containerMinWidth !== null && ! empty($column['nowrap']),
+                                    'member-table__nowrap' => ! empty($column['nowrap']) || ! empty($row['nowrap'][$key]) || in_array($column['format'] ?? null, ['badge', 'currency', 'date'], true),
+                                    'member-table__numeric' => ! empty($row['numeric'][$key]),
                                 ])
                                 data-column="{{ $key }}"
                                 @if ($stackMobile || $containerMinWidth !== null) data-label="{{ $column['label'] }}" @endif
@@ -269,7 +270,7 @@
                                             @else
                                                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 15.5 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                                             @endif
-                                            <span @class(['@[1000px]/member-table:hidden' => ! empty($column['compact_action'])])>{{ $column['action_label'] ?? 'Lihat detail' }}</span>
+                                            <span>{{ $column['action_label'] ?? 'Lihat detail' }}</span>
                                         </a>
                                     @elseif (! empty($row['action_text']))
                                         <span>{{ $row['action_text'] }}</span>
@@ -287,9 +288,11 @@
                                         <x-anggota.badge>{{ $row[$key] }}</x-anggota.badge>
                                     @endisset
                                 @elseif (($column['format'] ?? null) === 'date')
-                                    {{ \Illuminate\Support\Carbon::parse($row[$key])->locale('id')->translatedFormat('j F Y') }}
+                                    {{ \Illuminate\Support\Carbon::parse($row[$key])->locale('id')->translatedFormat($column['date_format'] ?? 'j F Y') }}
                                 @elseif ($key === 'nip')
                                     <x-anggota.masked-id :value="$row[$key]" />
+                                @elseif ($key === 'application_number' || ! empty($column['identifier']) || ! empty($row['identifier'][$key]))
+                                    <span class="member-table__code" title="{{ $row[$key] }}">{{ $row[$key] }}</span>
                                 @else
                                     {{ $row[$key] }}{{ $column['suffix'] ?? '' }}
                                 @endif

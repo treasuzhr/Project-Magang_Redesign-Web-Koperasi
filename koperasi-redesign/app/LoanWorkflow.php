@@ -9,6 +9,51 @@ use Illuminate\Database\Eloquent\Builder;
 
 class LoanWorkflow
 {
+    public const IN_PROCESS_STATUSES = ['diajukan', Pinjaman::PENDING_REJECTION, 'disetujui'];
+
+    public const PANEL_LABELS = [
+        'kepala_unit' => 'Menunggu pemeriksaan pengajuan',
+        'juru_bayar' => 'Menunggu validasi gaji',
+        'ketua_primkop' => 'Menunggu persetujuan Ketua',
+        'diajukan' => 'Dalam pengajuan',
+        Pinjaman::PENDING_REJECTION => 'Menunggu penetapan penolakan',
+        'disetujui' => 'Menunggu pencairan',
+        'berjalan' => 'Berjalan',
+        'lunas' => 'Lunas',
+        'ditolak' => 'Ditolak',
+    ];
+
+    public static function panelStatusOptions(): array
+    {
+        return array_diff_key(self::PANEL_LABELS, ['diajukan' => true]);
+    }
+
+    public static function filterPanelStatus(Builder $query, string $status): Builder
+    {
+        return in_array($status, User::LOAN_OFFICER_ROLES, true)
+            ? self::waitingFor($query, $status)
+            : $query->where('status', $status);
+    }
+
+    public static function panelLabel(Pinjaman $loan): string
+    {
+        if ($loan->status === Pinjaman::PENDING_REJECTION && in_array($loan->rejected_by, ['juru_bayar', 'ketua_primkop'], true)) {
+            return 'Penolakan dari '.($loan->rejected_by === 'juru_bayar' ? User::STAFF_ROLE_LABELS['juru_bayar'] : 'Ketua');
+        }
+
+        return self::PANEL_LABELS[self::stage($loan) ?? $loan->status];
+    }
+
+    public static function panelColor(string $status): string
+    {
+        return match ($status) {
+            'diajukan', Pinjaman::PENDING_REJECTION, 'disetujui' => 'warning',
+            'berjalan' => 'success',
+            'ditolak' => 'danger',
+            default => 'gray',
+        };
+    }
+
     public static function canAccess(?User $user): bool
     {
         return $user?->role === 'admin' || ($user?->isLoanOfficer() ?? false);
@@ -86,8 +131,8 @@ class LoanWorkflow
     public static function label(Pinjaman $loan): string
     {
         return match (self::stage($loan)) {
-            'juru_bayar' => 'Menunggu cek gaji Juru Bayar',
-            'kepala_unit' => 'Menunggu cek berkas Kanit',
+            'juru_bayar' => 'Menunggu pemeriksaan penghasilan',
+            'kepala_unit' => 'Menunggu pemeriksaan berkas',
             'ketua_primkop' => 'Menunggu persetujuan Ketua',
             default => match ($loan->status) {
                 Pinjaman::PENDING_REJECTION => 'Menunggu konfirmasi Kanit',

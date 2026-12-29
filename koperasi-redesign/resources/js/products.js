@@ -1,4 +1,4 @@
-import { readCart, saveCart, subscribeCart, MAX_QUANTITY } from './modules/cart-store.js';
+import { canUseCart, readCart, saveCart, subscribeCart, MAX_QUANTITY } from './modules/cart-store.js';
 
 function initProductCatalog() {
     const page = document.querySelector('[data-product-catalog], [data-product-detail]');
@@ -342,9 +342,11 @@ function initProductCatalog() {
         const product = cart.get(id) || { qty: 0 };
         const change = control.hasAttribute('data-add-product') ? 1 : Number(control.dataset.changeQuantity);
         if (change > 0 && (cart.get(id)?.qty || 0) >= Number(card.dataset.productStock)) return;
-        if (page.dataset.authenticated !== 'true' && change > 0) {
-            event.preventDefault();
-            submitGuestAdd(id, change);
+        if (!canUseCart()) {
+            if (page.dataset.authenticated !== 'true' && change > 0) {
+                event.preventDefault();
+                submitGuestAdd(id, change);
+            }
             return;
         }
         product.qty = Math.max(0, Math.min(MAX_QUANTITY, product.qty + change));

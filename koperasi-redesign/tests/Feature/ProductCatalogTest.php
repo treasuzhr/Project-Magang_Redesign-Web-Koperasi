@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Anggota;
 use App\Models\Kategori;
 use App\Models\Produk;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -27,12 +29,18 @@ class ProductCatalogTest extends TestCase
 
     public function test_public_footers_link_directly_to_the_product_catalog(): void
     {
-        foreach (['home', 'about', 'products.index', 'news.index', 'contact', 'cart.index'] as $route) {
+        foreach (['home', 'about', 'products.index', 'news.index', 'contact'] as $route) {
             $this->get(route($route))->assertOk()
                 ->assertSee('<footer class="site-footer"', false)
                 ->assertSee('<a href="'.route('products.index').'">Produk</a>', false)
                 ->assertDontSee('Kategori Produk');
         }
+
+        $member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
+        $this->actingAs($member->user)->get(route('cart.index'))->assertOk()
+            ->assertSee('<footer class="site-footer"', false)
+            ->assertSee('<a href="'.route('products.index').'">Produk</a>', false)
+            ->assertDontSee('Kategori Produk');
     }
 
     public function test_categories_use_database_names_counts_and_numeric_product_ids(): void

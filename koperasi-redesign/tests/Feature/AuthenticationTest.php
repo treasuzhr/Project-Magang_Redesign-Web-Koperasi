@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -59,19 +60,19 @@ class AuthenticationTest extends TestCase
         $destination = route('anggota.pinjaman.ajukan');
         $this->get($destination)->assertRedirect('/login')->assertSessionHas('url.intended', $destination);
         $this->get('/login')->assertOk()->assertSeeHtml('<label for="memberId">Username</label>');
-        $this->login($this->member())->assertRedirect($destination)->assertSessionMissing('url.intended');
+        $this->login($this->member())->assertRedirect('/anggota')->assertSessionMissing('url.intended');
         $this->get($destination)->assertOk();
     }
 
-    public function test_intended_member_page_keeps_its_query_through_a_required_password_change(): void
+    public function test_required_password_change_comes_first_and_then_returns_to_member_dashboard(): void
     {
         $destination = route('anggota.pesanan.index', ['status' => 'selesai']);
         $this->get($destination)->assertRedirect('/login')->assertSessionHas('url.intended', $destination);
         $this->login($this->member(['must_change_password' => true]))
-            ->assertRedirect('/ganti-password')->assertSessionHas('url.intended', $destination);
+            ->assertRedirect('/ganti-password')->assertSessionMissing('url.intended');
         $this->get('/ganti-password')->assertOk();
         $this->post('/ganti-password', ['password' => 'AkunBaruTes123', 'password_confirmation' => 'AkunBaruTes123'])
-            ->assertRedirect($destination)->assertSessionMissing('url.intended');
+            ->assertRedirect('/anggota')->assertSessionMissing('url.intended');
         $this->get($destination)->assertOk();
     }
 
@@ -105,6 +106,58 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($admin);
         $this->get('/admin')->assertOk()->assertSee('Dashboard Admin')->assertSee('Keluar');
         $this->get('/login')->assertRedirect('/admin');
+    }
+
+    public static function loginDestinations(): array
+    {
+        return [
+            'Anggota' => ['anggota', '/admin/akun-petugas', '/logout', '/', '/anggota', null],
+            'Admin Sistem' => ['admin', '/anggota/pinjaman', '/admin/logout', '/login', '/admin', null],
+            'Admin Toko' => ['admin_market', '/admin/akun-petugas', '/admin/logout', '/login', '/admin', 'filament.admin.pages.monitoring-mart'],
+            'Juru Bayar' => ['juru_bayar', '/admin/akun-petugas', '/admin/logout', '/login', '/admin', 'filament.admin.resources.pinjaman.index'],
+            'Kepala Unit' => ['kepala_unit', '/admin/akun-petugas', '/admin/logout', '/login', '/admin', 'filament.admin.resources.pinjaman.index'],
+            'Ketua Primkop' => ['ketua_primkop', '/admin/akun-petugas', '/admin/logout', '/login', '/admin', 'filament.admin.pages.monitoring-ketua'],
+        ];
+    }
+
+    #[DataProvider('loginDestinations')]
+    public function test_login_after_forbidden_page_and_logout_uses_the_role_dashboard(
+        string $role,
+        string $forbidden,
+        string $logout,
+        string $logoutDestination,
+        string $dashboard,
+        ?string $workspace,
+    ): void {
+        $user = match ($role) {
+            'anggota' => $this->member(),
+            'kepala_unit' => $this->loanUnitHead(),
+            default => $this->loanOfficer($role),
+        };
+
+        $this->actingAs($user)->withSession(['url.intended' => url($forbidden)])
+            ->get($forbidden)->assertForbidden()->assertSessionMissing('url.intended');
+
+        $this->withSession([
+            '_token' => 'logout-test-token',
+            'url.intended' => url($forbidden),
+            'checkout.return_to_cart' => true,
+            '_previous.url' => url($forbidden),
+        ])->post($logout)->assertRedirect($logoutDestination)
+            ->assertSessionMissing('url.intended')->assertSessionMissing('checkout.return_to_cart')
+            ->assertSessionMissing('_previous.url');
+        $this->assertGuest();
+        $this->assertNotSame('logout-test-token', session()->token());
+
+        $this->get($forbidden)->assertRedirect('/login')->assertSessionHas('url.intended', url($forbidden));
+        $this->login($user)->assertRedirect($dashboard)->assertSessionMissing('url.intended');
+        $this->assertAuthenticatedAs($user);
+        if ($workspace === null) {
+            $this->get($dashboard)->assertOk();
+        } else {
+            $this->get($dashboard)->assertRedirect(route($workspace));
+            $this->get(route($workspace))->assertOk();
+        }
     }
 
     public function test_authenticated_pages_send_no_store_without_changing_public_cache_headers(): void
@@ -196,7 +249,7 @@ class AuthenticationTest extends TestCase
         }
     }
 
-    public function test_loan_staff_password_change_uses_the_staff_layout_and_returns_to_loans(): void
+    public function test_loan_staff_password_change_uses_the_staff_layout_and_panel_entry(): void
     {
         $staff = $this->loanOfficer('juru_bayar');
         $staff->update(['must_change_password' => true]);
@@ -207,7 +260,8 @@ class AuthenticationTest extends TestCase
             ->assertSee('Anda wajib mengganti password');
         $this->post('/ganti-password', [
             'password' => 'NewPassword123!', 'password_confirmation' => 'NewPassword123!',
-        ])->assertRedirect('/admin/pinjaman');
+        ])->assertRedirect('/admin');
+        $this->get('/admin')->assertRedirect('/admin/pinjaman');
         $this->assertFalse($staff->refresh()->must_change_password);
         $this->get('/admin/pinjaman')->assertOk();
     }

@@ -38,11 +38,11 @@ class MemberLoansTest extends TestCase
             ->assertSee('<option value="" disabled selected>-- Pilih Jenis Pinjaman --</option>', false)
             ->assertSee('<option value="" disabled selected>-- Pilih Metode Pembayaran --</option>', false)
             ->assertSee('value="toko"', false)
-            ->assertSee('>Toko</option>', false)
+            ->assertSee('>Unit Toko</option>', false)
             ->assertSee('value="usipa"', false)
-            ->assertSee('>Unit Simpan Pinjam</option>', false)
+            ->assertSee('>Unit Simpan Pinjam Anggota</option>', false)
             ->assertSee('value="usipa_khusus"', false)
-            ->assertSee('>USP Khusus</option>', false)
+            ->assertSee('>Unit Simpan Pinjam Khusus</option>', false)
             ->assertSee('-- Pilih Metode Pembayaran --')
             ->assertSee('value="tunjangan_kinerja"', false)
             ->assertSee('>Tunjangan Kinerja</option>', false)
@@ -130,7 +130,7 @@ class MemberLoansTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertSee('<option value="usipa_khusus" selected>USP Khusus</option>', false)
+            ->assertSee('<option value="usipa_khusus" selected>Unit Simpan Pinjam Khusus</option>', false)
             ->assertSee('Pilih metode pembayaran dulu.');
     }
 
@@ -149,9 +149,9 @@ class MemberLoansTest extends TestCase
         $this->get('/anggota/pinjaman/riwayat')
             ->assertOk()
             ->assertSee('loan-history-table', false)
-            ->assertSee('data-table-min-width="1000"', false)
+            ->assertSee('data-table-min-width="840"', false)
             ->assertSee('data-stack-layout="loan-history"', false)
-            ->assertSee('@container member-table (max-width: 999px)', false)
+            ->assertSee('@container member-table (max-width: 839px)', false)
             ->assertSee('grid-template-areas:', false)
             ->assertSee('data-column="term"', false)
             ->assertSee('12 bulan')

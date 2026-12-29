@@ -55,13 +55,6 @@ class EnforceSessionLifetime
                 return response()->json(['message' => 'Sesi Anda berakhir. Silakan masuk kembali.'], 401);
             }
 
-            if ($request->routeIs('login')) {
-                return redirect()->route('login')
-                    ->with('status', 'Sesi Anda berakhir. Silakan masuk kembali.');
-            }
-
-            $request->session()->put('url.intended', $request->getRequestUri());
-
             return redirect()->route('login')
                 ->with('status', 'Sesi Anda berakhir. Silakan masuk kembali.');
         }

@@ -127,22 +127,18 @@ class AdminLoans
     {
         $actor = auth()->user();
         abort_unless(LoanWorkflow::canRecordDisbursement($record, $actor), 403);
-        $today = CarbonImmutable::today('Asia/Jakarta')->toDateString();
+        $today = CarbonImmutable::today(config('filament.admin_timezone'))->toDateString();
         $data = Validator::make(['tanggal_pencairan' => $disbursementDate ?? $today], [
-            'tanggal_pencairan' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
+            'tanggal_pencairan' => ['bail', 'required', 'date_format:Y-m-d'],
         ], [
             'tanggal_pencairan.date_format' => 'Tanggal pencairan tidak valid.',
-            'tanggal_pencairan.before_or_equal' => 'Tanggal pencairan tidak boleh lebih dari hari ini.',
         ])->validate();
 
         DB::transaction(function () use ($record, $data, $actor): void {
             $loan = Pinjaman::query()->lockForUpdate()->findOrFail($record->id);
             abort_unless(LoanWorkflow::canRecordDisbursement($loan, $actor), 403);
             $this->requireStatus($loan, 'disetujui');
-            $disbursedAt = CarbonImmutable::parse($data['tanggal_pencairan']);
-            if ($loan->tanggal_disetujui?->gt($disbursedAt)) {
-                throw ValidationException::withMessages(['tanggal_pencairan' => 'Tanggal pencairan tidak boleh lebih awal dari persetujuan pinjaman.']);
-            }
+            $disbursedAt = CarbonImmutable::parse($data['tanggal_pencairan'], config('filament.admin_timezone'));
 
             $schedule = $this->simulator->schedule($loan->jumlah, $loan->tenor_bulan, $loan->bunga_persen_per_bulan, $disbursedAt);
             $this->recordDisbursementSchedule($loan, $schedule);
@@ -177,82 +173,64 @@ class AdminLoans
     }
 
     public const PAYMENT_TYPES = [
-        'biasa' => 'Angsuran dan jasa biasa',
-        'lunas_sekaligus' => 'Bayar lunas sekaligus',
-        'tenor_maju' => 'Cicil / tenor maju',
+        'biasa' => 'Angsuran bulanan',
+        'lunas_sekaligus' => 'Pelunasan sekaligus',
+        'tenor_maju' => 'Angsuran + tambahan pokok',
     ];
+
+    public function paymentBalance(Pinjaman $loan): int
+    {
+        abort_unless(LoanWorkflow::canRecordPayment($loan, auth()->user()), 403);
+
+        return $this->remainingPrincipal($loan, (int) $loan->angsurans()->where('status', 'lunas')->sum('pokok'));
+    }
+
+    /** @return array<string, mixed> */
+    public function previewPayment(Pinjaman $loan, int $installmentId, string $paidDate, string $paymentType, mixed $extraPrincipal = null): array
+    {
+        abort_unless(LoanWorkflow::canRecordPayment($loan, auth()->user()), 403);
+        $data = $this->validatePayment([$installmentId], $paidDate, $paymentType, $extraPrincipal);
+        $schedule = $loan->angsurans()->orderBy('angsuran_ke')->get();
+
+        return $this->paymentPlan($loan, $schedule, $data);
+    }
 
     /** @param array<int, int|string> $ids */
     public function markPaid(Pinjaman $record, array $ids, string $paidDate, string $paymentType = 'biasa', mixed $extraPrincipal = null): Pinjaman
     {
         $actor = auth()->user();
         abort_unless(LoanWorkflow::canRecordPayment($record, $actor), 403);
-        $today = CarbonImmutable::today(config('filament.admin_timezone'))->toDateString();
-        $data = Validator::make([
-            'ids' => $ids, 'tanggal_bayar' => $paidDate, 'jenis_pembayaran' => $paymentType,
-            'pokok_tambahan' => $extraPrincipal,
-        ], [
-            'ids' => ['required', 'array', 'min:1'], 'ids.*' => ['required', 'integer', 'min:1', 'distinct'],
-            'tanggal_bayar' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
-            'jenis_pembayaran' => ['required', Rule::in(array_keys(self::PAYMENT_TYPES))],
-            'pokok_tambahan' => [$paymentType === 'tenor_maju' ? 'required' : 'prohibited', 'nullable', 'integer', 'min:1'],
-        ])->validate();
+        $data = $this->validatePayment($ids, $paidDate, $paymentType, $extraPrincipal);
 
         DB::transaction(function () use ($record, $data, $actor, $paymentType): void {
             $loan = Pinjaman::query()->lockForUpdate()->findOrFail($record->id);
             abort_unless(LoanWorkflow::canRecordPayment($loan, $actor), 403);
-            $this->requireStatus($loan, 'berjalan');
-            if ($loan->tanggal_pencairan !== null && $loan->tanggal_pencairan->toDateString() > $data['tanggal_bayar']) {
-                throw ValidationException::withMessages(['tanggal_bayar' => 'Tanggal bayar tidak boleh sebelum pencairan.']);
-            }
-
             $schedule = $loan->angsurans()->orderBy('angsuran_ke')->lockForUpdate()->get();
-            $pending = $schedule->where('status', '!=', 'lunas')->values();
-            $selected = $pending->whereIn('id', $data['ids']);
-            if ($selected->count() !== count($data['ids'])) {
-                throw ValidationException::withMessages(['ids' => 'Angsuran tidak sesuai pinjaman atau sudah lunas.']);
-            }
-
-            $paid = $schedule->where('status', 'lunas');
-            $balance = max(0, $loan->jumlah - $paid->sum('pokok'));
+            $plan = $this->paymentPlan($loan, $schedule, $data);
             $recorded = [
                 'status' => 'lunas', 'tanggal_bayar' => $data['tanggal_bayar'],
                 'dicatat_oleh' => $actor->id, 'jenis_pembayaran' => $paymentType,
             ];
 
             if ($paymentType === 'biasa') {
-                $principal = $selected->sum('pokok');
-                if ($principal > $balance) {
-                    throw ValidationException::withMessages(['ids' => 'Total pokok angsuran melampaui sisa pokok.']);
-                }
-                $loan->angsurans()->whereKey($selected->modelKeys())->update($recorded);
-                $balance -= $principal;
+                $loan->angsurans()->whereKey($data['ids'])->update($recorded);
             } else {
-                $row = $pending->first();
-                if ($selected->count() !== 1 || $selected->first()->id !== $row->id || $balance === 0) {
-                    throw ValidationException::withMessages(['ids' => 'Pilih satu angsuran tertua yang belum lunas.']);
-                }
-
-                $monthly = $this->simulator->calculate($loan->jumlah, $loan->tenor_bulan, $loan->bunga_persen_per_bulan);
-                $extra = (int) ($data['pokok_tambahan'] ?? 0);
-                if ($paymentType === 'tenor_maju' && $extra > $balance - $row->pokok) {
-                    throw ValidationException::withMessages(['pokok_tambahan' => 'Pokok tambahan melebihi sisa pokok setelah angsuran biasa.']);
-                }
-                $principal = $paymentType === 'lunas_sekaligus' ? $balance : $row->pokok + $extra;
-                $month = substr($data['tanggal_bayar'], 0, 7);
-                $monthAlreadyPaid = $paid->contains(fn ($item): bool => $item->jatuh_tempo->format('Y-m') === $month && $item->bunga > 0);
-                $interest = $paymentType === 'lunas_sekaligus' && $monthAlreadyPaid ? 0 : $monthly['interest'];
-                $row->forceFill($recorded + [
-                    'pokok' => $principal, 'bunga' => $interest, 'total' => $principal + $interest,
-                    'pokok_tambahan' => $extra,
+                $schedule->find($plan['installment_id'])->forceFill($recorded + [
+                    'pokok' => $plan['principal'], 'bunga' => $plan['interest'], 'total' => $plan['total'],
+                    'pokok_tambahan' => $plan['extra'],
                 ])->save();
-                $balance -= $principal;
 
-                // TODO: Confirm whether cooperative policy changes flat interest after additional principal.
-                $this->shortenSchedule($loan, $pending->slice(1), $balance, $monthly['interest']);
+                foreach ($plan['future_principal'] as $id => $principal) {
+                    $row = $schedule->find($id);
+                    if ($principal === null) {
+                        $row->delete();
+                    } else {
+                        $row->update(['pokok' => $principal, 'bunga' => $plan['interest'], 'total' => $principal + $plan['interest']]);
+                    }
+                }
             }
 
-            if ($balance === 0) {
+            if ($plan['remaining_principal'] === 0) {
                 $loan->angsurans()->where('status', '!=', 'lunas')->delete();
                 $loan->update(['status' => 'lunas']);
             }
@@ -262,18 +240,103 @@ class AdminLoans
         return $record->refresh();
     }
 
-    private function shortenSchedule(Pinjaman $loan, Collection $pending, int $balance, int $interest): void
+    /** @param array<int, int|string> $ids */
+    private function validatePayment(array $ids, string $paidDate, string $paymentType, mixed $extraPrincipal): array
+    {
+        $today = CarbonImmutable::today(config('filament.admin_timezone'))->toDateString();
+
+        return Validator::make([
+            'ids' => $ids, 'tanggal_bayar' => $paidDate, 'jenis_pembayaran' => $paymentType,
+            'pokok_tambahan' => $extraPrincipal,
+        ], [
+            'ids' => ['required', 'array', 'min:1'], 'ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+            'tanggal_bayar' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
+            'jenis_pembayaran' => ['required', Rule::in(array_keys(self::PAYMENT_TYPES))],
+            'pokok_tambahan' => [$paymentType === 'tenor_maju' ? 'required' : 'prohibited', 'nullable', 'integer', 'min:1'],
+        ], [
+            'pokok_tambahan.required' => 'Masukkan jumlah tambahan pokok.',
+            'pokok_tambahan.integer' => 'Tambahan pokok harus berupa angka bulat.',
+            'pokok_tambahan.min' => 'Tambahan pokok harus lebih dari Rp 0.',
+        ])->validate();
+    }
+
+    private function remainingPrincipal(Pinjaman $loan, int $paidPrincipal): int
+    {
+        return max(0, $loan->jumlah - $paidPrincipal);
+    }
+
+    private function paymentPlan(Pinjaman $loan, Collection $schedule, array $data): array
+    {
+        $this->requireStatus($loan, 'berjalan');
+        if ($loan->tanggal_pencairan !== null && $loan->tanggal_pencairan->toDateString() > $data['tanggal_bayar']) {
+            throw ValidationException::withMessages(['tanggal_bayar' => 'Tanggal pembayaran tidak boleh sebelum tanggal pencairan.']);
+        }
+        $paid = $schedule->where('status', 'lunas');
+        $pending = $schedule->where('status', '!=', 'lunas')->values();
+        $selected = $pending->whereIn('id', $data['ids']);
+        if ($selected->count() !== count($data['ids'])) {
+            throw ValidationException::withMessages(['ids' => 'Angsuran tidak sesuai dengan pinjaman ini atau sudah terbayar.']);
+        }
+
+        $balance = $this->remainingPrincipal($loan, (int) $paid->sum('pokok'));
+        $row = $selected->first();
+        $principal = (int) $selected->sum('pokok');
+        $interest = (int) $selected->sum('bunga');
+        $extra = (int) ($data['pokok_tambahan'] ?? 0);
+        $paymentType = $data['jenis_pembayaran'];
+        $maxExtra = max(0, $balance - $row->pokok);
+        $futurePrincipal = [];
+        $remainingInstallments = $pending->count() - $selected->count();
+
+        if ($paymentType === 'biasa') {
+            if ($principal > $balance) {
+                throw ValidationException::withMessages(['ids' => 'Total pokok angsuran melampaui sisa pokok.']);
+            }
+        } else {
+            if ($selected->count() !== 1 || $row->id !== $pending->first()->id || $balance === 0) {
+                throw ValidationException::withMessages(['ids' => 'Pilih angsuran paling awal yang belum terbayar.']);
+            }
+            if ($paymentType === 'tenor_maju' && $extra > $maxExtra) {
+                throw ValidationException::withMessages(['pokok_tambahan' => 'Tambahan pokok melebihi sisa pokok setelah pembayaran angsuran bulanan.']);
+            }
+
+            // TODO: Confirm whether cooperative policy changes flat interest after additional principal.
+            $monthly = $this->simulator->calculate($loan->jumlah, $loan->tenor_bulan, $loan->bunga_persen_per_bulan);
+            $month = substr($data['tanggal_bayar'], 0, 7);
+            $monthAlreadyPaid = $paid->contains(fn ($item): bool => $item->jatuh_tempo->format('Y-m') === $month && $item->bunga > 0);
+            $principal = $paymentType === 'lunas_sekaligus' ? $balance : $row->pokok + $extra;
+            $interest = $paymentType === 'lunas_sekaligus' && $monthAlreadyPaid ? 0 : $monthly['interest'];
+            $futurePrincipal = $this->planRemainingSchedule($loan, $pending->slice(1)->values(), $balance - $principal);
+            $remainingInstallments = count(array_filter($futurePrincipal, fn (?int $amount): bool => $amount !== null));
+        }
+
+        return [
+            'installment_id' => $row->id,
+            'installment_number' => $row->angsuran_ke,
+            'term' => $loan->tenor_bulan,
+            'principal' => $principal,
+            'interest' => $interest,
+            'extra' => $extra,
+            'total' => $principal + $interest,
+            'monthly_total' => $principal - $extra + $interest,
+            'max_extra' => $maxExtra,
+            'remaining_principal' => $balance - $principal,
+            'remaining_installments' => $balance === $principal ? 0 : $remainingInstallments,
+            'future_principal' => $futurePrincipal,
+        ];
+    }
+
+    /** @return array<int, int|null> Principal by installment id, or null if removed. */
+    private function planRemainingSchedule(Pinjaman $loan, Collection $pending, int $balance): array
     {
         $regular = max(1, intdiv($loan->jumlah, $loan->tenor_bulan));
-        foreach ($pending->values() as $index => $row) {
-            if ($balance === 0) {
-                $row->delete();
-
-                continue;
-            }
+        $amounts = [];
+        foreach ($pending as $index => $row) {
             $principal = $index === $pending->count() - 1 ? $balance : min($regular, $balance);
-            $row->update(['pokok' => $principal, 'bunga' => $interest, 'total' => $principal + $interest]);
+            $amounts[$row->id] = $principal > 0 ? $principal : null;
             $balance -= $principal;
         }
+
+        return $amounts;
     }
 }

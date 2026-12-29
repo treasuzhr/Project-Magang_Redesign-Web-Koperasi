@@ -47,12 +47,26 @@ class AkunSaya extends Page
         $this->form->fill();
     }
 
+    /** @return array{accountName: string, accountUsername: ?string, accountRole: string, accountUnit: ?string, accountStatus: string} */
+    protected function getViewData(): array
+    {
+        $user = auth()->user();
+
+        return [
+            'accountName' => $user->name,
+            'accountUsername' => isset(User::STAFF_ROLE_LABELS[$user->role]) ? $user->nip : null,
+            'accountRole' => User::STAFF_ROLE_LABELS[$user->role] ?? 'Admin Sistem',
+            'accountUnit' => $user->loanUnit?->unitLabel(),
+            'accountStatus' => $user->hasStaffAccess() ? 'Aktif' : 'Nonaktif',
+        ];
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('current_password')->label('Password lama')->password()->revealable()->required()->rules(['string'])->maxLength(1024)->autocomplete('current-password'),
-            TextInput::make('password')->label('Password baru')->password()->revealable()->required()->rules(['string'])->minLength(8)->maxLength(1024)->confirmed()->autocomplete('new-password')->validationMessages(['min' => 'Password baru minimal 8 karakter.', 'confirmed' => 'Konfirmasi password baru tidak sesuai.']),
-            TextInput::make('password_confirmation')->label('Konfirmasi password baru')->password()->revealable()->required()->rules(['string'])->maxLength(1024)->autocomplete('new-password'),
+            TextInput::make('current_password')->label('Kata sandi lama')->password()->revealable()->required()->rules(['string'])->maxLength(1024)->autocomplete('current-password'),
+            TextInput::make('password')->label('Kata sandi baru')->password()->revealable()->required()->rules(['string'])->minLength(8)->maxLength(1024)->confirmed()->autocomplete('new-password')->validationMessages(['min' => 'Kata sandi baru minimal 8 karakter.', 'confirmed' => 'Konfirmasi kata sandi baru tidak sesuai.']),
+            TextInput::make('password_confirmation')->label('Konfirmasi kata sandi baru')->password()->revealable()->required()->rules(['string'])->maxLength(1024)->autocomplete('new-password'),
         ])->statePath('data');
     }
 
@@ -68,7 +82,7 @@ class AkunSaya extends Page
         $user = DB::transaction(function () use ($data): User {
             $user = User::query()->lockForUpdate()->findOrFail(auth()->id());
             if (! Hash::check($data['current_password'], $user->password)) {
-                throw ValidationException::withMessages(['data.current_password' => 'Password lama tidak sesuai.']);
+                throw ValidationException::withMessages(['data.current_password' => 'Kata sandi lama tidak sesuai.']);
             }
             $user->forceFill(['password' => Hash::make($data['password'])])->save();
 
@@ -82,7 +96,7 @@ class AkunSaya extends Page
         RateLimiter::clear($key);
         $this->form->fill();
         $this->resetValidation();
-        Notification::make()->title('Password berhasil diubah.')->success()->send();
+        Notification::make()->title('Kata sandi berhasil diubah.')->success()->send();
         $this->redirect(static::getUrl());
     }
 }

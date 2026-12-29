@@ -15,7 +15,7 @@ class AuthController extends Controller
     public function create(Request $request, LoginCaptchaController $captcha): View|RedirectResponse
     {
         if ($request->user()) {
-            return redirect()->route($request->user()->must_change_password ? 'password.edit' : self::dashboardRoute($request->user()));
+            return $this->redirectAfterLogin($request);
         }
         $captcha->issue($request);
 
@@ -25,7 +25,7 @@ class AuthController extends Controller
     public function store(Request $request): RedirectResponse
     {
         if ($request->user()) {
-            return redirect()->route($request->user()->must_change_password ? 'password.edit' : self::dashboardRoute($request->user()));
+            return $this->redirectAfterLogin($request);
         }
         $rawNip = $request->input('member_id', '');
         $nip = is_string($rawNip) ? trim($rawNip) : '';
@@ -75,21 +75,9 @@ class AuthController extends Controller
             'auth_last_activity_at' => $now,
             'password_hash_'.Auth::getDefaultDriver() => Auth::guard()->hashPasswordForCookie($request->user()->getAuthPassword()),
         ]);
-        $intended = $request->session()->get('url.intended');
-        if ($request->user()->role === 'anggota' && is_string($intended) && parse_url($intended, PHP_URL_PATH) === '/keranjang') {
-            $request->session()->put('checkout.return_to_cart', true);
-        }
-        $intendedPath = $request->user()->must_change_password ? null : static::pullIntendedPath($request);
         $request->session()->forget(['member', 'captcha_question']);
-        if (! $request->user()->must_change_password && $request->user()->role === 'anggota' && $request->session()->pull('checkout.return_to_cart', false)) {
-            return redirect()->route('cart.index');
-        }
 
-        if ($request->user()->must_change_password) {
-            return redirect()->route('password.edit');
-        }
-
-        return redirect()->to($intendedPath ?? route(self::dashboardRoute($request->user())));
+        return $this->redirectAfterLogin($request);
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -103,37 +91,14 @@ class AuthController extends Controller
 
     public static function dashboardRoute(User $user): string
     {
-        if ($user->isMarketAdmin()) {
-            return 'filament.admin.pages.monitoring-mart';
-        }
-
-        if ($user->role === 'ketua_primkop') {
-            return 'filament.admin.pages.monitoring-ketua';
-        }
-
-        if ($user->isLoanOfficer()) {
-            return 'filament.admin.resources.pinjaman.index';
-        }
-
-        return $user->role === 'admin' ? 'filament.admin.pages.dashboard' : 'anggota.dashboard';
+        return $user->hasStaffAccess() ? 'filament.admin.pages.dashboard' : 'anggota.dashboard';
     }
 
-    public static function pullIntendedPath(Request $request): ?string
+    private function redirectAfterLogin(Request $request): RedirectResponse
     {
-        $intended = $request->session()->pull('url.intended');
-        if (! is_string($intended) || $intended === '') {
-            return null;
-        }
+        $request->session()->forget(['url.intended', 'checkout.return_to_cart']);
+        $user = $request->user();
 
-        $parts = parse_url($intended);
-        $path = $parts['path'] ?? null;
-        if (! is_string($path) || ! str_starts_with($path, '/') || str_starts_with($path, '//')) {
-            return null;
-        }
-        if (isset($parts['host']) && ! hash_equals(strtolower($request->getHost()), strtolower($parts['host']))) {
-            return null;
-        }
-
-        return $path.(isset($parts['query']) ? '?'.$parts['query'] : '');
+        return redirect()->route($user->must_change_password ? 'password.edit' : self::dashboardRoute($user));
     }
 }

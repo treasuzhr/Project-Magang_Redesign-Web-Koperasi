@@ -68,7 +68,7 @@ class AdminLoanOfficerAccountsTest extends TestCase
         $this->assertTrue(Hash::check('Sementara-Akun-123', $officer->password));
         $this->assertTrue($officer->must_change_password);
         $this->assertSame($data['nip'], $officer->nip);
-        $this->get('/admin/akun-petugas')->assertOk()->assertSee('Kanit Toko');
+        $this->get('/admin/akun-petugas')->assertOk()->assertSee('Kepala Unit')->assertSee('Unit Toko');
 
         Livewire::test(ListAkunPetugas::class)->callTableAction('edit', $officer, data: [
             'name' => 'Juru Bayar Fiktif', 'nip' => $officer->nip, 'role' => 'juru_bayar',
@@ -215,7 +215,8 @@ class AdminLoanOfficerAccountsTest extends TestCase
             ->post('/login', ['member_id' => $chair->nip, 'password' => $temporaryPassword, 'captcha' => 'ABC123'])
             ->assertRedirect('/ganti-password');
         $this->post('/ganti-password', $this->passwordFields('SandiTetap-Uji-2026'))
-            ->assertRedirect(route('filament.admin.pages.monitoring-ketua'));
+            ->assertRedirect('/admin');
+        $this->get('/admin')->assertRedirect(route('filament.admin.pages.monitoring-ketua'));
         $this->get('/admin/pinjaman')->assertOk();
         $this->assertFalse($chair->refresh()->must_change_password);
         $this->assertTrue(Hash::check('SandiTetap-Uji-2026', $chair->password));

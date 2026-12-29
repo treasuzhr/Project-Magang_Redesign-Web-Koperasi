@@ -68,7 +68,7 @@ class LoanApplicationTest extends TestCase
         Storage::fake('local');
         $this->kind->update(['plafon_maks' => 21000000, 'tenor_maks' => 17, 'bunga_persen_per_bulan' => '1.2500']);
         $response = $this->get('/anggota/pinjaman/ajukan')->assertOk()->assertSee('name="_token"', false)
-            ->assertSee('USP Khusus')->assertSee('value="usipa"', false)->assertSee('value="potong_gaji"', false)
+            ->assertSee('Unit Simpan Pinjam Khusus')->assertSee('value="usipa"', false)->assertSee('value="potong_gaji"', false)
             ->assertSee('Simulasi bersifat estimasi, hasil final mengikuti persetujuan koperasi.')
             ->assertSee('enctype="multipart/form-data"', false);
         $this->assertMatchesRegularExpression('/<fieldset[^>]*data-loan-akad\s+disabled\s+hidden\b/', $response->getContent());
@@ -194,7 +194,7 @@ class LoanApplicationTest extends TestCase
         $after = app(MemberOverview::class)->loanSummary($this->member);
         $this->assertSame($summary['disbursed_total'], $after['disbursed_total']);
         $this->assertSame($summary['active_remaining'], $after['active_remaining']);
-        $this->get('/anggota/pinjaman/riwayat')->assertOk()->assertSee($loan->kode)->assertSee('Menunggu cek berkas Kanit')->assertSee('Pengajuan pinjaman Anda berhasil dikirim.');
+        $this->get('/anggota/pinjaman/riwayat')->assertOk()->assertSee($loan->kode)->assertSee('Menunggu pemeriksaan berkas')->assertSee('Pengajuan pinjaman Anda berhasil dikirim.');
         $this->travelBack();
     }
 

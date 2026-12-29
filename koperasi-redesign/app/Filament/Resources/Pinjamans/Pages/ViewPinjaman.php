@@ -38,7 +38,8 @@ class ViewPinjaman extends ViewRecord
 
         return view('filament.admin.payroll-loan-header', [
             'code' => $this->getRecord()->kode,
-            'status' => LoanWorkflow::label($this->getRecord()),
+            'status' => LoanWorkflow::panelLabel($this->getRecord()),
+            'statusColor' => LoanWorkflow::panelColor($this->getRecord()->status),
             'backUrl' => $this->resourceBackUrl ?? PinjamanResource::getUrl('index'),
         ]);
     }

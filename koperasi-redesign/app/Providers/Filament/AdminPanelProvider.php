@@ -39,6 +39,7 @@ use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
 use Filament\Enums\UserMenuPosition;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -67,6 +68,28 @@ class AdminPanelProvider extends PanelProvider
         $this->app->bind(LogoutResponse::class, AdminLogoutResponse::class);
     }
 
+    public function boot(): void
+    {
+        DateTimePicker::configureUsing(function (DateTimePicker $picker): void {
+            $picker->suffixAction(
+                Action::make('openCalendar')
+                    ->icon(Heroicon::OutlinedCalendarDays)
+                    ->label(fn (): string => 'Buka kalender untuk '.$picker->getLabel())
+                    ->color('gray')
+                    ->visible(fn (): bool => $picker->hasDate() && ! $picker->isNative() && ! $picker->isDisabled() && ! $picker->isReadOnly())
+                    ->alpineClickHandler(<<<'JS'
+                        $event.stopPropagation()
+                        const trigger = $el.closest('.fi-fo-date-time-picker')?.querySelector('.fi-fo-date-time-picker-trigger')
+                        if (trigger && trigger.getAttribute('aria-expanded') !== 'true') {
+                            trigger.focus()
+                            trigger.click()
+                        }
+                        JS),
+                isInline: fn (): bool => ! $picker->isNative(),
+            );
+        });
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -79,7 +102,7 @@ class AdminPanelProvider extends PanelProvider
                 return match ($user?->role) {
                     'juru_bayar' => 'Primkop Juru Bayar',
                     'admin_market' => 'Primkop Admin Toko',
-                    'kepala_unit' => 'Primkop '.($user->loanUnit?->kanitTitle() ?? 'Kanit'),
+                    'kepala_unit' => 'Primkop '.User::STAFF_ROLE_LABELS[$user->role].($user->loanUnit === null ? '' : ' · '.$user->loanUnit->unitLabel()),
                     'ketua_primkop' => 'Ketua Primkop',
                     default => 'Primkop Admin',
                 };

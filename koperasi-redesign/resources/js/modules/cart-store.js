@@ -3,6 +3,35 @@ export const MAX_QUANTITY = 99;
 export const MAX_ITEMS = 100;
 let memory = new Map();
 
+export function canUseCart() {
+    return document.documentElement.dataset.memberCart === 'active';
+}
+
+export function clearCart() {
+    memory = new Map();
+    try { localStorage.removeItem(CART_KEY); } catch { /* Storage is unavailable. */ }
+    window.dispatchEvent(new CustomEvent('primkop:cart'));
+}
+
+export function initCartSession() {
+    if (!canUseCart()) {
+        clearCart();
+        return;
+    }
+
+    const suspend = () => { document.documentElement.dataset.memberCart = 'suspended'; };
+    document.addEventListener('submit', event => {
+        if (!event.defaultPrevented && event.target.matches('[data-cart-logout]')) {
+            suspend();
+            clearCart();
+        }
+    });
+    window.addEventListener('pagehide', suspend);
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) window.location.reload();
+    });
+}
+
 export function decodeCart(raw) {
     try {
         const rows = JSON.parse(raw);
@@ -14,6 +43,8 @@ export function decodeCart(raw) {
 }
 
 export function readCart() {
+    if (!canUseCart()) return new Map();
+
     try {
         const raw = localStorage.getItem(CART_KEY);
         memory = decodeCart(raw);
@@ -24,6 +55,8 @@ export function readCart() {
 }
 
 export function saveCart(cart) {
+    if (!canUseCart()) return false;
+
     const raw = JSON.stringify([...cart].map(([id, item]) => ({ id, qty: item.qty })));
     memory = decodeCart(raw);
     let persisted = true;

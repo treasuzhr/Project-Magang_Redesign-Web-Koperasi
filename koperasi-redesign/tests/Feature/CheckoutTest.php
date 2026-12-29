@@ -136,7 +136,7 @@ class CheckoutTest extends TestCase
         $this->assertSame(10, $this->second->fresh()->stok);
     }
 
-    public function test_guest_login_returns_to_checkout_and_admin_and_inactive_members_are_denied(): void
+    public function test_guest_login_returns_to_dashboard_and_checkout_enforces_member_access(): void
     {
         auth()->logout();
         $this->post('/checkout', $this->payload())->assertRedirect('/login');
@@ -146,7 +146,7 @@ class CheckoutTest extends TestCase
             ->assertSessionHas('status', 'Silakan masuk untuk melanjutkan pemesanan.');
         $user = $this->member->user;
         $user->forceFill(['password' => Hash::make('PasswordTesting123')])->save();
-        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])->assertRedirect('/checkout');
+        $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])->assertRedirect('/anggota')->assertSessionMissing('url.intended');
         $this->get('/checkout')->assertOk()->assertSee('Buat pesanan');
         auth()->logout();
         session()->flush();
@@ -169,7 +169,8 @@ class CheckoutTest extends TestCase
         $this->get('/checkout')->assertRedirect('/login')->assertSessionHas('url.intended', route('checkout.show'));
         $this->withSession(['captcha_answer' => 'ABC123', 'captcha_answer_created_at' => now()->timestamp])
             ->post('/login', ['member_id' => $user->nip, 'password' => 'PasswordTesting123', 'captcha' => 'ABC123'])
-            ->assertRedirect('/checkout');
+            ->assertRedirect('/anggota')->assertSessionMissing('url.intended')
+            ->assertSessionHas('cart.pending_addition', ['id' => $productId, 'qty' => 2]);
         $this->get('/checkout')->assertOk()->assertSeeHtml('data-pending-product-id="'.$productId.'"')
             ->assertSeeHtml('data-pending-product-quantity="2"')->assertSessionMissing('cart.pending_addition');
     }

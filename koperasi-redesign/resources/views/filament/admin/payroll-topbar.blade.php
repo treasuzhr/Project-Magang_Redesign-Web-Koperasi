@@ -4,6 +4,7 @@
     use App\Filament\Resources\PengajuanTariks\PengajuanTarikResource;
     use App\Filament\Resources\Pinjamans\PinjamanResource;
     use App\Filament\Resources\SimpananTransaksis\SimpananTransaksiResource;
+    use App\Models\PinjamanJenis;
     use Filament\Enums\UserMenuPosition;
     use Filament\Support\Facades\FilamentView;
     use Filament\View\PanelsRenderHook;
@@ -49,7 +50,7 @@
                     Monitoring
                 </x-filament::button>
                 <x-filament::button tag="a" :color="$approvals ? 'primary' : 'gray'" :href="PinjamanResource::getUrl('index')" :aria-current="$approvals ? 'page' : null">
-                    Persetujuan USIPA Khusus
+                    Persetujuan {{ PinjamanJenis::UNIT_LABELS[PinjamanJenis::USP_KHUSUS] }}
                 </x-filament::button>
             </div>
         @endif

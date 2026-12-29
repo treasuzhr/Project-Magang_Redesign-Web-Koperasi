@@ -43,7 +43,9 @@ class AdminUsabilityTest extends TestCase
             $this->assertSame($default, $component->get('activeTab'));
             foreach ($component->instance()->getTabs() as $key => $tab) {
                 $query = $model::query();
-                if ($key !== 'semua') {
+                if ($model === Pinjaman::class && $key === 'diajukan') {
+                    $query->whereIn('status', ['diajukan', Pinjaman::PENDING_REJECTION, 'disetujui']);
+                } elseif ($key !== 'semua') {
                     $query->where('status', $key);
                 }
                 $this->assertEquals($query->count(), $tab->getBadge());
@@ -51,7 +53,8 @@ class AdminUsabilityTest extends TestCase
                 $this->assertEqualsCanonicalizing($query->pluck('id')->all(), $component->instance()->getFilteredTableQuery()->pluck('id')->all());
             }
             $component->set('activeTab', $default);
-            $this->assertSame($model::where('status', $default)->orderByDesc('id')->pluck('id')->all(), $component->instance()->getFilteredSortedTableQuery()->pluck('id')->all());
+            $defaultStatuses = $model === Pinjaman::class ? ['diajukan', Pinjaman::PENDING_REJECTION, 'disetujui'] : [$default];
+            $this->assertSame($model::whereIn('status', $defaultStatuses)->orderByDesc('id')->pluck('id')->all(), $component->instance()->getFilteredSortedTableQuery()->pluck('id')->all());
         }
         $this->assertSame((string) Pinjaman::whereStatus('diajukan')->count(), PinjamanResource::getNavigationBadge());
         $this->assertSame((string) Pesanan::whereStatus('baru')->count(), PesananResource::getNavigationBadge());

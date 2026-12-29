@@ -33,10 +33,44 @@
     --tw-shadow: var(--admin-card-shadow);
 }
 .fi-section-header { border-color: var(--admin-divider); }
-.fi-ta-table > thead { background: #f6f8f3; }
+.fi-ta-table > thead > tr:not(.fi-ta-individual-search-row, .fi-ta-table-head-groups-row) {
+    background: var(--admin-green-soft);
+}
+
+@media (min-width: 64rem) {
+    .fi-ta-table > thead > tr:not(.fi-ta-individual-search-row) > .fi-ta-header-cell {
+        padding-block: .625rem;
+    }
+
+    .fi-ta-table > tbody .fi-ta-cell .fi-ta-text:not(.fi-inline) {
+        padding-block: .625rem;
+    }
+}
 .fi-ta-header-cell-label { color: var(--admin-ink); font-weight: 700; }
 .fi-btn { border-radius: 999px; }
 .fi-input-wrp { border-radius: .875rem; }
+.primkop-disbursement-date {
+    position: relative;
+
+    & .fi-fo-date-time-picker-trigger { padding-inline-end: 3rem; }
+
+    & .fi-input-wrp-suffix {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        height: 2.25rem;
+    }
+
+    & .fi-fo-date-time-picker-panel {
+        position: static;
+        padding: .5rem .75rem .75rem;
+        box-shadow: none;
+    }
+
+    & .fi-fo-date-time-picker-calendar-week {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+}
 .fi-sidebar { background: #fff; }
 .fi-sidebar-nav .fi-sidebar-item-label, .fi-sidebar-nav .fi-sidebar-item-icon { color: var(--admin-ink); }
 .fi-sidebar .fi-sidebar-item:not(.fi-active) > .fi-sidebar-item-btn:is(:hover, :focus-visible) { background: var(--admin-green-soft); }
@@ -160,14 +194,6 @@
 .primkop-payroll-loan-heading h1 + p {
     margin-top: .6rem;
     color: #425a4a;
-}
-
-.primkop-payroll-loan-status {
-    padding: .45rem .85rem;
-    border-radius: 999px;
-    background: #fff;
-    color: #284c39;
-    font-weight: 700;
 }
 
 .primkop-payroll-loan-review {
@@ -352,6 +378,33 @@
 
 /* Keep row actions compact and aligned without letting labels widen tables. */
 .fi-ta-cell:has(.fi-ta-actions) { width: 1%; white-space: nowrap; }
+.fi-resource-list-records-page.fi-resource-pinjaman {
+    & .fi-ta-cell-kode { --loan-text-width: 6.75rem; }
+    & [class~="fi-ta-cell-anggota.nama"] { --loan-text-width: 8.5rem; }
+    & [class~="fi-ta-cell-jenis.nama"] { --loan-text-width: 9.75rem; }
+
+    & :is(.fi-ta-cell-kode, [class~="fi-ta-cell-anggota.nama"], [class~="fi-ta-cell-jenis.nama"]) .fi-ta-text-item {
+        display: block;
+        max-inline-size: var(--loan-text-width);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    & .fi-ta-cell-kode .fi-ta-text-item {
+        font-size: .8125rem;
+    }
+
+    & .fi-ta-cell-status :is(.fi-badge, .fi-badge-label, .fi-ta-text-item) {
+        max-width: none;
+        overflow: visible;
+        white-space: nowrap;
+    }
+
+    & .fi-ta-cell-status .fi-badge {
+        flex: none;
+    }
+}
 .fi-resource-list-records-page.fi-resource-anggota .fi-ta-cell:has(.fi-ta-actions) {
     width: 10rem;
     min-width: 10rem;
@@ -361,123 +414,50 @@
 }
 .fi-resource-list-records-page.fi-resource-anggota .fi-ta-header-cell.fi-align-end:last-child { width: 10rem; }
 
-/* Keep resource tabs beside search and filters on wide screens. */
-.fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) {
-    display: flex;
+/* Wrap against the available table width, including when the sidebar is open. */
+.fi-resource-list-records-page .fi-ta-header-toolbar:has(> .primkop-resource-tabs) {
     flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding-block: 12px;
+    justify-content: flex-start;
+    gap: .5rem .75rem;
+    padding-block: .75rem;
 }
 
-.fi-resource-list-records-page .primkop-resource-tabs {
-    display: flex;
+.fi-resource-list-records-page .fi-ta-header-toolbar > .primkop-resource-tabs {
     min-width: 0;
-    width: max-content;
     max-width: 100%;
     flex: 0 1 auto;
-    align-items: center;
 }
 
-.fi-resource-list-records-page:is(.fi-resource-pesanan, .fi-resource-pinjaman, .fi-resource-pengajuan-tarik) .fi-ta-header-toolbar:has(.primkop-resource-tabs) {
-    justify-content: flex-start;
+.fi-resource-list-records-page .primkop-resource-tabs .primkop-tab {
+    max-width: 100%;
+    text-align: start;
+    white-space: normal;
 }
 
-.fi-resource-list-records-page:is(.fi-resource-pesanan, .fi-resource-pinjaman, .fi-resource-pengajuan-tarik) .fi-ta-header-toolbar > .primkop-resource-tabs {
+.fi-resource-list-records-page .fi-ta-header-toolbar:has(> .primkop-resource-tabs) > .fi-ta-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
     margin-inline-start: 0;
 }
 
-.fi-resource-list-records-page:is(.fi-resource-pesanan, .fi-resource-pinjaman, .fi-resource-pengajuan-tarik) .fi-ta-header-toolbar > [hidden] {
-    display: none;
+.fi-resource-list-records-page .fi-ta-header-toolbar:has(> .primkop-resource-tabs) > div:has(> .fi-ta-search-field, > .fi-ta-filters-trigger-action-ctn, > .fi-ta-col-manager-dropdown) {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-inline-start: auto;
+}
+
+.fi-resource-list-records-page .fi-ta-header-toolbar:has(> .primkop-resource-tabs) .fi-ta-search-field {
+    width: min(12rem, 100%);
+    min-width: 0;
 }
 
 .fi-resource-berita .fi-sc-component:has(> [data-news-draft][hidden]) {
     display: none;
-}
-
-.fi-resource-list-records-page .primkop-resource-tabs .primkop-tabs {
-    width: max-content;
-    max-width: 100%;
-    gap: 3px;
-    margin: 0;
-    overflow: visible;
-}
-
-.fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) > .fi-ta-actions {
-    min-width: 0;
-    flex: 0 0 auto;
-    margin-inline-start: 0;
-    gap: 0;
-}
-
-.fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) > div:has(.fi-ta-search-field) {
-    width: max-content;
-    min-width: 188px;
-    flex: 0 0 188px;
-    gap: 8px;
-    margin-inline-start: auto;
-    justify-self: end;
-}
-
-.fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) .fi-ta-search-field {
-    width: 140px;
-    min-width: 0;
-}
-
-@media (min-width: 64rem) {
-    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) {
-        flex-wrap: nowrap;
-    }
-
-    .fi-resource-list-records-page .primkop-resource-tabs .primkop-tabs {
-        flex-wrap: nowrap;
-    }
-}
-
-@media (min-width: 80rem) {
-    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) > div:has(.fi-ta-search-field) {
-        min-width: 208px;
-        flex-basis: 208px;
-    }
-
-    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) .fi-ta-search-field {
-        width: 160px;
-    }
-}
-
-@media (max-width: 63.999rem) {
-    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) {
-        flex-wrap: wrap;
-    }
-
-    .fi-resource-list-records-page .primkop-resource-tabs {
-        width: 100%;
-        flex: 1 0 100%;
-    }
-
-    .fi-resource-list-records-page .primkop-resource-tabs .primkop-tabs {
-        width: 100%;
-        flex-wrap: wrap;
-    }
-
-    .fi-resource-list-records-page .fi-ta-header-toolbar:has(.primkop-resource-tabs) > div:has(.fi-ta-search-field) {
-        margin-inline-start: auto;
-    }
-}
-
-.fi-resource-list-records-page.fi-resource-pesanan .fi-ta-header-toolbar:has(> .primkop-resource-tabs) {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    padding-inline-start: 1rem;
-}
-
-.fi-resource-list-records-page.fi-resource-pesanan .fi-ta-header-toolbar > .primkop-resource-tabs {
-    margin-inline-start: 0;
-}
-
-.fi-resource-list-records-page.fi-resource-pesanan .primkop-resource-tabs .primkop-tabs {
-    flex-wrap: wrap;
-    justify-content: flex-start;
 }
 
 .fi-resource-list-records-page:is(.fi-resource-kategori, .fi-resource-anggota) .fi-ta-header-toolbar > .fi-ta-actions:not(:has(> *)) {

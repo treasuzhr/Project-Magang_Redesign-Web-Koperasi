@@ -4,12 +4,23 @@
     @include('anggota.partials.pinjaman-styles')
     @php
         $rupiah = fn ($value) => 'Rp '.number_format($value, 0, ',', '.');
+        $monthly = $loan['monthly_installment'];
+        $monthlyRows = $monthly === null ? [] : ($monthly['estimated'] ? [
+            'Estimasi pokok per bulan' => $rupiah($monthly['principal']),
+            'Estimasi jasa per bulan' => $rupiah($monthly['interest']),
+            'Estimasi total per bulan' => $rupiah($monthly['total']),
+        ] : [
+            'Pokok angsuran berikutnya' => $rupiah($monthly['principal']),
+            'Jasa angsuran berikutnya' => $rupiah($monthly['interest']),
+            'Total angsuran berikutnya' => $rupiah($monthly['total']),
+        ]);
         $summaryRows = collect([
             'No. pengajuan' => $loan['application_number'],
             'Jenis pinjaman' => $loan['loan_type'],
             'Jumlah pinjaman' => $rupiah($loan['total']),
             'Tenor' => $loan['term'].' bulan',
             'Bunga per bulan' => rtrim(rtrim($loan['interest_rate'], '0'), '.').'%',
+            ...$monthlyRows,
             'Metode bayar' => $loan['payment_method'],
             'Tanggal pengajuan' => \Illuminate\Support\Carbon::parse($loan['date'])->locale('id')->translatedFormat('j F Y'),
             'Tanggal disetujui' => $loan['approved_date'],
@@ -19,16 +30,22 @@
             'Sisa angsuran' => $loan['remaining_installments'].' angsuran',
             ...($loan['rejection_reason'] ? ['Alasan penolakan' => $loan['rejection_reason']] : []),
             'Jumlah tunggakan' => $loan['overdue_count'].' angsuran',
-        ])->map(fn ($value, $label) => ['label' => $label, 'value' => $value])->values()->all();
+        ])->map(fn ($value, $label) => [
+            'label' => $label,
+            'value' => $value,
+            'identifier' => ['value' => $label === 'No. pengajuan'],
+            'numeric' => ['value' => str_starts_with((string) $value, 'Rp ')],
+            'nowrap' => ['value' => $label === 'Tenor' || str_starts_with($label, 'Tanggal ') || $label === 'Dicairkan pada'],
+        ])->values()->all();
         $summaryColumns = [['key' => 'label', 'label' => 'Informasi'], ['key' => 'value', 'label' => 'Rincian']];
         $scheduleColumns = [
-            ['key' => 'number', 'label' => 'Ke'],
-            ['key' => 'period', 'label' => 'Periode angsuran'],
+            ['key' => 'number', 'label' => 'Angsuran ke'],
+            ['key' => 'period', 'label' => 'Periode angsuran', 'nowrap' => true],
             ['key' => 'principal', 'label' => 'Pokok', 'format' => 'currency', 'align' => 'right'],
             ['key' => 'interest', 'label' => 'Bunga', 'format' => 'currency', 'align' => 'right'],
             ['key' => 'total', 'label' => 'Total', 'format' => 'currency', 'align' => 'right'],
             ['key' => 'status', 'label' => 'Status', 'format' => 'badge'],
-            ['key' => 'paid_date', 'label' => 'Tanggal bayar'],
+            ['key' => 'paid_date', 'label' => 'Tanggal pembayaran'],
             ['key' => 'payment_type', 'label' => 'Jenis pembayaran'],
         ];
     @endphp
@@ -57,7 +74,7 @@
                 </section>
             @endif
             @fragment('loan-installments')
-            <x-anggota.data-table table-id="loan-installments" realtime-region="loan-installments" caption="Jadwal angsuran pinjaman" title="Jadwal angsuran" :columns="$scheduleColumns" :rows="$loan['schedule']" :show-controls="false" empty-text="Belum ada jadwal angsuran." stack-mobile />
+            <x-anggota.data-table table-id="loan-installments" table-class="loan-installments-table" realtime-region="loan-installments" caption="Jadwal angsuran pinjaman" title="Jadwal angsuran" :columns="$scheduleColumns" :rows="$loan['schedule']" :show-controls="false" empty-text="Belum ada jadwal angsuran." stack-mobile />
             @endfragment
         </div>
     </div>

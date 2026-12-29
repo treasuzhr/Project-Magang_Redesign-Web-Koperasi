@@ -25,6 +25,21 @@ class Angsuran extends Model
         ];
     }
 
+    public function isOverdue(): bool
+    {
+        return $this->status !== 'lunas'
+            && $this->jatuh_tempo->toDateString() < today(config('filament.admin_timezone'))->toDateString();
+    }
+
+    public function statusLabel(): string
+    {
+        return match (true) {
+            $this->status === 'lunas' => 'Terbayar',
+            $this->isOverdue() => 'Tunggak',
+            default => 'Belum dibayar',
+        };
+    }
+
     public function pinjaman(): BelongsTo
     {
         return $this->belongsTo(Pinjaman::class, 'pinjaman_id');
