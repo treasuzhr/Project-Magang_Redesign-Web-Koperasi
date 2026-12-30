@@ -257,7 +257,7 @@ class AdminLoansTest extends TestCase
         $rows = $loan->angsurans()->orderBy('angsuran_ke')->get();
         $this->assertCount(3, $rows);
         $relation->dispatch('loan-updated')->assertCanSeeTableRecords($rows)->assertTableActionVisible('markPaid', $rows->first())
-            ->assertTableBulkActionVisible('markPaid');
+            ->assertDontSeeHtml('fi-ta-record-checkbox');
         $this->assertSame([333333, 333333, 333335], $rows->pluck('pokok')->all());
         $this->assertSame(1000001, $rows->sum('pokok'));
         $this->assertSame([10000, 10000, 10000], $rows->pluck('bunga')->all());
@@ -491,8 +491,9 @@ class AdminLoansTest extends TestCase
         $this->assertNull($loan->ditolak_oleh);
     }
 
-    public function test_single_and_bulk_payments_close_the_loan_and_reject_foreign_or_paid_installments(): void
+    public function test_row_payments_can_close_the_loan_and_reject_foreign_or_paid_installments(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-03-15 12:00:00', config('filament.admin_timezone')));
         $this->admin();
         $admin = auth()->user();
         $payrollOfficer = $this->loanOfficer('juru_bayar');
@@ -501,7 +502,7 @@ class AdminLoansTest extends TestCase
         $this->approveLoan($loan);
         $unitHead = $this->loanOfficer('kepala_unit', $loan->jenis);
         $this->actingAs($unitHead);
-        $service->disburse($loan);
+        $service->disburse($loan, today()->subMonthNoOverflow()->toDateString());
         $first = $loan->angsurans()->firstOrFail();
         $this->actingAs($admin);
         try {
@@ -534,13 +535,22 @@ class AdminLoansTest extends TestCase
         $service->disburse($other);
         $this->actingAs($unitHead);
         $this->assertInvalid(fn () => $service->markPaid($loan, [$other->angsurans()->firstOrFail()->id], today()->toDateString()), 'ids');
-        $remaining = $loan->angsurans()->where('status', '!=', 'lunas')->get();
-        Livewire::test(AngsuransRelationManager::class, ['ownerRecord' => $loan->fresh(), 'pageClass' => ViewPinjaman::class])
-            ->assertTableBulkActionHasLabel('markPaid', 'Catat pembayaran angsuran terpilih')
-            ->callTableBulkAction('markPaid', $remaining, ['tanggal_bayar' => today()->toDateString()])
-            ->assertHasNoTableBulkActionErrors()->assertNotified('Angsuran terpilih ditandai terbayar.');
+        $next = $loan->angsurans()->where('status', '!=', 'lunas')->orderBy('angsuran_ke')->firstOrFail();
+        $component = Livewire::test(AngsuransRelationManager::class, ['ownerRecord' => $loan->fresh(), 'pageClass' => ViewPinjaman::class])
+            ->assertTableActionHidden('markPaid', $first->fresh())
+            ->assertDontSeeHtml('fi-ta-record-checkbox')
+            ->mountTableAction('markPaid', $next)
+            ->fillForm(['jenis_pembayaran' => 'lunas_sekaligus']);
+        $instance = $component->instance();
+        $preview = $instance->{$instance->getMountedActionSchemaName()}->getComponent('paymentPreview');
+        $this->assertStringContainsString('Status pinjaman akan menjadi', $preview->toHtml());
+        $component->callMountedAction()->assertHasNoTableActionErrors()
+            ->assertNotified('Angsuran ditandai terbayar.');
         $this->assertSame('lunas', $loan->fresh()->status);
-        $this->assertSame(3, $loan->angsurans()->where('status', 'lunas')->count());
+        $this->assertSame(2, $loan->angsurans()->where('status', 'lunas')->count());
+        $this->assertDatabaseHas('angsurans', [
+            'pinjaman_id' => $loan->id, 'jenis_pembayaran' => 'lunas_sekaligus', 'pokok' => 666668, 'bunga' => 0,
+        ]);
         $this->assertSame(0, app(MemberOverview::class)->loanSummary($loan->anggota)['active_remaining']);
         $this->actingAs($loan->anggota->user)->get('/anggota/pinjaman/'.$loan->id)->assertOk()->assertSee('Lunas')->assertSee('Terbayar');
         $this->assertSame([0, 1000001, 0], array_column($this->get('/anggota')->assertOk()->viewData('stats')['pinjaman'], 'amount'));
@@ -976,7 +986,7 @@ class AdminLoansTest extends TestCase
             ->assertDontSee('Pemeriksaan pengajuan');
         $first = $loan->angsurans()->orderBy('angsuran_ke')->firstOrFail();
         Livewire::test(AngsuransRelationManager::class, ['ownerRecord' => $loan, 'pageClass' => ViewPinjaman::class])
-            ->assertTableActionHidden('markPaid', $first)->assertTableBulkActionHidden('markPaid');
+            ->assertTableActionHidden('markPaid', $first)->assertDontSeeHtml('fi-ta-record-checkbox');
         $this->actingAs($head);
         Livewire::test(AngsuransRelationManager::class, ['ownerRecord' => $loan, 'pageClass' => ViewPinjaman::class])
             ->callTableAction('markPaid', $first, ['tanggal_bayar' => today()->toDateString()])

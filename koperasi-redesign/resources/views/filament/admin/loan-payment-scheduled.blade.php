@@ -11,8 +11,8 @@
             $rows = [
                 'Angsuran ke' => $installment->angsuran_ke.' dari '.$term,
                 'Pokok' => $rupiah($installment->pokok),
-                'Jasa' => $rupiah($installment->bunga),
-                'Total angsuran' => $rupiah($installment->total),
+                'Jasa' => $rupiah($scheduledPlan['interest'] ?? $installment->bunga),
+                'Total angsuran' => $rupiah($scheduledPlan['monthly_total'] ?? $installment->total),
             ];
         @endphp
     @elseif ($payoff['plan'] !== null)

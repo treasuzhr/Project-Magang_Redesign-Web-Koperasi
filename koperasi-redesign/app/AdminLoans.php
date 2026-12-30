@@ -186,10 +186,14 @@ class AdminLoans
     }
 
     /** @return array<string, mixed> */
-    public function previewPayment(Pinjaman $loan, int $installmentId, string $paidDate, string $paymentType, mixed $extraPrincipal = null): array
+    public function previewPayment(Pinjaman $loan, int $installmentId, string $paidDate, string $paymentType, mixed $extraPrincipal = null, bool $allowZeroExtra = false): array
     {
         abort_unless(LoanWorkflow::canRecordPayment($loan, auth()->user()), 403);
-        $data = $this->validatePayment([$installmentId], $paidDate, $paymentType, $extraPrincipal);
+        $zeroExtraPreview = $allowZeroExtra && $paymentType === 'tenor_maju' && in_array($extraPrincipal, [0, '0'], true);
+        $data = $this->validatePayment([$installmentId], $paidDate, $paymentType, $zeroExtraPreview ? 1 : $extraPrincipal);
+        if ($zeroExtraPreview) {
+            $data['pokok_tambahan'] = 0;
+        }
         $schedule = $loan->angsurans()->orderBy('angsuran_ke')->get();
 
         return $this->paymentPlan($loan, $schedule, $data);
@@ -225,7 +229,7 @@ class AdminLoans
                     if ($principal === null) {
                         $row->delete();
                     } else {
-                        $row->update(['pokok' => $principal, 'bunga' => $plan['interest'], 'total' => $principal + $plan['interest']]);
+                        $row->update(['pokok' => $principal, 'bunga' => $plan['scheduled_interest'], 'total' => $principal + $plan['scheduled_interest']]);
                     }
                 }
             }
@@ -286,6 +290,7 @@ class AdminLoans
         $paymentType = $data['jenis_pembayaran'];
         $maxExtra = max(0, $balance - $row->pokok);
         $futurePrincipal = [];
+        $scheduledInterest = $interest;
         $remainingInstallments = $pending->count() - $selected->count();
 
         if ($paymentType === 'biasa') {
@@ -305,7 +310,8 @@ class AdminLoans
             $month = substr($data['tanggal_bayar'], 0, 7);
             $monthAlreadyPaid = $paid->contains(fn ($item): bool => $item->jatuh_tempo->format('Y-m') === $month && $item->bunga > 0);
             $principal = $paymentType === 'lunas_sekaligus' ? $balance : $row->pokok + $extra;
-            $interest = $paymentType === 'lunas_sekaligus' && $monthAlreadyPaid ? 0 : $monthly['interest'];
+            $scheduledInterest = $monthly['interest'];
+            $interest = $monthAlreadyPaid ? 0 : $scheduledInterest;
             $futurePrincipal = $this->planRemainingSchedule($loan, $pending->slice(1)->values(), $balance - $principal);
             $remainingInstallments = count(array_filter($futurePrincipal, fn (?int $amount): bool => $amount !== null));
         }
@@ -316,6 +322,7 @@ class AdminLoans
             'term' => $loan->tenor_bulan,
             'principal' => $principal,
             'interest' => $interest,
+            'scheduled_interest' => $scheduledInterest,
             'extra' => $extra,
             'total' => $principal + $interest,
             'monthly_total' => $principal - $extra + $interest,
