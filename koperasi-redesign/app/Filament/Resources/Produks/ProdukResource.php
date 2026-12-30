@@ -97,10 +97,11 @@ class ProdukResource extends AdminResource
                         Select::make('kategori_id')->label('Kategori')->relationship('kategori', 'nama')->searchable()->preload()->nullable(),
                         TextInput::make('harga')->label('Harga (Rp)')->numeric()->step(1)->minValue(0)->maxValue(PHP_INT_MAX)->rules(['integer'])->required(),
                     ]),
-                    TextInput::make('stok')->label($isEditing ? 'Stok baru' : 'Stok')->integer()
+                    TextInput::make('stok')->label($isEditing ? 'Atur stok menjadi' : 'Stok')->integer()
                         ->minValue(0)->maxValue(2147483647)->default(0)->required(! $isEditing)
                         ->formatStateUsing(fn (mixed $state): mixed => $isEditing ? null : ($state ?? 0))
-                        ->helperText(fn (?Produk $record): ?string => $record ? "Stok tersedia {$record->stok}. Kosongkan jika stok tidak diubah." : null),
+                        ->hint(fn (?Produk $record): ?string => $record ? "Stok sekarang: {$record->stok}" : null)
+                        ->helperText($isEditing ? 'Angka ini menggantikan stok sekarang. Untuk barang yang datang, pakai order restok.' : null),
                     Textarea::make('deskripsi')->label('Deskripsi')->maxLength(2000)->rows(4)
                         ->helperText('Jelaskan produk secara singkat: bahan, ukuran, atau keterangan lain.')
                         ->extraAttributes(['class' => 'produk-description-input'])

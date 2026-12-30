@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trimStrings(except: ['captcha']);
         $middleware->alias(['role' => RequireRole::class]);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, PreventPrivatePageCaching::class);
         $middleware->appendToGroup('web', [

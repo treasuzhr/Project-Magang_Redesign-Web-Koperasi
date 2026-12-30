@@ -32,6 +32,10 @@
         </dl>
     </x-filament::section>
 
+    @if (auth()->user()?->isMarketAdmin())
+        @livewire(\App\Filament\Support\MartStockRecap::class)
+    @endif
+
     <x-filament::section heading="Stok tersedia saat ini">
         <ul class="divide-y divide-gray-200">
             @forelse ($products as $product)

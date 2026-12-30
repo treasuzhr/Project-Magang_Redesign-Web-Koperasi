@@ -1003,7 +1003,7 @@
                         <label for="captchaInput">Kode verifikasi</label>
                         <div class="captcha-box">
                             <img src="{{ route('login.captcha') }}" id="captchaCode" alt="Kode verifikasi CAPTCHA" class="captcha-code">
-                            <input type="text" name="captcha" id="captchaInput" placeholder="Kode pada gambar" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" value="{{ old('captcha') }}" required @if ($errors->has('captcha')) aria-invalid="true" aria-describedby="captchaError" @endif>
+                            <input type="text" name="captcha" id="captchaInput" placeholder="Kode pada gambar" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="6" value="{{ old('captcha') }}" required @if ($errors->has('captcha')) aria-invalid="true" aria-describedby="captchaError" @endif>
                             <button type="button" class="captcha-refresh" id="refreshCaptcha" aria-label="Segarkan kode" title="Segarkan kode">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"></path><path d="M19 12a7 7 0 0 0-12-5L5 9"></path><path d="M4 17v-5h5"></path><path d="M5 12a7 7 0 0 0 12 5l2-2"></path></svg>
                             </button>

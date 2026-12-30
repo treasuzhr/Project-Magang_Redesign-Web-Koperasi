@@ -67,18 +67,23 @@ class LoginCaptchaTest extends TestCase
             ->assertSessionMissing('member.authenticated');
     }
 
-    public function test_login_accepts_the_captcha_without_case_sensitivity(): void
+    public function test_login_rejects_captcha_with_different_case_or_extra_spaces_and_issues_a_fresh_code(): void
     {
         $member = Anggota::factory()->create();
         $member->user->update(['must_change_password' => false]);
-        $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
-            ->post('/login', [
-                'member_id' => $member->user->nip,
-                'password' => 'password',
-                'captcha' => 'ab2cde',
-            ])
-            ->assertRedirect('/anggota')
-            ->assertSessionMissing('captcha_answer')
-            ->assertSessionMissing('captcha_answer_created_at');
+        foreach (['ab2cde', ' AB2CDE '] as $answer) {
+            $this->withSession(['captcha_answer' => 'AB2CDE', 'captcha_answer_created_at' => now()->timestamp])
+                ->from('/login')->post('/login', [
+                    'member_id' => $member->user->nip,
+                    'password' => 'password',
+                    'captcha' => $answer,
+                ])->assertRedirect('/login')->assertSessionHasErrors('captcha')
+                ->assertSessionMissing('captcha_answer')->assertSessionMissing('captcha_answer_created_at')
+                ->assertSessionHasInput('member_id', $member->user->nip)
+                ->assertSessionMissing('_old_input.captcha')->assertSessionMissing('_old_input.password');
+            $this->assertGuest();
+            $this->get('/login')->assertOk();
+            $this->assertMatchesRegularExpression('/\A[A-HJ-NP-Z2-9]{6}\z/', session('captcha_answer'));
+        }
     }
 }

@@ -26,7 +26,7 @@ class LoanApplicationTest extends TestCase
     {
         parent::setUp();
         $this->member = Anggota::factory()->create(['user_id' => User::factory()->create(['must_change_password' => false])->id]);
-        foreach (['toko' => 'Toko', 'usipa' => 'Unit Simpan Pinjam', 'usipa_khusus' => 'USP Khusus'] as $code => $label) {
+        foreach (['toko' => 'Toko', 'usipa' => 'USIPA', 'usipa_khusus' => 'USIPASUS'] as $code => $label) {
             PinjamanJenis::create(['kode' => $code, 'nama' => $label, 'bunga_persen_per_bulan' => $code === 'toko' ? 2 : 1,
                 'plafon_maks' => 50000000, 'tenor_maks' => 36, 'butuh_dokumen_akad' => $code === 'usipa_khusus']);
         }
