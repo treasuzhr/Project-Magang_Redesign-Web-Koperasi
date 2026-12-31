@@ -149,13 +149,11 @@ class AdminSavingsWithdrawalTest extends TestCase
 
     public function test_correcting_an_approved_withdrawal_restores_balance_without_reopening_the_application(): void
     {
-        $admin = $this->admin();
         $member = $this->member();
         $this->deposit($member, 100000);
         $application = $this->application($member, 25000);
         $this->actingAs($this->loanUnitHead());
         app(AdminSavingsWithdrawal::class)->approve($application);
-        $this->actingAs($admin);
         $withdrawal = $application->transaksiSimpanan()->sole();
 
         $this->assertSame(75000, $member->saldoSimpanan('sukarela'));
@@ -214,7 +212,7 @@ class AdminSavingsWithdrawalTest extends TestCase
         $this->actingAs($member->user)->get('/anggota/simpanan/sukarela-nabung/'.today()->year)
             ->assertOk()->assertSeeText('Tarik')->assertSeeText('Rp -35.000');
 
-        $this->admin();
+        $this->actingAs($this->loanUnitHead());
         app(AdminSavings::class)->correct($withdrawal, 'Koreksi tarik Nabung');
         $this->assertSame(50000, $member->saldoSimpanan($nabung));
         $this->actingAs($member->user)->get($path)->assertOk()

@@ -41,9 +41,9 @@ class ListSimpananTransaksis extends ListRecords
     protected function getHeaderActions(): array
     {
         return [Action::make('record')->label('Catat transaksi')->schema(SimpananTransaksiResource::transactionFields())
-            ->visible(fn (): bool => auth()->user()?->role === 'admin')
+            ->authorize(fn (): bool => auth()->user()?->isSavingsUnitHead() ?? false)
             ->action(fn (array $data): SimpananTransaksi => SimpananTransaksiResource::validateAction($this, fn (): SimpananTransaksi => app(AdminSavings::class)->record($data)))->successNotificationTitle('Transaksi dicatat'),
-            Action::make('importSavings')->label('Impor setoran')->color('gray')->url(SimpananTransaksiResource::getUrl('import'))
+            Action::make('importSavings')->label('Impor simpanan')->color('gray')->url(SimpananTransaksiResource::getUrl('import'))
                 ->visible(fn (): bool => ImportSimpanan::canAccess()),
             ExportActions::make('admin.export.simpanan', fn (self $livewire): array => [
                 'tahun' => $livewire->getTableFilterState('tahun')['value'] ?? null,

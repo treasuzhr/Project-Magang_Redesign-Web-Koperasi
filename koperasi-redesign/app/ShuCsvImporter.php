@@ -278,10 +278,12 @@ class ShuCsvImporter
                 }
 
                 $counts = ['created' => 0, 'updated' => 0];
+                $members = MemberImportLookup::resolve(collect($preview['valid'])->pluck('nip'));
                 foreach ($preview['valid'] as $row) {
                     $period = $yearRecords[$row['year']];
                     $member = Anggota::query()->with('user')->lockForUpdate()->find($row['anggota_id']);
-                    if ($member === null || $member->user?->nip !== $row['nip'] || $member->user?->role !== 'anggota') {
+                    if ($member === null || $members->get($row['nip'])?->id !== $member->id
+                        || $member->user?->role !== 'anggota' || ! in_array($row['nip'], [$member->nomor_anggota, $member->user->nip], true)) {
                         throw ValidationException::withMessages(['preview' => 'Data anggota berubah sejak pratinjau. Unggah file kembali.']);
                     }
                     $isUpdate = ShuAnggota::query()
@@ -307,9 +309,9 @@ class ShuCsvImporter
 
     private function validateRows(array $parsedRows): array
     {
-        $nips = collect($parsedRows)->pluck('data.nip')->filter()->unique()->values();
+        $nips = collect($parsedRows)->pluck('data.nip');
         $years = collect($parsedRows)->pluck('data.tahun')->filter(fn ($year): bool => is_string($year) && ctype_digit($year))->map(fn (string $year): int => (int) $year)->unique();
-        $members = Anggota::query()->with('user')->whereHas('user', fn ($query) => $query->where('role', 'anggota')->whereIn('nip', $nips))->get()->keyBy(fn (Anggota $member): string => $member->user->nip);
+        $members = MemberImportLookup::resolve($nips);
         $periods = ShuPeriode::query()->whereIn('tahun', $years)->get()->keyBy('tahun');
         $memberIds = $members->pluck('id');
         $periodIds = $periods->pluck('id');

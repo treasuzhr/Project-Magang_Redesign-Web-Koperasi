@@ -34,7 +34,7 @@
                         @endif
                     </div>
                     <p class="member-avatar-card__name">{{ $memberProfile['name'] }}</p>
-                    <p class="member-avatar-card__id"><x-anggota.masked-id :value="$memberProfile['nip']" /></p>
+                    <p class="member-avatar-card__id">{{ $memberProfile['membership_number'] }}</p>
                     <p class="member-avatar-card__state">{{ $memberProfile['avatar_url'] ? 'Foto profil saat ini' : 'Belum ada foto profil' }}</p>
 
                     @if ($memberProfile['avatar_url'])

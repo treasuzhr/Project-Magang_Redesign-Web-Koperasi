@@ -142,6 +142,24 @@ class AdminPanelTest extends TestCase
         $this->assertTrue($forced->user->must_change_password);
     }
 
+    public function test_member_form_requires_membership_number_and_preserves_its_text(): void
+    {
+        $this->admin();
+
+        Livewire::test(CreateAnggota::class)
+            ->fillForm($this->data(['nomor_anggota' => '']))
+            ->call('create')
+            ->assertHasFormErrors(['nomor_anggota' => 'required']);
+
+        Livewire::test(CreateAnggota::class)
+            ->fillForm($this->data(['nomor_anggota' => '00Ab123']))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $member = Anggota::where('nama', 'Anggota Pengujian')->sole();
+        $this->assertSame('00Ab123', $member->nomor_anggota);
+    }
+
     public function test_member_credentials_fields_do_not_autofill_and_are_empty_on_create(): void
     {
         $this->admin();

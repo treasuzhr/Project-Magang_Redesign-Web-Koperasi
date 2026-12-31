@@ -67,6 +67,8 @@ class AdminShuImportTest extends TestCase
     {
         $nip = '000000000000000123';
         $member = Anggota::factory()->create(['user_id' => User::factory()->create(['nip' => $nip])->id]);
+        $nrp = '000123/pAb';
+        $memberWithNrp = Anggota::factory()->create(['nomor_anggota' => $nrp]);
         $this->get(route('admin.shu.template', ['format' => 'xlsx']))->assertDownload('templat-shu-koperasi.xlsx');
         $file = tempnam(sys_get_temp_dir(), 'shu-');
         $writer = new Writer;
@@ -78,16 +80,19 @@ class AdminShuImportTest extends TestCase
         $values = array_combine(ShuCsvImporter::HEADERS, $this->row($nip, 2030, 13723));
         $values['jasa_sipa_angg'] = $values['shu_jasa_sipa_angg'] = '';
         $writer->addRow(Row::fromValues([1, ...array_map(fn (string $key): mixed => $values[$key], ShuCsvImporter::COOPERATIVE_COLUMNS)]));
+        $nrpValues = array_replace($values, ['nip' => $nrp]);
+        $writer->addRow(Row::fromValues([2, ...array_map(fn (string $key): mixed => $nrpValues[$key], ShuCsvImporter::COOPERATIVE_COLUMNS)]));
         $writer->close();
 
         try {
             $page = Livewire::test(ImportShuAnggota::class)
                 ->set('data.csv', UploadedFile::fake()->createWithContent('shu.xlsx', file_get_contents($file)))
-                ->call('preview')->assertHasNoErrors()->assertSee($nip);
+                ->call('preview')->assertHasNoErrors()->assertSee($nip)->assertSee($nrp);
             $this->assertSame(0, ShuAnggota::count());
 
             $page->call('confirmImport');
             $this->assertSame(13723, (int) ShuAnggota::where('anggota_id', $member->id)->sum('shu'));
+            $this->assertSame(13723, (int) ShuAnggota::where('anggota_id', $memberWithNrp->id)->sum('shu'));
         } finally {
             unlink($file);
         }

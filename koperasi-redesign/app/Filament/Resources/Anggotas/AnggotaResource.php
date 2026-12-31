@@ -50,7 +50,10 @@ class AnggotaResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('nomor_anggota')->label('Nomor anggota')->maxLength(255)->unique(ignoreRecord: true),
+            TextInput::make('nomor_anggota')->label('Nomor anggota')
+                ->helperText('Isi NIP/NRP sesuai data anggota di Excel.')
+                ->required()->maxLength(255)->unique(ignoreRecord: true)
+                ->validationMessages(['required' => 'Nomor anggota wajib diisi.']),
             TextInput::make('nama')->label('Nama')->required()->maxLength(255),
             TextInput::make('nip')->label('Username')->default(null)->autocomplete('off')
                 ->extraInputAttributes(['name' => 'cooperative_member_reference', 'data-form-type' => 'other'])

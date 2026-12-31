@@ -527,7 +527,7 @@ class AnggotaController extends Controller
         $member = $overview->memberProfile($anggota);
         $history = $overview->shuHistory($anggota);
         $rows = $history->map(fn (array $item, int $index): array => [
-            'number' => $index + 1, 'nip' => $member['nip'], 'name' => $member['name'],
+            'number' => $index + 1, 'nip' => $member['membership_number'], 'name' => $member['name'],
             'amount' => $item['amount'], 'year' => $item['year'],
             'action_url' => route('anggota.shu.detail', ['tahun' => $item['year']]),
             'action_aria_label' => 'Lihat detail SHU tahun '.$item['year'],

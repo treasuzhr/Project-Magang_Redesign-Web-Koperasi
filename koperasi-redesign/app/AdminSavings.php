@@ -15,7 +15,7 @@ class AdminSavings
 {
     public function record(array $input): SimpananTransaksi
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(auth()->user()?->isSavingsUnitHead(), 403);
         $data = $this->validate($input);
         // Aturan sementara: penarikan biasa hanya sukarela; pokok/wajib saat keluar. Konfirmasi ke pengurus.
         if ($data['tipe'] === 'tarik' && $data['jenis'] !== 'sukarela') {
@@ -39,7 +39,7 @@ class AdminSavings
 
     public function correct(SimpananTransaksi $original, string $reason): SimpananTransaksi
     {
-        abort_unless(auth()->user()?->role === 'admin', 403);
+        abort_unless(auth()->user()?->isSavingsUnitHead(), 403);
         $data = Validator::make(['keterangan' => trim($reason)], ['keterangan' => ['required', 'string', 'max:1800']], ['keterangan.required' => 'Alasan koreksi wajib diisi.'])->validate();
 
         try {

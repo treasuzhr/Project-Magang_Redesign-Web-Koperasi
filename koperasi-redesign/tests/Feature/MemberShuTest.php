@@ -19,7 +19,8 @@ class MemberShuTest extends TestCase
         $this->seed(CooperativeDemoSeeder::class);
         $user = User::where('nip', CooperativeDemoSeeder::ANGGOTA_NIP)->firstOrFail();
         $user->update(['must_change_password' => false]);
-        $response = $this->actingAs($user)->get('/anggota/shu')->assertOk();
+        $user->anggota()->update(['nomor_anggota' => '00Ab123/p']);
+        $response = $this->actingAs($user)->get('/anggota/shu')->assertOk()->assertSee('title="00Ab123/p"', false);
         $rows = $response->viewData('rows');
         $this->assertNotEmpty($rows);
         $this->assertNotContains(2025, array_column($rows, 'year'));

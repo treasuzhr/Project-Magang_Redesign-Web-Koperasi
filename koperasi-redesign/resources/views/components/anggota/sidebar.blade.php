@@ -294,7 +294,7 @@
                 @endif
             </div>
             <h2>{{ $member['name'] }}</h2>
-            <p class="member-profile__nip"><x-anggota.masked-id :value="$member['nip']" /></p>
+            <p class="member-profile__nip">{{ $member['membership_number'] }}</p>
             <div class="member-divider"></div>
             <span class="member-label">Jabatan</span>
             <span class="member-value">{{ $member['jabatan'] }}</span>

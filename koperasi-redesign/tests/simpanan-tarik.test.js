@@ -15,6 +15,10 @@ test('invalid withdrawal amounts show field errors before confirmation', async (
     });
     const amountError = { id: 'withdrawal-amount-error', hidden: true };
     const confirmAmount = {};
+    const confirmSource = {};
+    const source = Object.assign(new EventTarget(), {
+        value: 'sukarela', selectedOptions: [{ label: 'Simpanan sukarela' }],
+    });
     const dialog = {
         open: false,
         showModal() { this.open = true; },
@@ -22,17 +26,23 @@ test('invalid withdrawal amounts show field errors before confirmation', async (
     };
     const formElements = new Map([
         ['[data-withdrawal-amount]', amountInput],
+        ['[data-withdrawal-source]', source],
         ['#withdrawal-amount-error', amountError],
         ['[data-withdrawal-confirm-amount]', confirmAmount],
+        ['[data-withdrawal-confirm-source]', confirmSource],
         ['[data-withdrawal-dialog]', dialog],
     ]);
-    let balanceRegion = { dataset: { availableBalance: '125000' } };
+    const balances = { sukarela: '125000', sukarela_nabung: '100000' };
     const form = Object.assign(new EventTarget(), {
-        closest: () => ({ querySelector: () => balanceRegion }),
-        querySelector: (selector) => formElements.get(selector) ?? new EventTarget(),
+        querySelector(selector) {
+            const balance = selector.match(/^\[data-balance-source="([a-z_]+)"\]$/);
+            return balance ? { dataset: { availableBalance: balances[balance[1]] } }
+                : formElements.get(selector) ?? new EventTarget();
+        },
     });
     globalThis.document = { querySelector: () => form };
     globalThis.window = new EventTarget();
+    globalThis.CSS = { escape: (value) => value };
 
     try {
         await import('../resources/js/modules/simpanan-tarik.js');
@@ -63,14 +73,17 @@ test('invalid withdrawal amounts show field errors before confirmation', async (
         form.dispatchEvent(new Event('submit', { cancelable: true }));
         assert.equal(dialog.open, true);
         assert.equal(confirmAmount.textContent, 'Rp 125.000');
+        assert.equal(confirmSource.textContent, 'Simpanan sukarela');
 
         dialog.close();
-        balanceRegion = { dataset: { availableBalance: '100000' } };
+        source.value = 'sukarela_nabung';
+        source.dispatchEvent(new Event('change'));
         form.dispatchEvent(new Event('submit', { cancelable: true }));
         assert.equal(dialog.open, false);
         assert.equal(amountError.textContent, 'Jumlah melebihi saldo tersedia Rp 100.000.');
     } finally {
         delete globalThis.document;
         delete globalThis.window;
+        delete globalThis.CSS;
     }
 });

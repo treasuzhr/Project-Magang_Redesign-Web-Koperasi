@@ -16,6 +16,7 @@ use Filament\Schemas\Components\View;
 use Filament\Support\RawJs;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
@@ -45,6 +46,10 @@ class AngsuransRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->addSelect(['next_unpaid_id' => Angsuran::query()
+                ->select('next_installment.id')->whereColumn('next_installment.pinjaman_id', 'angsurans.pinjaman_id')
+                ->from('angsurans as next_installment')->where('next_installment.status', '!=', 'lunas')
+                ->orderBy('next_installment.angsuran_ke')->limit(1)]))
             ->columns([
                 TextColumn::make('angsuran_ke')->label('Angsuran ke'), TextColumn::make('jatuh_tempo')->label('Periode angsuran')->formatStateUsing(fn (mixed $state): string => Carbon::parse($state)->locale('id')->translatedFormat('F Y')),
                 TextColumn::make('pokok')->alignEnd()->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')), TextColumn::make('bunga')->label('Jasa')->alignEnd()->formatStateUsing(fn (mixed $state): string => 'Rp '.number_format((float) $state, 0, ',', '.')),
@@ -59,7 +64,8 @@ class AngsuransRelationManager extends RelationManager
                     ->modalDescription(fn (): string => $this->paymentModalDescription())
                     ->modalSubmitActionLabel('Catat pembayaran')
                     ->schema(fn (Angsuran $record): array => $this->paymentFields($record))
-                    ->visible(fn (Angsuran $record): bool => ! $this->isReadOnly() && $record->status !== 'lunas' && $this->getOwnerRecord()->status === 'berjalan')
+                    ->visible(fn (Angsuran $record): bool => ! $this->isReadOnly()
+                        && $record->id === (int) $record->next_unpaid_id && $this->getOwnerRecord()->status === 'berjalan')
                     ->action(function (Angsuran $record, array $data): void {
                         app(AdminLoans::class)->markPaid($this->getOwnerRecord(), [$record->id], $data['tanggal_bayar'], $data['jenis_pembayaran'] ?? 'biasa', $data['pokok_tambahan'] ?? null);
                     })
@@ -95,8 +101,7 @@ class AngsuransRelationManager extends RelationManager
                     'tenor_maju' => 'Angsuran bulan ini ditambah pembayaran pokok. Jadwal menjadi lebih pendek.',
                     default => null,
                 })
-                ->options(fn (): array => $this->getOwnerRecord()->angsurans()->where('status', '!=', 'lunas')->orderBy('angsuran_ke')->value('id') === $record->id
-                    ? AdminLoans::PAYMENT_TYPES : ['biasa' => AdminLoans::PAYMENT_TYPES['biasa']]),
+                ->options(AdminLoans::PAYMENT_TYPES),
             TextInput::make('pokok_tambahan')->label('Tambahan pokok')->prefix('Rp')->inputMode('numeric')
                 ->default(0)
                 ->helperText('Dibayar di luar angsuran bulan ini. Mengurangi sisa pokok dan memperpendek jadwal.')

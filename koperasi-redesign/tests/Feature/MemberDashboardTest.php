@@ -84,6 +84,24 @@ class MemberDashboardTest extends TestCase
         $this->assertSame(600000, (int) $user->anggota->simpananTransaksis()->activeNabungDeposits()->sum('nominal'));
     }
 
+    public function test_profile_displays_the_membership_number_with_its_original_characters(): void
+    {
+        $member = $this->member();
+        $member->update(['nomor_anggota' => '00123456789/pAb']);
+        $member->user->update(['nip' => 'AKUN-FIKTIF']);
+
+        $this->actingAs($member->user)->get('/anggota')->assertOk()
+            ->assertSee('<p class="member-profile__nip">00123456789/pAb</p>', false);
+
+        $this->get('/anggota/ubah-avatar')->assertOk()
+            ->assertSee('<p class="member-avatar-card__id">00123456789/pAb</p>', false);
+
+        $member->update(['nomor_anggota' => null]);
+
+        $this->actingAs($member->user->fresh())->get('/anggota')->assertOk()
+            ->assertSee('<p class="member-profile__nip">AKUN-FIKTIF</p>', false);
+    }
+
     public function test_all_four_savings_balances_subtract_withdrawals_and_update_both_charts(): void
     {
         $member = $this->member();

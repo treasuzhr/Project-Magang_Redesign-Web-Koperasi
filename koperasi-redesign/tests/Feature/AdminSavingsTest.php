@@ -47,17 +47,32 @@ class AdminSavingsTest extends TestCase
         return $extra + ['anggota_id' => $this->member->id, 'jenis' => 'sukarela', 'tipe' => 'setor', 'nominal' => 10000, 'tanggal' => '2025-01-01'];
     }
 
+    private function recordAsUsipa(array $extra = []): SimpananTransaksi
+    {
+        $actor = auth()->user();
+        $this->actingAs($this->loanUnitHead());
+
+        try {
+            return app(AdminSavings::class)->record($this->input($extra));
+        } finally {
+            $this->actingAs($actor);
+        }
+    }
+
     public function test_deposit_withdraw_correction_and_member_balances(): void
     {
-        $setor = app(AdminSavings::class)->record($this->input());
-        app(AdminSavings::class)->record($this->input(['tipe' => 'tarik', 'nominal' => 2000]));
+        $setor = $this->recordAsUsipa();
+        $this->recordAsUsipa(['tipe' => 'tarik', 'nominal' => 2000]);
         $this->assertSame(8000, app(MemberOverview::class)->savings($this->member)['summary']['sukarela']);
+        $this->actingAs($this->loanUnitHead());
         $this->expectException(ValidationException::class);
         app(AdminSavings::class)->correct($setor, 'Salah pencatatan');
     }
 
-    public function test_nabung_deposits_can_be_recorded_and_filtered_by_admin_and_imported_by_kanit(): void
+    public function test_nabung_deposits_can_be_recorded_and_imported_by_usipa_unit_head_and_filtered_by_admin(): void
     {
+        $admin = auth()->user();
+        $this->actingAs($this->loanUnitHead());
         $kind = SimpananTransaksi::SUKARELA_NABUNG;
         $component = Livewire::test(ListSimpananTransaksis::class)->mountAction('record')
             ->assertFormFieldExists('jenis', fn (Select $field): bool => $field->getOptions()[$kind] === 'Nabung')
@@ -68,20 +83,19 @@ class AdminSavingsTest extends TestCase
         $deposit = SimpananTransaksi::where('jenis', $kind)->sole();
         $this->assertSame('setor', $deposit->tipe);
         $ordinary = app(AdminSavings::class)->record($this->input());
-        Livewire::test(ListSimpananTransaksis::class)->filterTable('jenis', $kind)
-            ->assertCanSeeTableRecords([$deposit])->assertCanNotSeeTableRecords([$ordinary]);
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $this->input(['jenis' => $kind, 'tipe' => 'tarik']))
             ->assertHasActionErrors(['tipe']);
         $this->assertDatabaseMissing('simpanan_transaksis', ['jenis' => $kind, 'tipe' => 'tarik']);
 
-        $csv = UploadedFile::fake()->createWithContent('nabung.csv', "nip,jenis,jumlah,tanggal,keterangan\n{$this->member->user->nip},{$kind},50000,2025-02-01,Setoran tambahan\n");
-        $admin = auth()->user();
-        $this->actingAs($this->loanUnitHead());
+        $nrp = '00Ab123/p';
+        $this->member->update(['nomor_anggota' => $nrp]);
+        $csv = UploadedFile::fake()->createWithContent('nabung.csv', "nip,jenis,jumlah,tanggal,keterangan\n{$nrp},{$kind},50000,2025-02-01,Setoran tambahan\n");
         $importer = app(SavingsCsvImporter::class);
         $preview = $importer->preview($csv->getPathname());
         $this->assertSame(1, $preview['counts']['valid']);
+        $this->assertSame($nrp, $preview['valid'][0]['data']['nip']);
         $importer->confirm($importer->storePreview($preview));
-        $this->assertDatabaseHas('simpanan_transaksis', ['jenis' => $kind, 'tipe' => 'setor', 'nominal' => 50000]);
+        $this->assertDatabaseHas('simpanan_transaksis', ['anggota_id' => $this->member->id, 'jenis' => $kind, 'tipe' => 'setor', 'nominal' => 50000]);
         $overview = app(AdminOverview::class);
         $this->assertSame(10000, $overview->totals()['savings']);
         $this->assertSame(10000, array_sum($overview->monthlySavings(2025)['setor']));
@@ -89,12 +103,15 @@ class AdminSavingsTest extends TestCase
         $this->assertSame([2025, 2024], $overview->savingsYears(includeNabung: true));
         $this->get(route('admin.simpanan.template', ['jenis' => $kind]))->assertDownload('templat-setoran.csv');
         $this->actingAs($admin);
+        Livewire::test(ListSimpananTransaksis::class)->filterTable('jenis', $kind)
+            ->assertCanSeeTableRecords([$deposit])->assertCanNotSeeTableRecords([$ordinary]);
         $this->get(route('admin.export.simpanan', ['jenis' => $kind]))->assertDownload('transaksi-simpanan-'.today()->toDateString().'.xlsx');
     }
 
     public function test_valid_correction_preserves_original_and_reverses_the_amount(): void
     {
-        $original = app(AdminSavings::class)->record($this->input(['jenis' => 'pokok']));
+        $original = $this->recordAsUsipa(['jenis' => 'pokok']);
+        $this->actingAs($this->loanUnitHead());
         $opposite = app(AdminSavings::class)->correct($original, 'Salah jenis');
         $this->assertSame('tarik', $opposite->tipe);
         $this->assertSame($original->nominal, $opposite->nominal);
@@ -119,7 +136,8 @@ class AdminSavingsTest extends TestCase
 
     public function test_correction_can_only_be_created_once_and_reversals_cannot_be_corrected(): void
     {
-        $original = app(AdminSavings::class)->record($this->input(['jenis' => 'pokok']));
+        $original = $this->recordAsUsipa(['jenis' => 'pokok']);
+        $this->actingAs($this->loanUnitHead());
         $reversal = app(AdminSavings::class)->correct($original, 'Salah pencatatan');
 
         foreach ([$original, $original, $reversal] as $transaction) {
@@ -137,7 +155,8 @@ class AdminSavingsTest extends TestCase
 
     public function test_unique_correction_link_is_enforced_by_database(): void
     {
-        $original = app(AdminSavings::class)->record($this->input(['jenis' => 'pokok']));
+        $original = $this->recordAsUsipa(['jenis' => 'pokok']);
+        $this->actingAs($this->loanUnitHead());
         $reversal = app(AdminSavings::class)->correct($original, 'Salah pencatatan');
 
         $this->expectException(QueryException::class);
@@ -155,15 +174,20 @@ class AdminSavingsTest extends TestCase
 
     public function test_correction_modal_shows_transaction_summary_and_note_action_changes_only_note(): void
     {
-        $original = app(AdminSavings::class)->record($this->input([
+        $original = $this->recordAsUsipa([
             'jenis' => 'pokok',
             'nominal' => 12000,
             'tanggal' => '2025-01-01',
             'keterangan' => 'Catatan lama',
-        ]));
+        ]);
 
+        $admin = auth()->user();
         Livewire::test(ListSimpananTransaksis::class)
-            ->assertTableActionExists('editNote')
+            ->assertTableActionExists('editNote')->assertTableActionHidden('correct', $original);
+
+        $this->actingAs($this->loanUnitHead());
+        Livewire::test(ListSimpananTransaksis::class)
+            ->assertTableActionVisible('correct', $original)
             ->mountTableAction('correct', $original)
             ->assertMountedActionModalSee([
                 'Konfirmasi koreksi transaksi',
@@ -173,6 +197,7 @@ class AdminSavingsTest extends TestCase
                 'membuat transaksi pembalik',
             ]);
 
+        $this->actingAs($admin);
         Livewire::test(ListSimpananTransaksis::class)
             ->callTableAction('editNote', $original, ['keterangan' => 'Catatan diperbarui'])
             ->assertHasNoTableActionErrors();
@@ -188,6 +213,7 @@ class AdminSavingsTest extends TestCase
 
     public function test_invalid_transactions_leave_balances_unchanged(): void
     {
+        $this->actingAs($this->loanUnitHead());
         app(AdminSavings::class)->record($this->input());
         foreach ([['tipe' => 'tarik', 'nominal' => 10001], ['jenis' => 'pokok', 'tipe' => 'tarik'], ['jenis' => 'wajib', 'tipe' => 'tarik'], ['jenis' => 'khusus', 'tipe' => 'tarik'], ['nominal' => 0], ['nominal' => '1.5'], ['tanggal' => today()->addDay()->toDateString()]] as $invalid) {
             try {
@@ -251,6 +277,19 @@ class AdminSavingsTest extends TestCase
             ->assertStreamedContent($expected);
     }
 
+    public function test_import_does_not_assign_an_identifier_shared_by_two_members(): void
+    {
+        $this->actingAs($this->loanUnitHead());
+        $this->member->update(['nomor_anggota' => '00Ab123/p']);
+        Anggota::factory()->create(['user_id' => User::factory()->create(['nip' => '00Ab123/p'])->id]);
+        $file = UploadedFile::fake()->createWithContent('setoran.csv', "nip,jenis,jumlah,tanggal,keterangan\n00Ab123/p,wajib,5000,2025-02-01,Gaji\n");
+
+        $preview = app(SavingsCsvImporter::class)->preview($file->getPathname());
+
+        $this->assertSame(['valid' => 0, 'errors' => 1], $preview['counts']);
+        $this->assertDatabaseCount('simpanan_transaksis', 0);
+    }
+
     public function test_importer_ignores_example_rows_without_counting_them_as_skipped(): void
     {
         $nip = $this->member->user->nip;
@@ -266,11 +305,11 @@ class AdminSavingsTest extends TestCase
 
     public function test_savings_import_page_explains_how_to_fill_and_upload_the_template(): void
     {
-        $this->get('/admin/simpanan')->assertOk()->assertDontSee('Impor setoran');
+        $this->get('/admin/simpanan')->assertOk()->assertDontSee('Impor simpanan');
         $this->get('/admin/simpanan/impor')->assertForbidden();
 
         $this->actingAs($this->loanUnitHead());
-        $this->get('/admin/simpanan')->assertOk()->assertSee('Impor setoran')->assertDontSee('Unduh templat');
+        $this->get('/admin/simpanan')->assertOk()->assertSee('Impor simpanan')->assertDontSee('Unduh templat');
         $this->get('/admin/simpanan/impor')->assertOk()->assertSee([
             'Unduh template',
             route('admin.simpanan.template', ['format' => 'xlsx']),
@@ -308,18 +347,20 @@ class AdminSavingsTest extends TestCase
     public function test_savings_import_is_restricted_to_the_active_usipa_unit_head(): void
     {
         $admin = auth()->user();
-        $transaction = app(AdminSavings::class)->record($this->input());
+        $transaction = $this->recordAsUsipa();
         $kanit = $this->loanUnitHead();
         $disabled = $this->loanUnitHead();
         $disabled->forceFill(['loan_officer_disabled_at' => now()])->save();
 
-        Livewire::test(ListSimpananTransaksis::class)->assertCanSeeTableRecords([$transaction])->assertActionHidden('importSavings');
+        Livewire::test(ListSimpananTransaksis::class)->assertCanSeeTableRecords([$transaction])
+            ->assertActionHidden('importSavings')->assertActionHidden('record')
+            ->mountAction('record')->assertActionNotMounted('record');
         $this->actingAs($kanit)->get('/admin/pinjaman')->assertOk()
             ->assertSeeHtml('href="'.url('/admin/simpanan').'"')
             ->assertSeeHtml('href="'.url('/admin/pengajuan-tarik').'"');
         Livewire::test(ListSimpananTransaksis::class)->assertCanSeeTableRecords([$transaction])
-            ->assertActionVisible('importSavings')->assertActionHidden('record')
-            ->assertTableActionHidden('correct', $transaction)->assertTableActionHidden('editNote', $transaction);
+            ->assertActionVisible('importSavings')->assertActionVisible('record')
+            ->assertTableActionVisible('correct', $transaction)->assertTableActionHidden('editNote', $transaction);
 
         $file = UploadedFile::fake()->createWithContent('setoran.csv', "nip,jenis,jumlah,tanggal,keterangan\n{$this->member->user->nip},wajib,5000,2025-02-01,Gaji\n");
         $token = $this->uploadSavings($file)->get('previewToken');
@@ -438,11 +479,14 @@ class AdminSavingsTest extends TestCase
 
     public function test_record_action_filters_and_readonly_relation(): void
     {
+        $admin = auth()->user();
+        $this->actingAs($this->loanUnitHead());
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $this->input())->assertHasNoActionErrors();
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $this->input(['tipe' => 'tarik', 'nominal' => 10001]))->assertHasActionErrors(['nominal']);
         $row = SimpananTransaksi::firstOrFail();
         Livewire::test(ListSimpananTransaksis::class)->set('activeTab', 'setor')->filterTable('jenis', 'sukarela')->searchTable($this->member->user->nip)->assertCanSeeTableRecords([$row]);
         Livewire::test(ListSimpananTransaksis::class)->set('activeTab', 'tarik')->assertCanNotSeeTableRecords([$row]);
+        $this->actingAs($admin);
         Livewire::test(SimpananTransaksisRelationManager::class, ['ownerRecord' => $this->member, 'pageClass' => ViewAnggota::class])->assertCanSeeTableRecords([$row])->assertTableActionDoesNotExist('edit')->assertTableActionDoesNotExist('delete');
         $this->get(route('admin.simpanan.template'))->assertDownload('templat-setoran.csv');
         $file = UploadedFile::fake()->createWithContent('setoran.csv', 'nip,jenis,jumlah,tanggal,keterangan'."\n".$this->member->user->nip.',wajib,10,2025-02-02,Gaji');
@@ -450,6 +494,33 @@ class AdminSavingsTest extends TestCase
         $this->assertSame(0, SimpananTransaksi::where('nominal', 10)->count());
         $component->call('confirmImport');
         $this->assertDatabaseHas('simpanan_transaksis', ['anggota_id' => $this->member->id, 'nominal' => 10]);
+    }
+
+    public function test_manual_recording_and_correction_reject_admin_and_heads_outside_active_usipa(): void
+    {
+        $transaction = $this->recordAsUsipa();
+        $disabled = $this->loanUnitHead();
+        $disabled->forceFill(['loan_officer_disabled_at' => now()])->save();
+
+        foreach ([auth()->user(), $this->loanUnitHead('toko'), $this->loanUnitHead('usipa_khusus'), $disabled] as $actor) {
+            $this->actingAs($actor);
+
+            try {
+                app(AdminSavings::class)->record($this->input());
+                $this->fail('Pencatatan transaksi harus ditolak.');
+            } catch (HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+
+            try {
+                app(AdminSavings::class)->correct($transaction, 'Koreksi pengujian');
+                $this->fail('Koreksi transaksi harus ditolak.');
+            } catch (HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+        }
+
+        $this->assertDatabaseCount('simpanan_transaksis', 1);
     }
 
     private function uploadSavings(UploadedFile $file)

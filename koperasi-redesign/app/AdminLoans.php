@@ -281,6 +281,9 @@ class AdminLoans
         if ($selected->count() !== count($data['ids'])) {
             throw ValidationException::withMessages(['ids' => 'Angsuran tidak sesuai dengan pinjaman ini atau sudah terbayar.']);
         }
+        if ($selected->count() !== 1 || $selected->first()->id !== $pending->first()?->id) {
+            throw ValidationException::withMessages(['ids' => 'Pilih angsuran paling awal yang belum terbayar.']);
+        }
 
         $balance = $this->remainingPrincipal($loan, (int) $paid->sum('pokok'));
         $row = $selected->first();
@@ -298,7 +301,7 @@ class AdminLoans
                 throw ValidationException::withMessages(['ids' => 'Total pokok angsuran melampaui sisa pokok.']);
             }
         } else {
-            if ($selected->count() !== 1 || $row->id !== $pending->first()->id || $balance === 0) {
+            if ($balance === 0) {
                 throw ValidationException::withMessages(['ids' => 'Pilih angsuran paling awal yang belum terbayar.']);
             }
             if ($paymentType === 'tenor_maju' && $extra > $maxExtra) {

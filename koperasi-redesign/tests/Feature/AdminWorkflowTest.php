@@ -41,14 +41,15 @@ class AdminWorkflowTest extends TestCase
         $this->get('/admin')->assertOk();
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::bootCurrentPanel();
+        $admin = auth()->user();
+        Livewire::test(ListSimpananTransaksis::class)->assertActionHidden('record');
+        $this->actingAs($this->loanUnitHead());
         $member = User::where('nip', CooperativeDemoSeeder::ANGGOTA_NIP)->firstOrFail()->anggota;
         $before = app(MemberOverview::class)->savings($member)['summary']['sukarela'];
         $input = ['anggota_id' => $member->id, 'jenis' => 'sukarela', 'tanggal' => today()->toDateString(), 'keterangan' => 'Pengujian alur'];
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $input + ['tipe' => 'setor', 'nominal' => 50000])->assertHasNoActionErrors();
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $input + ['tipe' => 'tarik', 'nominal' => 10000])->assertHasNoActionErrors();
         Livewire::test(ListSimpananTransaksis::class)->callAction('record', $input + ['tipe' => 'tarik', 'nominal' => 999999999])->assertHasActionErrors(['nominal']);
-        $admin = auth()->user();
-        $this->actingAs($this->loanUnitHead());
         $csv = 'nip,jenis,jumlah,tanggal,keterangan'."\n".CooperativeDemoSeeder::ANGGOTA_NIP.',wajib,1234,2026-01-19,Uji impor';
         $component = Livewire::test(ImportSimpanan::class)
             ->set('data.csv', UploadedFile::fake()->createWithContent('setoran.csv', $csv))

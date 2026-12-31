@@ -33,6 +33,11 @@ class Anggota extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function membershipNumber(): string
+    {
+        return $this->nomor_anggota ?? $this->user->nip;
+    }
+
     public function simpananTransaksis(): HasMany
     {
         return $this->hasMany(SimpananTransaksi::class, 'anggota_id');

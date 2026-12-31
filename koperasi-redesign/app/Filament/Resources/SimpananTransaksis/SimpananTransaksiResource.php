@@ -110,7 +110,8 @@ class SimpananTransaksiResource extends AdminResource
                 ->modalHeading('Konfirmasi koreksi transaksi')
                 ->modalDescription(fn (SimpananTransaksi $record): string => 'Transaksi yang akan dibatalkan: '.SimpananTransaksi::jenisLabel($record->jenis).' '.ucfirst($record->tipe).' Rp '.number_format($record->nominal, 0, ',', '.').' untuk '.$record->anggota->nama.' pada '.$record->tanggal->format('d M Y').'. Tindakan ini membuat transaksi pembalik; transaksi asli tetap tersimpan.')
                 ->schema([Textarea::make('keterangan')->label('Alasan koreksi')->required()->maxLength(1800)])
-                ->visible(fn (SimpananTransaksi $record): bool => auth()->user()?->role === 'admin' && $record->koreksi_dari_id === null && ! $record->dikoreksiOleh()->exists())
+                ->authorize(fn (): bool => auth()->user()?->isSavingsUnitHead() ?? false)
+                ->visible(fn (SimpananTransaksi $record): bool => $record->koreksi_dari_id === null && ! $record->dikoreksiOleh()->exists())
                 ->action(fn (SimpananTransaksi $record, array $data, Component $livewire): SimpananTransaksi => static::validateAction($livewire, fn (): SimpananTransaksi => app(AdminSavings::class)->correct($record, $data['keterangan']), 'keterangan'))
                 ->successNotificationTitle('Koreksi dicatat'),
             Action::make('editNote')->label('Ubah catatan')

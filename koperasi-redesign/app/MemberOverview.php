@@ -41,7 +41,7 @@ class MemberOverview
         return ['summary' => $summary, 'total' => array_sum($summary)];
     }
 
-    /** @return array{name: string, nip: string, jabatan: string, avatar_url: ?string, initials: string} */
+    /** @return array{name: string, nip: string, membership_number: string, jabatan: string, avatar_url: ?string, initials: string} */
     public function memberProfile(Anggota $anggota): array
     {
         $anggota->loadMissing('user');
@@ -59,6 +59,7 @@ class MemberOverview
 
         return [
             'name' => $name, 'nip' => $anggota->user->nip,
+            'membership_number' => $anggota->membershipNumber(),
             'jabatan' => $anggota->jabatan ?: 'Belum diisi',
             'avatar_url' => $avatarUrl,
             'initials' => collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($part) => mb_substr($part, 0, 1))->implode(''),
@@ -105,7 +106,7 @@ class MemberOverview
             ->selectRaw('MAX(tanggal) AS latest_date')->groupByRaw($yearExpression)
             ->orderByDesc('latest_date')->orderByDesc('year')->paginate($perPage)->withQueryString();
         $anggota->loadMissing('user');
-        $nip = $anggota->user->nip;
+        $nip = $anggota->membershipNumber();
         $first = $paginator->firstItem() ?? 0;
 
         return $paginator->through(fn ($row, int $index): array => [

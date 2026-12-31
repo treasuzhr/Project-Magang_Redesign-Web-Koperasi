@@ -289,9 +289,7 @@
                                     @endisset
                                 @elseif (($column['format'] ?? null) === 'date')
                                     {{ \Illuminate\Support\Carbon::parse($row[$key])->locale('id')->translatedFormat($column['date_format'] ?? 'j F Y') }}
-                                @elseif ($key === 'nip')
-                                    <x-anggota.masked-id :value="$row[$key]" />
-                                @elseif ($key === 'application_number' || ! empty($column['identifier']) || ! empty($row['identifier'][$key]))
+                                @elseif (in_array($key, ['application_number', 'nip'], true) || ! empty($column['identifier']) || ! empty($row['identifier'][$key]))
                                     <span class="member-table__code" title="{{ $row[$key] }}">{{ $row[$key] }}</span>
                                 @else
                                     {{ $row[$key] }}{{ $column['suffix'] ?? '' }}

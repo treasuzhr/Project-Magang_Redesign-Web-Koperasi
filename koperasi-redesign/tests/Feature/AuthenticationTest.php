@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Anggota;
 use App\Models\User;
 use Database\Seeders\CooperativeDemoSeeder;
+use Database\Seeders\DemoStaffSeeder;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -530,5 +531,23 @@ class AuthenticationTest extends TestCase
             $this->assertAuthenticatedAs($user);
             $this->post('/logout')->assertRedirect('/');
         }
+    }
+
+    public function test_demo_staff_seeder_sets_roles_and_preserves_existing_credentials(): void
+    {
+        $this->seed([CooperativeDemoSeeder::class, DemoStaffSeeder::class]);
+        $head = User::query()->where('nip', 'DEMO-KEPALA-USIPA')->sole();
+        $this->assertTrue($head->isSavingsUnitHead());
+        $this->assertTrue($head->must_change_password);
+        $this->assertTrue(Hash::check(CooperativeDemoSeeder::PASSWORD, $head->password));
+        $this->assertSame(6, User::query()->whereIn('role', User::STAFF_ACCOUNT_ROLES)->count());
+
+        $head->update(['password' => 'SandiFiktifYangDiganti123!', 'must_change_password' => false]);
+        $this->seed(DemoStaffSeeder::class);
+        $head->refresh();
+
+        $this->assertTrue(Hash::check('SandiFiktifYangDiganti123!', $head->password));
+        $this->assertFalse($head->must_change_password);
+        $this->assertSame(6, User::query()->whereIn('role', User::STAFF_ACCOUNT_ROLES)->count());
     }
 }

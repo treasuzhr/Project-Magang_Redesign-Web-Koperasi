@@ -521,7 +521,11 @@ class AdminLoansTest extends TestCase
         $this->assertSame('belum', $first->fresh()->status);
 
         $this->actingAs($unitHead);
+        $later = $loan->angsurans()->where('angsuran_ke', 2)->sole();
+        $this->assertInvalid(fn () => $service->markPaid($loan, [$later->id], today()->toDateString()), 'ids');
+        $this->assertSame('belum', $later->fresh()->status);
         Livewire::test(AngsuransRelationManager::class, ['ownerRecord' => $loan, 'pageClass' => ViewPinjaman::class])
+            ->assertTableActionHidden('markPaid', $later)
             ->callTableAction('markPaid', $first, ['tanggal_bayar' => today()->toDateString()])
             ->assertHasNoTableActionErrors()->assertNotified('Angsuran ditandai terbayar.');
         $this->assertSame('lunas', $first->fresh()->status);

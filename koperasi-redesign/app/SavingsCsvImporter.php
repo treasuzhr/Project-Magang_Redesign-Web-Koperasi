@@ -82,9 +82,7 @@ class SavingsCsvImporter
                 $member = null;
                 $validated = null;
                 if ($reason === null) {
-                    $member = Anggota::query()->with('user')
-                        ->whereHas('user', fn ($query) => $query->where('nip', $data['nip'])->where('role', 'anggota'))
-                        ->first();
+                    $member = MemberImportLookup::resolve([$data['nip']])->get($data['nip']);
                     if ($member === null) {
                         $reason = 'NIP/NRP tidak dikenal.';
                     } else {
@@ -130,13 +128,13 @@ class SavingsCsvImporter
 
                 $rows[] = [
                     'row' => $line,
-                    'nip' => $member->user->nip,
+                    'nip' => $data['nip'],
                     'member_name' => $member->nama,
                     'kind' => 'valid',
                     'reason' => null,
                     'data' => [
                         'anggota_id' => $member->id,
-                        'nip' => $member->user->nip,
+                        'nip' => $data['nip'],
                         'jenis' => $validated['jenis'],
                         'nominal' => $validated['nominal'],
                         'tanggal' => $validated['tanggal'],
@@ -375,11 +373,13 @@ class SavingsCsvImporter
                 $count = 0;
                 $seen = [];
                 $latestTransactions = [];
+                $members = MemberImportLookup::resolve(collect($preview['valid'])->pluck('data.nip'));
 
                 foreach ($preview['valid'] as $row) {
                     $data = $row['data'];
                     $member = Anggota::query()->with('user')->lockForUpdate()->find($data['anggota_id']);
-                    if ($member === null || $member->user?->nip !== $data['nip'] || $member->user?->role !== 'anggota') {
+                    if ($member === null || $members->get($data['nip'])?->id !== $member->id
+                        || $member->user?->role !== 'anggota' || ! in_array($data['nip'], [$member->nomor_anggota, $member->user->nip], true)) {
                         throw ValidationException::withMessages(['preview' => 'Data anggota berubah sejak pratinjau. Unggah file kembali.']);
                     }
 
