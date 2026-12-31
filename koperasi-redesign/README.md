@@ -2,14 +2,14 @@
 
 Website koperasi untuk informasi publik, layanan anggota, dan pencatatan oleh petugas. Layanannya mencakup simpanan, pinjaman, Mart, SHU, dan dokumen.
 
-**Repositori** `Project-Magang_Redesign-Web-Koperasi`
+**Repositori** (https://github.com/treasuzhr/Project-Magang_Redesign-Web-Koperasi)
 
 ## Yang perlu diinstal
 
 - PHP **8.4**, Composer, dan MySQL. Aktifkan ekstensi `pdo_mysql` dan `gd`. PHPUnit juga memerlukan `pdo_sqlite`.
 - Node.js **22.12 atau lebih baru**, beserta npm.
 
-Ekstrak ZIP proyek, lalu buka terminal di folder `koperasi-redesign` yang berisi `artisan`.
+Paket serah terima berisi ZIP kode proyek dan file ekspor database MySQL. Ekstrak ZIP proyek, lalu buka terminal di folder `koperasi-redesign` yang berisi `artisan`.
 
 ## Instalasi dari ZIP dan database
 
@@ -41,7 +41,7 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 Buka [127.0.0.1:8000](http://127.0.0.1:8000). Masuk lewat `/login`. Portal anggota ada di `/anggota`, dan panel petugas ada di `/admin`. Untuk live reload saat mengedit CSS atau JavaScript, jalankan `npm run dev` di terminal terpisah.
 
-Untuk demo dengan **Reverb**, atur `BROADCAST_CONNECTION=reverb` serta isi `REVERB_APP_ID`, `REVERB_APP_KEY`, dan `REVERB_APP_SECRET` di `.env`. Pertahankan pengaturan lokal dan rujukan `VITE_REVERB_*` dari `.env.example`. Setelah itu jalankan perintah berikut sebagai pengganti `php artisan serve`. Laravel memakai port `8000` dan Reverb memakai port `8080`.
+Untuk menjalankan pembaruan realtime dengan **Reverb**, atur `BROADCAST_CONNECTION=reverb` serta isi `REVERB_APP_ID`, `REVERB_APP_KEY`, dan `REVERB_APP_SECRET` di `.env`. Pertahankan pengaturan lokal dan rujukan `VITE_REVERB_*` dari `.env.example`. Setelah itu jalankan perintah berikut sebagai pengganti `php artisan serve`. Laravel memakai port `8000` dan Reverb memakai port `8080`.
 
 ```powershell
 php artisan config:clear
